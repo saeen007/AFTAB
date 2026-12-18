@@ -1,0 +1,15 @@
+wait 4500
+tap SEL
+spin K3 2
+tap GLO
+spin K1 1
+tap HOME
+wait 100
+wait 100
+key 11 down
+wait 300
+wait 200
+wav r.wav
+wait 1000
+wavstop
+key 11 up

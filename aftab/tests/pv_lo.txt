@@ -1,0 +1,9 @@
+wait 4500
+tap HOME
+wait 200
+wav pv_lo.wav
+midi 90 3C 20
+wait 700
+midi 80 3C 00
+wait 300
+wavstop

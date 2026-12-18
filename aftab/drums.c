@@ -1,0 +1,188 @@
+/* AFTAB drums: 808, 909 and 707 style kits, synthesised (no samples). Eleven sounds a kit; each has DECAY, TONE, LEVEL and
+ * an FX send (how much goes through the master effects; the rest goes round them). */
+
+#define NDRUM 11
+#define NKIT 3
+enum { D_KICK, D_SNARE, D_CLAP, D_CH, D_OH, D_LT, D_MT, D_HT, D_RIM, D_COW, D_CRASH };
+static const char *const DRUMN[NDRUM] = {"KICK", "SNARE", "CLAP", "C.HAT", "O.HAT", "LO TOM", "MID TOM", "HI TOM", "RIM", "COWBELL", "CRASH"};
+static const char *const DRUMS[NDRUM] = {"KICK", "SNR", "CLP", "CH", "OH", "LT", "MT", "HT", "RIM", "COW", "CRSH"};
+static const char *const KITN[NKIT] = {"808", "909", "707"};
+
+/* a sound: a sine with a pitch drop, noise through a filter, six square oscillators (the "metal") for hats and cymbals */
+typedef struct {
+    float f0, pe, tp, d1, a1;          /* sine: Hz, pitch-drop size (x f0), drop time s, decay s, level */
+    float nz, nd, nf;                  /* noise: level, decay s, filter Hz */
+    uint8_t nm, kind;                  /* filter 0 LP 1 HP 2 BP; kind 0 plain, 1 clap, 2 hat, 3 cowbell, 4 cymbal */
+    float mt, md, mf;                  /* metal: level, decay s, filter Hz */
+    float dr;                          /* drive */
+} DrumP;
+
+static const DrumP DP[NKIT][NDRUM] = {
+    {   /* 808: long, round kick, snappy snare, glassy hats */
+        {48, 2.4f, 0.040f, 0.60f, 1.0f, 0.06f, 0.006f, 2500, 0, 0, 0, 0, 0, 0.25f},
+        {185, 0.3f, 0.030f, 0.14f, 0.55f, 0.9f, 0.20f, 2500, 2, 0, 0, 0, 0, 0.10f},
+        {0, 0, 0, 0, 0, 1.0f, 0.30f, 1100, 2, 1, 0, 0, 0, 0.10f},
+        {0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0.8f, 0.050f, 7000, 0},
+        {0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0.8f, 0.400f, 7000, 0},
+        {90, 0.7f, 0.070f, 0.50f, 1.0f, 0.04f, 0.010f, 2000, 0, 0, 0, 0, 0, 0.10f},
+        {130, 0.7f, 0.060f, 0.42f, 1.0f, 0.04f, 0.010f, 2000, 0, 0, 0, 0, 0, 0.10f},
+        {190, 0.7f, 0.050f, 0.35f, 1.0f, 0.04f, 0.010f, 2000, 0, 0, 0, 0, 0, 0.10f},
+        {500, 0.0f, 0.010f, 0.030f, 0.7f, 0.5f, 0.020f, 2500, 2, 0, 0, 0, 0, 0.20f},
+        {0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 0.9f, 0.350f, 900, 0},
+        {0, 0, 0, 0, 0, 0.35f, 1.10f, 6000, 1, 4, 0.7f, 1.300f, 5500, 0},
+    },
+    {   /* 909: punchy, driven kick, bright snare and hats */
+        {52, 4.0f, 0.030f, 0.38f, 1.0f, 0.18f, 0.008f, 3500, 0, 0, 0, 0, 0, 0.90f},
+        {200, 0.4f, 0.020f, 0.11f, 0.5f, 1.0f, 0.17f, 3500, 2, 0, 0, 0, 0, 0.20f},
+        {0, 0, 0, 0, 0, 1.0f, 0.24f, 1500, 2, 1, 0, 0, 0, 0.15f},
+        {0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0.9f, 0.035f, 8000, 0},
+        {0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0.9f, 0.280f, 8000, 0},
+        {100, 0.5f, 0.050f, 0.30f, 1.0f, 0.05f, 0.010f, 2500, 0, 0, 0, 0, 0, 0.20f},
+        {140, 0.5f, 0.050f, 0.28f, 1.0f, 0.05f, 0.010f, 2500, 0, 0, 0, 0, 0, 0.20f},
+        {200, 0.5f, 0.045f, 0.25f, 1.0f, 0.05f, 0.010f, 2500, 0, 0, 0, 0, 0, 0.20f},
+        {450, 0.0f, 0.010f, 0.020f, 0.7f, 0.6f, 0.015f, 3000, 2, 0, 0, 0, 0, 0.30f},
+        {0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 0.9f, 0.250f, 1000, 0},
+        {0, 0, 0, 0, 0, 0.3f, 1.50f, 7000, 1, 4, 0.8f, 1.600f, 6000, 0},
+    },
+    {   /* 707: short and digital */
+        {60, 2.5f, 0.020f, 0.25f, 1.0f, 0.10f, 0.006f, 3000, 0, 0, 0, 0, 0, 0.50f},
+        {220, 0.3f, 0.020f, 0.08f, 0.45f, 1.0f, 0.12f, 3000, 2, 0, 0, 0, 0, 0.15f},
+        {0, 0, 0, 0, 0, 1.0f, 0.18f, 1300, 2, 1, 0, 0, 0, 0.10f},
+        {0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0.7f, 0.025f, 9000, 0},
+        {0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0.7f, 0.220f, 9000, 0},
+        {110, 0.5f, 0.040f, 0.22f, 1.0f, 0.04f, 0.008f, 2500, 0, 0, 0, 0, 0, 0.15f},
+        {150, 0.5f, 0.040f, 0.20f, 1.0f, 0.04f, 0.008f, 2500, 0, 0, 0, 0, 0, 0.15f},
+        {210, 0.5f, 0.035f, 0.18f, 1.0f, 0.04f, 0.008f, 2500, 0, 0, 0, 0, 0, 0.15f},
+        {480, 0.0f, 0.008f, 0.015f, 0.7f, 0.5f, 0.012f, 3000, 2, 0, 0, 0, 0, 0.25f},
+        {0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 0.8f, 0.200f, 1100, 0},
+        {0, 0, 0, 0, 0, 0.3f, 1.00f, 7000, 1, 4, 0.7f, 1.000f, 6500, 0},
+    },
+};
+
+/* what the screen edits and the kit remembers: per kit, per sound: decay, tone, level, send (0..100) */
+static struct { uint8_t kit, lvl[3]; uint8_t p[NKIT][NDRUM][4]; uint8_t ds; } drm;   /* lvl[1]: the drums' send to the reverb (what the old second synth's level was); ds: to the delay */
+
+static void drum_defaults(void)
+{
+    drm.kit = 0; drm.lvl[0] = 100; drm.lvl[1] = 0; drm.lvl[2] = 80; drm.ds = 0;
+    for (int k = 0; k < NKIT; k++)
+        for (int s = 0; s < NDRUM; s++) { drm.p[k][s][0] = 50; drm.p[k][s][1] = 50; drm.p[k][s][2] = 70; drm.p[k][s][3] = 25; }
+}
+
+typedef struct {
+    int on, tc;                        /* sounding; samples since the hit */
+    float ph, pe, e1, en, em;          /* sine phase, pitch drop, the three envelopes */
+    float k_pe, k1, kn, km;            /* their per-sample decay */
+    float f0, ng, mg, nk;              /* sine Hz now, noise and metal filter gains */
+    float s1, s2, m1, m2;              /* filter states */
+    float mph[6], mf[6];               /* metal oscillators */
+    uint32_t rng;
+    uint8_t sound;
+    float vel;                         /* strength of the hit (an accent is louder) */
+} DV;
+static DV drvv[NDRUM];
+
+static float dvel = 1.0f;                              /* the next hit's strength (the sequencer's accents) */
+static float dec_k(float sec) { return fm_expf(-6.9078f / (fm_maxf(sec, 0.002f) * SR)); }     /* sec: the time to -60 dB */
+
+static void drum_trigger(int s)
+{
+    if (s < 0 || s >= NDRUM) return;
+    const DrumP *p = &DP[drm.kit][s];
+    const uint8_t *u = drm.p[drm.kit][s];
+    DV *d = &drvv[s];
+    float dmul = fm_exp2f(((float)u[0] - 50.0f) * 0.04f);       /* decay: x0.25 .. x4 */
+    float tmul = fm_exp2f(((float)u[1] - 50.0f) * 0.01f);       /* tone: pitch +-half an octave */
+    float tf = fm_exp2f(((float)u[1] - 50.0f) * 0.025f);        /* tone: filters +-1.25 octaves */
+    d->vel = dvel;
+    d->on = 1; d->tc = 0; d->ph = 0.0f; d->pe = 1.0f; d->e1 = d->en = d->em = 1.0f;
+    if (p->a1 <= 0.0f) d->e1 = 0.0f;                              /* an envelope a sound does not use is already done */
+    if (p->nz <= 0.0f) d->en = 0.0f;
+    if (p->kind < 2) d->em = 0.0f;
+    d->k_pe = dec_k(p->tp); d->k1 = dec_k(p->d1 * dmul); d->kn = dec_k(p->nd * dmul); d->km = dec_k(p->md * dmul);
+    d->f0 = p->f0 * tmul;
+    d->ng = fm_tanf(3.14159265f * fm_minf(p->nf * tf, 18000.0f) / SR);
+    d->mg = fm_tanf(3.14159265f * fm_minf(p->mf * tf, 18000.0f) / SR);
+    d->s1 = d->s2 = d->m1 = d->m2 = 0.0f;
+    d->rng = 0x9E3779B9u + (uint32_t)s * 7919u; d->sound = (uint8_t)s;
+    static const float M6[6] = {205.3f, 304.4f, 369.6f, 522.7f, 540.0f, 800.0f};
+    for (int i = 0; i < 6; i++) { d->mph[i] = 0.0f; d->mf[i] = M6[i] * (p->kind == 4 ? 1.7f : 1.0f) * tmul / SR; }
+    if (p->kind == 3) { d->mf[0] = 540.0f * tmul / SR; d->mf[1] = 800.0f * tmul / SR; }
+    if (s == D_CH) drvv[D_OH].on = 0;                              /* a closed hat chokes the open one */
+}
+
+static void drum_midi(int note)                                  /* General MIDI drum notes */
+{
+    int s = -1;
+    switch (note) {
+    case 35: case 36: s = D_KICK; break;
+    case 38: case 40: s = D_SNARE; break;
+    case 39: s = D_CLAP; break;
+    case 42: case 44: s = D_CH; break;
+    case 46: s = D_OH; break;
+    case 41: case 43: s = D_LT; break;
+    case 45: case 47: s = D_MT; break;
+    case 48: case 50: s = D_HT; break;
+    case 37: s = D_RIM; break;
+    case 56: s = D_COW; break;
+    case 49: case 51: case 52: case 55: case 57: s = D_CRASH; break;
+    default: break;
+    }
+    if (s >= 0) drum_trigger(s);
+}
+
+/* adds the drums into fxb (through the master effects, by each sound's send) and byp (round them) */
+static void drum_render(float *fxb, float *byp, int n)
+{
+    const float rl = (float)drm.lvl[2] / 100.0f;
+    for (int s = 0; s < NDRUM; s++) {
+        DV *d = &drvv[s];
+        if (!d->on) continue;
+        const DrumP *p = &DP[drm.kit][s];
+        const uint8_t *u = drm.p[drm.kit][s];
+        const float lev = (float)u[2] / 70.0f * rl * d->vel, send = (float)u[3] / 100.0f;
+        for (int i = 0; i < n; i++) {
+            float x = 0.0f;
+            if (p->a1 > 0.0f) {                                  /* the sine */
+                d->ph += d->f0 * (1.0f + p->pe * d->pe) / SR;
+                if (d->ph >= 1.0f) d->ph -= 1.0f;
+                x += fm_sinf(6.2831853f * d->ph) * d->e1 * p->a1;
+                d->pe *= d->k_pe; d->e1 *= d->k1;
+            }
+            if (p->nz > 0.0f) {                                  /* the noise */
+                d->rng ^= d->rng << 13; d->rng ^= d->rng >> 17; d->rng ^= d->rng << 5;
+                float nz = (int32_t)d->rng * (1.0f / 2147483648.0f), env;
+                if (p->kind == 1) {                              /* clap: three quick bursts, then the tail */
+                    if (d->tc < 1389) { float ph = 1.0f - (float)(d->tc % 463) / 463.0f; env = ph * ph; }
+                    else { env = d->en; d->en *= d->kn; }
+                } else { env = d->en; d->en *= d->kn; }
+                float k = 1.2f, a1 = 1.0f / (1.0f + d->ng * (d->ng + k)), a2 = d->ng * a1, a3 = d->ng * a2;
+                float v3 = nz - d->s2, v1 = a1 * d->s1 + a2 * v3, v2 = d->s2 + a2 * d->s1 + a3 * v3;
+                d->s1 = 2.0f * v1 - d->s1; d->s2 = 2.0f * v2 - d->s2;
+                float y = p->nm == 0 ? v2 : p->nm == 1 ? nz - k * v1 - v2 : v1;
+                x += y * env * p->nz;
+            }
+            if (p->kind >= 2) {                                  /* the metal: six squares (two for the cowbell) */
+                float m = 0.0f;
+                int no = p->kind == 3 ? 2 : 6;
+                for (int o = 0; o < no; o++) {
+                    d->mph[o] += d->mf[o];
+                    if (d->mph[o] >= 1.0f) d->mph[o] -= 1.0f;
+                    m += d->mph[o] < 0.5f ? 1.0f : -1.0f;
+                }
+                m *= p->kind == 3 ? 0.5f : 0.3f;
+                float k = p->kind == 3 ? 0.8f : 1.0f, a1 = 1.0f / (1.0f + d->mg * (d->mg + k)), a2 = d->mg * a1, a3 = d->mg * a2;
+                float v3 = m - d->m2, v1 = a1 * d->m1 + a2 * v3, v2 = d->m2 + a2 * d->m1 + a3 * v3;
+                d->m1 = 2.0f * v1 - d->m1; d->m2 = 2.0f * v2 - d->m2;
+                float y = p->kind == 3 ? v1 : m - k * v1 - v2;
+                x += y * d->em * p->mt * 0.5f;
+                d->em *= d->km;
+            }
+            if (p->dr > 0.0f) x = fm_tanhf(x * (1.0f + p->dr * 3.0f)) * (0.8f / (1.0f + p->dr * 0.5f));
+            x *= lev * 0.9f;
+            fxb[i] += x * send; byp[i] += x;
+            d->tc++;
+        }
+        if (d->e1 < 1e-4f && d->en < 1e-4f && d->em < 1e-4f && d->tc > 1500) d->on = 0;
+    }
+}

@@ -1,0 +1,16 @@
+wait 4500
+tap HOME
+wait 200
+tap GLO
+spin SELECT 1
+spin SELECT 1
+spin SELECT 1
+wait 100
+shot prd0.png
+wait 100
+wav rd.wav
+midi 90 3C 7F
+wait 800
+midi 80 3C 00
+wait 300
+wavstop

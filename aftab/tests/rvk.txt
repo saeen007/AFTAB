@@ -1,0 +1,14 @@
+wait 4500
+tap FX
+spin ALGO 1
+spin K1 0
+spin K2 0
+spin K3 0
+spin K4 40
+tap HOME
+wav k_mixhi.wav
+key 7 down
+wait 400
+key 7 up
+wait 3000
+wavstop

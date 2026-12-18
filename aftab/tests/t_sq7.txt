@@ -1,0 +1,16 @@
+wait 4500
+tap HOME
+wait 200
+tap EDIT
+spin SELECT 1
+spin SELECT 1
+spin K1 7
+wait 100
+shot ptn.png
+wait 100
+wav t_sq7.wav
+midi 90 3C 7F
+wait 800
+midi 80 3C 00
+wait 300
+wavstop

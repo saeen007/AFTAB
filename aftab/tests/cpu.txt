@@ -1,0 +1,30 @@
+wait 4500
+tap SEL
+spin K3 1
+wait 30
+spin K3 1
+wait 30
+spin K3 1
+tap GLO
+spin K1 1
+tap FX
+spin ALGO 1
+spin ALGO 1
+tap FX
+spin ALGO 1
+spin K4 30
+tap FX
+spin ALGO 1
+tap FX
+spin ALGO 1
+spin K1 30
+tap FX
+spin ALGO 1
+spin K3 12
+tap HOME
+key 7 down
+key 9 down
+wait 3000
+key 7 up
+key 9 up
+wait 500

@@ -1,0 +1,74 @@
+wait 300
+tap HOME
+spin SELECT 1
+wait 50
+spin SELECT 1
+wait 50
+spin SELECT 1
+wait 50
+wav fm_all.wav
+key 4 down
+key 11 down
+wait 700
+key 4 up
+key 11 up
+wait 900
+spin PRESET 1
+wait 60
+key 4 down
+key 11 down
+wait 700
+key 4 up
+key 11 up
+wait 900
+spin PRESET 1
+wait 60
+key 4 down
+key 11 down
+wait 700
+key 4 up
+key 11 up
+wait 900
+spin PRESET 1
+wait 60
+key 4 down
+key 11 down
+wait 700
+key 4 up
+key 11 up
+wait 900
+spin PRESET 1
+wait 60
+key 4 down
+key 11 down
+wait 700
+key 4 up
+key 11 up
+wait 900
+spin PRESET 1
+wait 60
+key 4 down
+key 11 down
+wait 700
+key 4 up
+key 11 up
+wait 900
+spin PRESET 1
+wait 60
+key 4 down
+key 11 down
+wait 700
+key 4 up
+key 11 up
+wait 900
+spin PRESET 1
+wait 60
+key 4 down
+key 11 down
+wait 700
+key 4 up
+key 11 up
+wait 900
+spin PRESET 1
+wait 60
+wavstop

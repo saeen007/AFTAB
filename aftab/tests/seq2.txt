@@ -1,0 +1,44 @@
+wait 4500
+tap SEQ
+tap SEQ
+tap SEQ
+wait 100
+key 0 down
+wait 40
+key 0 up
+key 4 down
+wait 40
+key 4 up
+key 8 down
+wait 40
+key 8 up
+key 12 down
+wait 40
+key 12 up
+spin K2 1
+wait 30
+spin K2 1
+wait 30
+spin K2 1
+wait 30
+key 2 down
+wait 40
+key 2 up
+key 6 down
+wait 40
+key 6 up
+key 10 down
+wait 40
+key 10 up
+key 14 down
+wait 40
+key 14 up
+wait 200
+shot d_grid.png
+wav seq2.wav
+tap PLAY
+wait 4100
+shot d_play.png
+tap PLAY
+wavstop
+wait 500

@@ -1,0 +1,6 @@
+wait 4500
+tap HOME
+tap HOME
+wait 150
+shot u11.png
+wait 150

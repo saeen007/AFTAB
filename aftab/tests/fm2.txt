@@ -1,0 +1,43 @@
+wait 300
+tap HOME
+spin SELECT 1
+wait 50
+spin SELECT 1
+wait 50
+spin SELECT 1
+wait 50
+spin PRESET 1
+wait 50
+spin PRESET 1
+wait 100
+tap SEQ
+wait 100
+key 7 down
+wait 80
+key 7 up
+wait 50
+key 11 down
+wait 80
+key 11 up
+wait 50
+key 14 down
+wait 80
+key 14 up
+wait 100
+shot fm_seq.png
+wav fm_seq.wav
+tap PLAY
+wait 2600
+tap PLAY
+wait 1200
+wavstop
+tap SAVE
+wait 100
+tap EDIT
+wait 100
+spin ALGO 1
+wait 50
+spin ALGO 1
+wait 100
+shot fm_algo3.png
+expect store_writes 7

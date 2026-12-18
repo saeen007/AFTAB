@@ -1,0 +1,35 @@
+wait 250
+shot s1.png
+wait 650
+shot s2.png
+wait 700
+shot s3.png
+wait 600
+shot s4.png
+wait 700
+shot s5.png
+wait 1700
+shot home.png
+tap OCT+
+wait 80
+shot home_oct.png
+tap LFO
+spin K3 1
+wait 60
+spin K3 1
+wait 80
+shot lfo_saw.png
+spin K3 1
+wait 80
+shot lfo_rsaw.png
+spin K3 1
+wait 60
+spin K3 1
+wait 80
+shot lfo_noise.png
+tap HOME
+tap SAVE
+wait 200
+tap SAVE
+wait 100
+expect store_writes 2

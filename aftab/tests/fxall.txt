@@ -1,0 +1,65 @@
+wait 4500
+tap FX
+tap FX
+tap FX
+wav chorus_off.wav
+key 7 down
+wait 800
+key 7 up
+wait 200
+wavstop
+spin ALGO 1
+spin K4 20
+wav chorus_on.wav
+key 7 down
+wait 1500
+key 7 up
+wait 200
+wavstop
+spin ALGO -1
+tap FX
+wav dist_off.wav
+key 7 down
+wait 800
+key 7 up
+wait 200
+wavstop
+spin ALGO 1
+spin K2 50
+spin K4 0
+wav dist_soft.wav
+key 7 down
+wait 800
+key 7 up
+wait 200
+wavstop
+spin SELECT 1
+spin K3 1
+spin K1 -10
+wait 50
+spin SELECT -1
+spin K4 1
+wait 50
+wav dist_pre.wav
+key 7 down
+wait 800
+key 7 up
+wait 200
+wavstop
+spin K4 1
+wav dist_post.wav
+key 7 down
+wait 800
+key 7 up
+wait 200
+wavstop
+spin ALGO -9
+tap FX
+spin ALGO 1
+spin K1 25
+wav eq_low.wav
+key 7 down
+wait 800
+key 7 up
+wait 200
+wavstop

@@ -1,0 +1,20 @@
+wait 4500
+tap FX
+tap FX
+tap FX
+tap FX
+spin ALGO 1
+spin K2 50
+spin K4 1
+wait 50
+spin K4 1
+spin SELECT 1
+spin K3 -1
+spin K1 -8
+tap HOME
+wav dp_post.wav
+key 7 down
+wait 800
+key 7 up
+wait 200
+wavstop

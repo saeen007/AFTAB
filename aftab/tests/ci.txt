@@ -1,0 +1,14 @@
+wait 4500
+tap SEQ
+wait 100
+wav ci.wav
+tap REC
+wait 700
+shot ci1.png
+wait 1900
+shot ci2.png
+key 0 down
+wait 300
+key 0 up
+wait 1200
+wavstop

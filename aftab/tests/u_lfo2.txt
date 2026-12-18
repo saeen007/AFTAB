@@ -1,0 +1,9 @@
+wait 4500
+tap HOME
+tap LFO
+spin SELECT 1
+spin K1 10
+spin K2 1
+wait 150
+shot u9.png
+wait 150

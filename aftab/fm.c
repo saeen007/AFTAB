@@ -1,0 +1,192 @@
+/* the FM engine: four sine operators, eight algorithms, each operator with its own ratio, level and envelope.
+ * Row 3. Four voices. It sends to the shared delay and reverb (settings on its own page); it has no insert effects.
+ * Operators are numbered 1..4 on screen and 0..3 here. A higher operator modulates a lower one; operator 4 can feed itself. */
+#define FM_NV 4
+#define FM_TAB 512
+#define FM_NR 21                                         /* frequency ratios to choose from */
+#define FM_NSLOT 16
+#define FM_NFAC 8
+#define FM_MAGIC 0x464D5031u
+#define ROW_FM 3
+static const float FM_RAT[FM_NR] = {0.25f, 0.5f, 0.75f, 1.0f, 1.41f, 1.5f, 2.0f, 2.5f, 3.0f, 3.5f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f, 9.0f, 10.0f, 11.0f, 12.0f, 14.0f, 16.0f};
+static const char *const FM_RATN[FM_NR] = {"0.25", "0.5", "0.75", "1", "1.41", "1.5", "2", "2.5", "3", "3.5", "4", "5", "6", "7", "8", "9", "10", "11", "12", "14", "16"};
+/* which operators modulate each one (a bit a source) and which are heard, for the eight algorithms */
+static const uint8_t FM_MOD[8][4] = {
+    {2, 4, 8, 0},                                        /* 1: 4>3>2>1 */
+    {2, 12, 0, 0},                                       /* 2: (4+3)>2>1 */
+    {6, 0, 8, 0},                                        /* 3: 4>3>1 and 2>1 */
+    {2, 0, 8, 0},                                        /* 4: 4>3, 2>1 */
+    {8, 8, 8, 0},                                        /* 5: 4>1, 4>2, 4>3 */
+    {0, 4, 8, 0},                                        /* 6: 4>3>2, 1 alone */
+    {14, 0, 0, 0},                                       /* 7: (4+3+2)>1 */
+    {0, 0, 0, 0}                                         /* 8: four carriers */
+};
+static const uint8_t FM_CAR[8] = {1, 1, 1, 5, 7, 3, 1, 15};
+typedef struct { uint8_t ratio, fine, level, a, d, s, r; } FmOp;      /* ratio: index; fine: 50 is none (+-50 cents); a d r 0..100; s 0..100 */
+typedef struct { char name[8]; uint8_t algo, fb, vib, rv, dl; FmOp op[4]; } FmPatch;
+typedef struct { uint32_t magic; uint8_t cur, lvl, pad[2]; FmPatch p[FM_NSLOT]; } FmStore;
+static FmStore fmst;
+static FmPatch fmp;                                      /* the sound being played and edited */
+
+typedef struct { float ph[4], env[4], z; uint8_t st[4]; int note, gate; uint32_t age; float hz; } FmV;
+static FmV fvs[FM_NV];
+static uint32_t fm_age;
+static float fm_tab[FM_TAB + 1], fm_lfo_ph;
+static float fm_amp[4], fm_rf[4], fm_ar[4], fm_dc[4], fm_sus[4], fm_rc[4], fm_fbc, fm_vib, fm_cg;
+static int fm_algo;
+
+static float fm_ta(int v) { float x = (float)v / 100.0f; return 0.001f + x * x * x * 4.0f; }
+static float fm_td(int v) { float x = (float)v / 100.0f; return 0.01f + x * x * 6.0f; }
+
+static void fm_apply(void)                               /* the screen's settings into what the voices use */
+{
+    int nc = 0;
+    fm_algo = fmp.algo & 7;
+    for (int o = 0; o < 4; o++) {
+        const FmOp *p = &fmp.op[o];
+        float lv = (float)p->level / 100.0f;
+        fm_amp[o] = lv * lv;
+        fm_rf[o] = FM_RAT[p->ratio] * fm_exp2f(((float)p->fine - 50.0f) / 1200.0f);
+        fm_ar[o] = 1.0f / (fm_ta(p->a) * SR);
+        fm_dc[o] = 1.0f - fm_exp2f(-3.0f * 1.4427f / (fm_td(p->d) * SR));
+        fm_sus[o] = (float)p->s / 100.0f;
+        fm_rc[o] = 1.0f - fm_exp2f(-3.0f * 1.4427f / (fm_td(p->r) * SR));
+        if ((FM_CAR[fm_algo] >> o) & 1) nc++;
+    }
+    { float f = (float)fmp.fb / 100.0f; fm_fbc = f * f * 0.5f; }
+    fm_vib = 0.035f * (float)fmp.vib / 100.0f;
+    fm_cg = nc == 1 ? 0.55f : nc == 2 ? 0.40f : nc == 3 ? 0.33f : 0.28f;
+}
+
+static void fm_init(void)
+{
+    for (int i = 0; i <= FM_TAB; i++) fm_tab[i] = fm_sinf(6.2831853f * (float)i / (float)FM_TAB);
+    for (int i = 0; i < FM_NV; i++) { for (int o = 0; o < 4; o++) { fvs[i].st[o] = 0; fvs[i].env[o] = 0.0f; fvs[i].ph[o] = 0.0f; } fvs[i].note = -1; fvs[i].z = 0.0f; fvs[i].gate = 0; }
+    fm_apply();
+}
+
+/* the eight factory sounds: name, algorithm, feedback, vibrato, reverb send, delay send, then ratio, fine, level, A, D, S, R for each operator */
+#define FO(r, f, l, a, d, s, rr) {r, f, l, a, d, s, rr}
+static const FmPatch FM_FAC[FM_NFAC] = {
+    {"E.PIANO", 3, 0, 0, 12, 0, {FO(3, 50, 90, 2, 60, 20, 35), FO(3, 50, 38, 2, 40, 5, 35), FO(3, 54, 70, 2, 55, 15, 35), FO(19, 50, 30, 0, 18, 0, 20)}},
+    {"BELL", 3, 0, 8, 25, 0, {FO(3, 50, 90, 0, 80, 0, 60), FO(9, 50, 55, 0, 65, 0, 50), FO(6, 52, 60, 0, 70, 0, 55), FO(17, 50, 35, 0, 40, 0, 40)}},
+    {"FM BASS", 0, 35, 0, 0, 0, {FO(3, 50, 95, 0, 40, 70, 15), FO(3, 50, 60, 0, 30, 20, 15), FO(3, 50, 35, 0, 25, 0, 15), FO(3, 50, 30, 0, 20, 0, 15)}},
+    {"BRASS", 1, 25, 10, 8, 0, {FO(3, 50, 90, 18, 50, 85, 20), FO(3, 50, 60, 22, 40, 60, 20), FO(3, 54, 30, 20, 40, 50, 20), FO(3, 50, 25, 20, 40, 50, 20)}},
+    {"MARIMBA", 3, 0, 0, 10, 0, {FO(3, 50, 90, 0, 40, 0, 20), FO(16, 50, 35, 0, 10, 0, 12), FO(10, 50, 35, 0, 25, 0, 20), FO(3, 50, 20, 0, 10, 0, 10)}},
+    {"PAD", 5, 20, 12, 30, 0, {FO(3, 48, 70, 45, 50, 85, 55), FO(3, 54, 70, 50, 50, 85, 55), FO(3, 50, 25, 45, 50, 80, 50), FO(6, 50, 22, 45, 50, 80, 50)}},
+    {"ORGAN", 7, 25, 0, 0, 0, {FO(3, 50, 80, 2, 0, 100, 5), FO(6, 50, 70, 2, 0, 100, 5), FO(8, 50, 50, 2, 0, 100, 5), FO(10, 50, 35, 2, 0, 100, 5)}},
+    {"PLUCK", 2, 15, 0, 14, 10, {FO(3, 50, 85, 0, 45, 0, 25), FO(6, 50, 40, 0, 25, 0, 15), FO(3, 50, 45, 0, 25, 0, 15), FO(5, 50, 40, 0, 15, 0, 15)}}
+};
+static void fm_defaults(void)
+{
+    fmst.magic = FM_MAGIC; fmst.cur = 0; fmst.lvl = 80;
+    for (int i = 0; i < FM_NFAC; i++) fmst.p[i] = FM_FAC[i];
+    for (int i = FM_NFAC; i < FM_NSLOT; i++) {          /* the rest start as a plain sine, ready to be built on */
+        FmPatch *p = &fmst.p[i];
+        const char *nm = "INIT ";
+        int n = 0, v = i + 1;
+        for (int j = 0; j < 8; j++) p->name[j] = 0;
+        while (*nm) p->name[n++] = *nm++;
+        if (v >= 10) p->name[n++] = (char)('0' + v / 10);
+        p->name[n++] = (char)('0' + v % 10);
+        p->algo = 0; p->fb = p->vib = p->rv = p->dl = 0;
+        for (int o = 0; o < 4; o++) { FmOp q = {3, 50, (uint8_t)(o ? 0 : 90), 0, 30, (uint8_t)(o ? 70 : 80), 20}; p->op[o] = q; }
+    }
+}
+static int fm_patch_ok(const FmPatch *p)
+{
+    if (p->algo > 7 || p->fb > 100 || p->vib > 100 || p->rv > 100 || p->dl > 100) return 0;
+    for (int o = 0; o < 4; o++) {
+        const FmOp *q = &p->op[o];
+        if (q->ratio >= FM_NR || q->fine > 100 || q->level > 100 || q->a > 100 || q->d > 100 || q->s > 100 || q->r > 100) return 0;
+    }
+    for (int i = 0; i < 8; i++) if ((p->name[i] != 0 && p->name[i] < 32) || p->name[i] > 126) return 0;
+    return 1;
+}
+static int fm_ok(const FmStore *s)
+{
+    if (s->magic != FM_MAGIC || s->cur >= FM_NSLOT || s->lvl > 100) return 0;
+    for (int i = 0; i < FM_NSLOT; i++) if (!fm_patch_ok(&s->p[i])) return 0;
+    return 1;
+}
+static void fm_load_slot(int n) { fmst.cur = (uint8_t)n; fmp = fmst.p[n]; fm_apply(); }
+static void fm_voices_off(void)
+{
+    for (int i = 0; i < FM_NV; i++) { for (int o = 0; o < 4; o++) { fvs[i].st[o] = 0; fvs[i].env[o] = 0.0f; } fvs[i].note = -1; fvs[i].gate = 0; fvs[i].z = 0.0f; }
+}
+static int fm_voice_on(const FmV *v) { for (int o = 0; o < 4; o++) if (v->st[o] && ((FM_CAR[fm_algo] >> o) & 1)) return 1; return 0; }
+
+static void fm_note(int note, int on)
+{
+    if (!on) {
+        for (int i = 0; i < FM_NV; i++)
+            if (fvs[i].gate && fvs[i].note == note) {
+                fvs[i].gate = 0;
+                for (int o = 0; o < 4; o++) if (fvs[i].st[o]) fvs[i].st[o] = 4;
+            }
+        return;
+    }
+    int v = -1;
+    for (int i = 0; i < FM_NV; i++) if (fvs[i].note == note && fm_voice_on(&fvs[i])) { v = i; break; }
+    if (v < 0) for (int i = 0; i < FM_NV; i++) if (!fm_voice_on(&fvs[i])) { v = i; break; }
+    if (v < 0) { v = 0; for (int i = 1; i < FM_NV; i++) if (fvs[i].age < fvs[v].age) v = i; }
+    FmV *a = &fvs[v];
+    a->note = note; a->gate = 1; a->age = ++fm_age;
+    a->hz = 440.0f * voice_tune * fm_exp2f((float)(note - 69) / 12.0f);
+    for (int o = 0; o < 4; o++) { a->st[o] = 1; a->ph[o] = 0.0f; }
+    a->z = 0.0f;
+}
+
+static inline float fm_wave(float x)                     /* x in turns, any value */
+{
+    x -= (float)(int)x;
+    if (x < 0.0f) x += 1.0f;
+    float t = x * (float)FM_TAB;
+    int i = (int)t;
+    float f = t - (float)i;
+    return fm_tab[i] + (fm_tab[i + 1] - fm_tab[i]) * f;
+}
+
+static void fm_render(float *out, int n)
+{
+    for (int i = 0; i < n; i++) out[i] = 0.0f;
+    fm_lfo_ph += (float)n * 5.5f / SR;
+    if (fm_lfo_ph >= 1.0f) fm_lfo_ph -= 1.0f;
+    const uint8_t *md = FM_MOD[fm_algo];
+    const uint8_t car = FM_CAR[fm_algo];
+    for (int vi = 0; vi < FM_NV; vi++) {
+        FmV *v = &fvs[vi];
+        if (!fm_voice_on(v)) continue;
+        for (int base = 0; base < n; base += 64) {
+            int m = n - base < 64 ? n - base : 64;
+            float vf = 1.0f + fm_vib * fm_sinf(6.2831853f * (fm_lfo_ph + (float)base / SR * 5.5f));
+            float inc[4];
+            for (int o = 0; o < 4; o++) { inc[o] = v->hz * fm_rf[o] * vf / SR; if (inc[o] > 0.45f) inc[o] = 0.45f; }
+            for (int i = 0; i < m; i++) {
+                float y[4] = {0, 0, 0, 0}, sum = 0.0f;
+                for (int o = 0; o < 4; o++) {                 /* the envelopes */
+                    switch (v->st[o]) {
+                    case 1: v->env[o] += fm_ar[o]; if (v->env[o] >= 1.0f) { v->env[o] = 1.0f; v->st[o] = 2; } break;
+                    case 2: v->env[o] += (fm_sus[o] - v->env[o]) * fm_dc[o]; if (fm_sus[o] < 0.001f && v->env[o] < 1.0e-4f) { v->env[o] = 0.0f; v->st[o] = 0; } break;
+                    case 4: v->env[o] -= v->env[o] * fm_rc[o]; if (v->env[o] < 1.0e-4f) { v->env[o] = 0.0f; v->st[o] = 0; } break;
+                    default: break;
+                    }
+                }
+                for (int o = 3; o >= 0; o--) {
+                    float mod = 0.0f;
+                    uint8_t mk = md[o];
+                    if (mk) for (int s = o + 1; s < 4; s++) if ((mk >> s) & 1) mod += y[s];
+                    if (o == 3) mod += fm_fbc * v->z;
+                    float a = fm_amp[o] * v->env[o];
+                    if (a > 1.0e-6f) {
+                        y[o] = fm_wave(v->ph[o] + mod) * a;
+                        if ((car >> o) & 1) sum += y[o];
+                    }
+                    v->ph[o] += inc[o]; if (v->ph[o] >= 1.0f) v->ph[o] -= 1.0f;
+                }
+                v->z = 0.5f * (v->z + y[3]);
+                out[base + i] += sum * fm_cg;
+            }
+        }
+    }
+}

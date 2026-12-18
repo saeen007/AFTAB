@@ -1,0 +1,6 @@
+wait 4500
+tap HOME
+tap EDIT
+wait 150
+shot u1.png
+wait 150

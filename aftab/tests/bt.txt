@@ -1,0 +1,20 @@
+wait 4500
+tap GLO
+spin SELECT 1
+wait 300
+shot bt1.png
+wait 100
+spin K1 1
+wait 1200
+shot bt2.png
+wait 100
+spin K3 1
+wait 1500
+shot bt3.png
+wait 100
+spin K3 -1
+wait 800
+spin K1 -1
+wait 500
+shot bt4.png
+wait 200

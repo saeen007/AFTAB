@@ -1,0 +1,21 @@
+# AFTAB
+
+Custom firmware for the M-VAVE FM-1: a Roland S-1 / SH-101 style groovebox (4-voice synth, FM lane, drum lane,
+sequencer, arpeggiator, FX, 30 factory sounds). *Aftab* means "sun". In loving memory of Baba Saeen.
+
+## Build
+AFTAB lives in the `aftab/` folder and builds on [fm1-base](https://github.com/charlesvestal/fm1-base) by Charles Vestal.
+
+    git clone --recursive https://github.com/charlesvestal/fm1-base ~/fm1-base
+    git clone <this repo> /tmp/aftab-src && cp -r /tmp/aftab-src/aftab ~/fm1-base/
+    cd ~/fm1-base
+    JIELI_TOOLCHAIN=~/.jieli/toolchain AC79_SDK=~/fw-AC79_AIoT_SDK python3 tools/build.py aftab
+    python3 tools/build.py aftab --host     # host simulator
+
+Test `aftab.fwsc` in the fm1-base browser emulator before flashing. **Back up your stock firmware first and flash an
+older unit first; newer-flash units may brick. Use at your own risk.**
+
+## Licence
+The firmware as a whole is distributed under **GPL-3.0** (`LICENSE`). Files that came from fm1-base keep their
+`SPDX-License-Identifier: MPL-2.0` header and stay under MPL-2.0 (`LICENSES/MPL-2.0.txt`); MPL-2.0 section 3.3 allows
+them to be combined into a GPL larger work. fm1-base's own licensing and credits are in its repository.

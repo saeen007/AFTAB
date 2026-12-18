@@ -1,0 +1,240 @@
+/* the step sequencer: every lane has its own patterns (16 of them, up to 64 steps each) and its own pattern number;
+ * the lanes can also be moved to one pattern together. A and B, the FM lane (C) and the drums (D).
+ * It runs in the audio thread (app_render), on our own tempo or a computer's MIDI clock (6 ticks a step). */
+#define SQ_STEPS 64
+#define SQ_NPAT 16
+#define SQ_MAGIC 0x53455135u
+#define SQ_POLY 4                                     /* notes a step can hold (a chord) */
+#define SQ_CH 8                                       /* patterns to a flash object (a lane's 16 take two) */
+typedef struct {
+    uint8_t len;                                       /* steps it plays (1..64) */
+    uint8_t n[SQ_STEPS][SQ_POLY];                      /* the MIDI notes of a step (a chord), 0 an empty place; none at all is a rest */
+    uint8_t f[SQ_STEPS];                               /* bit 0 accent, bit 1 tie (held until the next note), bits 2..7 the gate in quarter steps */
+} SqM;
+typedef struct { uint8_t len, pad[3]; uint32_t d[NDRUM][2], da[NDRUM][2]; } SqD;   /* drums: a bit a step, per sound; the second set marks accents */
+typedef struct { uint32_t magic; SqM p[SQ_CH]; } SqMC;                              /* one flash object of a synth lane */
+typedef struct { uint32_t magic; uint8_t cur[4], swing, pad[3]; SqD p[SQ_NPAT]; } SqDC;   /* the drums, and which pattern each lane plays */
+_Static_assert(sizeof(SqMC) <= PLAT_STORE_MAX && sizeof(SqDC) <= PLAT_STORE_MAX, "a sequencer object must fit one store object");
+static SqMC sqc[3][SQ_NPAT / SQ_CH] PLAT_POOL;         /* lanes A, B and C (the FM) */
+static SqDC sqd PLAT_POOL;
+#define SQSW (sqd.swing)
+#define SQCUR(r) (sqd.cur[r])
+static int sq_mi(int r) { return r == 3 ? 2 : r; }
+static SqM *sqm_at(int r, int p) { return &sqc[sq_mi(r)][p / SQ_CH].p[p % SQ_CH]; }
+static SqM *sqm(int r) { return sqm_at(r, sqd.cur[r]); }   /* the pattern a lane plays now */
+static SqD *sqdp(void) { return &sqd.p[sqd.cur[2]]; }
+static uint8_t *sq_lenp(int r) { return r == 2 ? &sqdp()->len : &sqm(r)->len; }
+#define SQLEN(r) (*sq_lenp(r))
+#define DB(a, i, s) (((a)[i][(s) >> 5] >> ((s) & 31)) & 1u)
+static int sq_don(int l, int s) { return (int)DB(sqdp()->d, l, s); }
+static int sq_dac(int l, int s) { return (int)DB(sqdp()->da, l, s); }
+static void sq_dput(int l, int s, int on, int ac)
+{
+    uint32_t b = 1u << (s & 31), *d = &sqdp()->d[l][s >> 5], *a = &sqdp()->da[l][s >> 5];
+    if (on) *d |= b; else *d &= ~b;
+    if (on && ac) *a |= b; else *a &= ~b;
+}
+
+static volatile int sq_run, sq_rec;                    /* playing; record armed */
+static volatile uint32_t sq_pos;                       /* steps since the start (every lane plays pos % its length) */
+static volatile float sq_acc;                          /* samples into the step */
+static volatile int sq_stp[4];                         /* each lane's step now */
+static uint32_t sq_tick;                               /* external clock ticks since the start */
+static uint8_t sq_mute[4];
+static float row_acc[4] = {1.0f, 1.0f, 1.0f, 1.0f};             /* an accented step is louder */
+
+static void sq_def_pat(SqM *m) { m->len = 16; for (int s = 0; s < SQ_STEPS; s++) { m->f[s] = 0; for (int j = 0; j < SQ_POLY; j++) m->n[s][j] = 0; } }
+static void sq_def_chunk(int m, int c) { sqc[m][c].magic = SQ_MAGIC; for (int i = 0; i < SQ_CH; i++) sq_def_pat(&sqc[m][c].p[i]); }
+static void sq_def_drums(void)
+{
+    sqd.magic = SQ_MAGIC; sqd.swing = 0;
+    for (int r = 0; r < 4; r++) sqd.cur[r] = 0;
+    for (int p = 0; p < SQ_NPAT; p++) { SqD *a = &sqd.p[p]; a->len = 16; for (int i = 0; i < NDRUM; i++) a->d[i][0] = a->d[i][1] = a->da[i][0] = a->da[i][1] = 0; }
+}
+static int sq_chunk_ok(const SqMC *c)
+{
+    if (c->magic != SQ_MAGIC) return 0;
+    for (int p = 0; p < SQ_CH; p++) {
+        if (c->p[p].len < 1 || c->p[p].len > SQ_STEPS) return 0;
+        for (int s = 0; s < SQ_STEPS; s++) for (int j = 0; j < SQ_POLY; j++) if (c->p[p].n[s][j] > 127) return 0;
+    }
+    return 1;
+}
+static int sq_drums_ok(const SqDC *d)
+{
+    if (d->magic != SQ_MAGIC || d->swing > 100) return 0;
+    for (int r = 0; r < 4; r++) if (d->cur[r] >= SQ_NPAT) return 0;
+    for (int p = 0; p < SQ_NPAT; p++) if (d->p[p].len < 1 || d->p[p].len > SQ_STEPS) return 0;
+    return 1;
+}
+/* flash: the drums and the lanes' pattern numbers are one object, each synth lane's patterns two more. SAVE writes
+ * only the ones that changed since they were loaded or saved (a checksum of each) */
+static const uint8_t SQ_OBJ[3][2] = {{OBJ_SEQ2, OBJ_SQA1}, {OBJ_SQB0, OBJ_SQB1}, {OBJ_SQC0, OBJ_SQC1}};
+static uint32_t sq_sum[7];
+static uint32_t sq_hash(const void *p, uint32_t n) { const uint8_t *b = (const uint8_t *)p; uint32_t h = 2166136261u; while (n--) h = (h ^ *b++) * 16777619u; return h; }
+static void seq_load(void)
+{
+    if (plat_store_load(OBJ_SEQ, &sqd, sizeof sqd) != (int)sizeof sqd || !sq_drums_ok(&sqd)) { sq_def_drums(); sq_sum[0] = sq_hash(&sqd, sizeof sqd) ^ 1u; }
+    else sq_sum[0] = sq_hash(&sqd, sizeof sqd);
+    for (int m = 0; m < 3; m++)
+        for (int c = 0; c < 2; c++) {
+            if (plat_store_load(SQ_OBJ[m][c], &sqc[m][c], sizeof(SqMC)) != (int)sizeof(SqMC) || !sq_chunk_ok(&sqc[m][c])) { sq_def_chunk(m, c); sq_sum[1 + 2 * m + c] = sq_hash(&sqc[m][c], sizeof(SqMC)) ^ 1u; }
+            else sq_sum[1 + 2 * m + c] = sq_hash(&sqc[m][c], sizeof(SqMC));
+        }
+}
+static int seq_save(void)                              /* 0: all that changed is written */
+{
+    int bad = 0;
+    uint32_t h = sq_hash(&sqd, sizeof sqd);
+    if (h != sq_sum[0]) { if (plat_store_save(OBJ_SEQ, &sqd, sizeof sqd) == 0) sq_sum[0] = h; else bad = 1; }
+    for (int m = 0; m < 3; m++)
+        for (int c = 0; c < 2; c++) {
+            h = sq_hash(&sqc[m][c], sizeof(SqMC));
+            if (h != sq_sum[1 + 2 * m + c]) { if (plat_store_save(SQ_OBJ[m][c], &sqc[m][c], sizeof(SqMC)) == 0) sq_sum[1 + 2 * m + c] = h; else bad = 1; }
+        }
+    return bad;
+}
+static int sq_empty(int r, int p)                      /* does a lane's pattern hold nothing? */
+{
+    if (r == 2) { const SqD *d = &sqd.p[p]; for (int i = 0; i < NDRUM; i++) if (d->d[i][0] || d->d[i][1]) return 0; return 1; }
+    const SqM *m = sqm_at(r, p);
+    for (int s = 0; s < SQ_STEPS; s++) if (m->n[s][0] || m->n[s][1] || m->n[s][2] || m->n[s][3]) return 0;
+    return 1;
+}
+
+static int sq_cnt(int r, int s) { int c = 0; for (int j = 0; j < SQ_POLY; j++) if (sqm(r)->n[s][j]) c++; return c; }
+static int sq_top(int r, int s) { int t = 0; for (int j = 0; j < SQ_POLY; j++) if (sqm(r)->n[s][j] > t) t = sqm(r)->n[s][j]; return t; }
+static void sq_clear_step(int r, int s) { for (int j = 0; j < SQ_POLY; j++) sqm(r)->n[s][j] = 0; }
+static int sq_add(int r, int s, int note)                /* put a note in a step (a chord grows); 0: it was there already or the step is full */
+{
+    uint8_t *a = sqm(r)->n[s];
+    int free = -1;
+    for (int j = 0; j < SQ_POLY; j++) { if (a[j] == note) return 0; if (!a[j] && free < 0) free = j; }
+    if (free < 0) return 0;
+    a[free] = (uint8_t)note;
+    return 1;
+}
+
+static float seq_step_len(void)                        /* samples in this step: odd ones short, even ones long, by the swing */
+{
+    float base = SR * 15.0f / bpm_now(), sw = (float)SQSW * 0.0033f;
+    return (sq_pos & 1u) ? base * (1.0f - sw) : base * (1.0f + sw);
+}
+
+/* the notes each synth row is holding, and how long they have left (in quarters of a step): a note can run past its step */
+#define SQ_HELD 8
+static uint8_t sq_hn[4][SQ_HELD];
+static float sq_hr[4][SQ_HELD];
+#define SQ_F(r, s) (sqm(r)->f[s] & 3)          /* bit 0 accent, bit 1 tie */
+#define SQ_G(r, s) (sqm(r)->f[s] >> 2)         /* the gate in quarters of a step (0: the usual 0.6 of one) */
+static float seq_gate_q(int g) { return g ? (float)g : 2.4f; }
+static void seq_release(int r) { for (int j = 0; j < SQ_HELD; j++) if (sq_hn[r][j]) { note_in(r, sq_hn[r][j], 0); sq_hn[r][j] = 0; } }
+static void seq_hold(int r, int note, float q)
+{
+    int slot = -1, old = 0;
+    for (int j = 0; j < SQ_HELD; j++) { if (sq_hn[r][j] == note) { slot = j; break; } if (!sq_hn[r][j] && slot < 0) slot = j; }
+    if (slot < 0) {                                    /* full: the one with the least left goes */
+        for (int j = 1; j < SQ_HELD; j++) if (sq_hr[r][j] < sq_hr[r][old]) old = j;
+        note_in(r, sq_hn[r][old], 0); slot = old;
+    }
+    sq_hn[r][slot] = (uint8_t)note; sq_hr[r][slot] = q;
+}
+static void seq_age(float q)                           /* q quarters of a step have gone by: close the gates that are done */
+{
+    for (int r = 0; r < 4; r++)
+        for (int j = 0; j < SQ_HELD; j++)
+            if (sq_hn[r][j] && (sq_hr[r][j] -= q) <= 0.0f) { note_in(r, sq_hn[r][j], 0); sq_hn[r][j] = 0; }
+}
+
+static void seq_fire(void)                             /* a new step begins */
+{
+    for (int r = 0; r < 4; r++) {
+        if (r == 2) continue;                           /* the drums are below */
+        const SqM *a = sqm(r);
+        int s = (int)(sq_pos % a->len), cnt = sq_cnt(r, s);
+        sq_stp[r] = s;
+        if (sq_mute[r]) { seq_release(r); continue; }
+        if (cnt) {
+            for (int j = 0; j < SQ_HELD; j++)           /* a tied note ends as the next one begins */
+                if (sq_hn[r][j] && sq_hr[r][j] > 1000.0f) { note_in(r, sq_hn[r][j], 0); sq_hn[r][j] = 0; }
+            row_acc[r] = (SQ_F(r, s) & 1) ? 1.5f : 1.0f;
+            float len = (SQ_F(r, s) & 2) ? 1.0e6f : seq_gate_q(SQ_G(r, s));
+            for (int j = 0; j < SQ_POLY; j++)
+                if (a->n[s][j]) { note_in(r, a->n[s][j], 1); seq_hold(r, a->n[s][j], len); }
+        }                                               /* a rest lets the notes already held finish */
+    }
+    {
+        const SqD *dd = sqdp();
+        int s = (int)(sq_pos % dd->len);
+        sq_stp[2] = s;
+        if (!sq_mute[2])
+            for (int i = 0; i < NDRUM; i++)
+                if (DB(dd->d, i, s)) { dvel = DB(dd->da, i, s) ? 1.5f : 1.0f; drum_trigger(i); }
+        dvel = 1.0f;
+    }
+}
+static void seq_start(void) { sq_pos = 0; sq_acc = 0.0f; sq_tick = 0; sq_run = 1; seq_fire(); }
+static void seq_stop(void) { sq_run = 0; seq_release(0); seq_release(1); seq_release(3); }
+/* the count-in: REC clicks four beats, then recording starts (the sequencer too, if it was stopped) */
+static volatile int ci_on, ci_idx;                     /* counting; the beat it is on (1..4) */
+static float ci_acc;                                   /* samples to the next beat */
+static uint32_t ci_tk;                                 /* ticks of an outside clock */
+static int ck_off = -1;                                /* the sample of this block where a click starts (-1: none) */
+static float ck_ph, ck_env, ck_w;                      /* the click: a short decaying sine */
+static void ci_stop(void) { ci_on = 0; ci_idx = 0; }
+static void ci_beat(int off)
+{
+    if (ci_idx < 4) {                                   /* beats 1 to 4: a click, the first one higher */
+        ci_idx++; ck_off = off; ck_w = 6.2831853f * (ci_idx == 1 ? 1700.0f : 1100.0f) / SR;
+    } else {                                            /* the fifth beat: recording begins */
+        ci_stop(); sq_rec = 1;
+        if (!sq_run) seq_start();
+    }
+}
+static void seq_cmd(int c)
+{
+    if (c == 1) seq_start();
+    else if (c == 2) { seq_stop(); ci_stop(); }
+    else if (c == 3) { ci_on = 1; ci_idx = 0; ci_tk = 0; ci_acc = SR * 60.0f / bpm_now(); ci_beat(0); }
+    else if (c == 4) { ci_stop(); sq_rec = 0; }
+}
+static void ci_block(int n)
+{
+    if (!ci_on || ext_on) return;
+    if (ci_acc < (float)n) { int off = (int)ci_acc; ci_acc += SR * 60.0f / bpm_now(); ci_beat(off < 0 ? 0 : off); }
+    ci_acc -= (float)n;
+}
+static void click_render(float *l, float *r, int n)    /* adds the metronome click to the output */
+{
+    if (ck_off < 0 && ck_env < 1e-4f) return;
+    for (int i = 0; i < n; i++) {
+        if (i == ck_off) { ck_env = 1.0f; ck_ph = 0.0f; ck_off = -1; }
+        if (ck_env > 1e-4f) {
+            float s = 0.3f * ck_env * fm_sin_pi(ck_ph > 3.14159265f ? ck_ph - 6.2831853f : ck_ph);
+            l[i] += s; r[i] += s;
+            ck_ph += ck_w; if (ck_ph > 6.2831853f) ck_ph -= 6.2831853f;
+            ck_env *= 0.9985f;
+        }
+    }
+    ck_off = -1;
+}
+static void seq_tick(void)                             /* a MIDI clock tick (24 to a beat, 6 to a step) */
+{
+    if (ci_on && ++ci_tk % 24u == 0) ci_beat(0);
+    if (!sq_run) return;
+    sq_tick++;
+    seq_age(4.0f / 6.0f);
+    if (sq_tick % 6u == 0) { sq_pos++; sq_acc = 0.0f; seq_fire(); }
+}
+static void seq_block(int n)                           /* our own tempo: n more samples */
+{
+    if (!sq_run || ext_on) return;
+    float len = seq_step_len();
+    seq_age(4.0f * (float)n / (SR * 15.0f / bpm_now()));
+    sq_acc += (float)n;
+    while (sq_acc >= len) { sq_acc -= len; sq_pos++; len = seq_step_len(); seq_fire(); }
+}
+static float seq_now_q(void)                           /* where the sequencer is, in quarters of a step since the start */
+{
+    return 4.0f * (float)sq_pos + 4.0f * fm_minf(sq_acc / seq_step_len(), 1.0f);
+}

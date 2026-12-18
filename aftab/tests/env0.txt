@@ -1,0 +1,16 @@
+wait 4500
+tap ENV
+spin K1 -60
+wait 100
+shot env0.png
+tap FX
+spin ALGO -5
+wait 100
+shot rvoff.png
+tap FX
+spin ALGO -5
+wait 100
+shot dloff.png
+spin ALGO 1
+wait 100
+shot dlsync.png

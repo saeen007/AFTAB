@@ -1,0 +1,21 @@
+wait 4500
+tap HOME
+wait 200
+midi 09903C20
+wait 600
+wav v_lo.wav
+wait 10
+wavstop
+midi 08803C00
+wait 800
+midi 09903C7F
+wait 600
+midi 08803C00
+wait 500
+wav bend.wav
+midi 0EE00040
+wait 20
+midi 09903C7F
+wait 700
+midi 08803C00
+wavstop

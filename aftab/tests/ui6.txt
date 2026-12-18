@@ -1,0 +1,29 @@
+wait 3500
+shot u_start.png
+spin ALGO 1
+wait 80
+spin ALGO 1
+wait 80
+shot u_c.png
+tap ENV
+wait 150
+shot u_env1.png
+tap ENV
+wait 150
+shot u_env2.png
+tap EDIT
+wait 150
+shot u_edit0.png
+tap EDIT
+wait 150
+shot u_edit1.png
+tap LFO
+wait 150
+tap GLO
+wait 150
+tap HOME
+wait 150
+shot u_home.png
+tap HOME
+wait 150
+shot u_detail.png

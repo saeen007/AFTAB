@@ -1,0 +1,30 @@
+wait 4500
+tap HOME
+tap GLO
+spin K1 1
+tap ENV
+spin SELECT 1
+spin K4 3
+spin K4 3
+spin K4 3
+spin K3 1
+spin K3 1
+wav st.wav
+midi 90 3C 7F
+wait 100
+midi 90 40 7F
+wait 100
+midi 90 43 7F
+wait 100
+midi 90 47 7F
+wait 100
+midi 90 4A 7F
+wait 100
+wait 500
+midi 80 3C 00
+midi 80 40 00
+midi 80 43 00
+midi 80 47 00
+midi 80 4A 00
+wait 400
+wavstop

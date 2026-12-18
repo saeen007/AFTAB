@@ -1,0 +1,17 @@
+wait 4500
+tap HOME
+wait 200
+tap EDIT
+tap EDIT
+tap EDIT
+spin SELECT 1
+spin K1 25
+wait 100
+shot pk1.png
+wait 100
+wav kt1_hi.wav
+midi 90 60 7F
+wait 800
+midi 80 60 00
+wait 300
+wavstop

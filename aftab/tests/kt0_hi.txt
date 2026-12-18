@@ -1,0 +1,10 @@
+wait 4500
+tap HOME
+wait 200
+wait 100
+wav kt0_hi.wav
+midi 90 60 7F
+wait 800
+midi 80 60 00
+wait 300
+wavstop

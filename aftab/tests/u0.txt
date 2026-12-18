@@ -1,0 +1,10 @@
+wait 4500
+tap HOME
+wait 200
+wait 100
+wav u0.wav
+midi 90 3C 7F
+wait 800
+midi 80 3C 00
+wait 300
+wavstop

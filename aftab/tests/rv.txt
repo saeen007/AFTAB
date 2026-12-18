@@ -1,0 +1,21 @@
+wait 4500
+tap FX
+spin K4 80
+tap ENV
+spin K3 -50
+spin K4 -30
+tap HOME
+wav r0.wav
+key 7 down
+wait 80
+key 7 up
+wait 5000
+wavstop
+tap FX
+spin ALGO 1
+wav r1.wav
+key 7 down
+wait 80
+key 7 up
+wait 5000
+wavstop

@@ -1,0 +1,29 @@
+wait 4500
+tap ARP
+spin ALGO 1
+wait 20
+spin SELECT 1
+wait 20
+spin K4 1
+wait 20
+shot arp_g2.png
+tap HOME
+wav arp_latch.wav
+key 0 down
+wait 200
+key 0 up
+wait 1500
+wavstop
+tap ARP
+spin SELECT -1
+wait 20
+spin K4 -100
+wait 20
+tap HOME
+key 4 down
+wait 200
+key 4 up
+wait 100
+wav arp_chance0.wav
+wait 800
+wavstop

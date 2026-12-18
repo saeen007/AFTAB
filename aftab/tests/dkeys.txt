@@ -1,0 +1,23 @@
+wait 4500
+tap SEQ
+tap SEQ
+tap SEQ
+wait 100
+key 0 down
+wait 50
+key 0 up
+key 1 down
+wait 50
+key 1 up
+key 2 down
+wait 50
+key 2 up
+key 26 down
+wait 50
+key 26 up
+key 12 down
+wait 50
+key 12 up
+wait 100
+leds
+shot dk.png

@@ -1,0 +1,11 @@
+wait 4500
+wav dbg.wav
+key 3 down
+wait 500
+key 3 up
+wait 200
+midi 7F3C9009
+wait 600
+midi 003C8008
+wait 200
+wavstop

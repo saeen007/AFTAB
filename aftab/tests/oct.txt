@@ -1,0 +1,12 @@
+wait 3000
+tap OCT+
+wait 100
+leds
+tap OCT+
+tap OCT-
+tap OCT-
+wait 100
+leds
+tap OCT-
+wait 100
+leds

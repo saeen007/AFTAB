@@ -1,0 +1,6 @@
+wait 4500
+tap HOME
+tap LFO
+wait 150
+shot u8.png
+wait 150

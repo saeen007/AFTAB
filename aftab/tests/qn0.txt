@@ -1,0 +1,13 @@
+wait 4500
+tap HOME
+wait 200
+tap EDIT
+spin K1 -50
+spin K4 25
+wait 100
+wav qn0.wav
+midi 90 3C 7F
+wait 800
+midi 80 3C 00
+wait 300
+wavstop

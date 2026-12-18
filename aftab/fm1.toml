@@ -1,0 +1,20 @@
+name = "AFTAB"
+id_prefix = "FM-1_77"
+usb_manufacturer = "DIY"
+usb_product = "AFTAB FM-1"
+words = "words.tsv"
+o2 = []
+tagline = "a one-voice subtractive synth"
+licence = "MPL-2.0"
+author = "DIY"
+description = "A one-voice subtractive synth with saw, square, sub and noise."
+tags = ["synth"]
+
+ble = true                     # Bluetooth MIDI
+ble_stack = "own"              # Optimist's own Bluetooth stack (bt/), no JieLi library
+ble_pairing = true             # pairing and an encrypted link (the bond kept)
+ble_central = true             # and connects to Bluetooth MIDI devices (one link at a time)
+
+cpu2 = true
+cpu2_fallback = true
+cpu2_stack = 4096

@@ -1,0 +1,25 @@
+wait 4500
+tap SEQ
+wait 100
+tap REC
+wait 50
+key 0 down
+wait 300
+key 0 up
+wait 400
+key 4 down
+wait 60
+key 4 up
+wait 300
+key 7 down
+wait 900
+key 7 up
+wait 1500
+tap REC
+wait 100
+wav rec.wav
+wait 200
+wait 2300
+wavstop
+tap PLAY
+wait 100

@@ -1,0 +1,55 @@
+wait 4500
+tap HOME
+spin SELECT 1
+wait 30
+tap HOME
+wait 50
+tap FX
+wait 50
+spin ALGO 1
+wait 30
+spin K4 -60
+wait 100
+wav b_send0.wav
+key 7 down
+wait 300
+key 7 up
+wait 1500
+wavstop
+tap HOME
+tap HOME
+spin SELECT -1
+wait 30
+tap HOME
+tap FX
+wait 50
+wav a_send20.wav
+key 7 down
+wait 300
+key 7 up
+wait 1500
+wavstop
+shot rev_a.png
+tap HOME
+tap HOME
+spin SELECT 1
+wait 30
+tap HOME
+tap FX
+tap FX
+tap FX
+tap FX
+wait 50
+spin ALGO 1
+wait 30
+spin K2 60
+wait 30
+spin K4 0
+wait 50
+shot dis_b.png
+wav b_dist.wav
+key 7 down
+wait 400
+key 7 up
+wait 300
+wavstop

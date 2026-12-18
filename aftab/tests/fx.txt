@@ -1,0 +1,35 @@
+wait 4500
+tap FX
+wait 200
+shot rev1.png
+spin SELECT 1
+wait 200
+shot rev2.png
+spin ALGO 1
+wait 200
+shot rev2h.png
+spin SELECT -1
+wait 100
+spin K1 20
+spin K4 20
+wait 200
+shot rev1h.png
+tap FX
+wait 200
+shot dly1.png
+spin ALGO 1
+wait 200
+shot dly2.png
+spin ALGO 1
+wait 200
+shot dly3.png
+spin K4 20
+spin K3 10
+wait 100
+key 7 down
+wav fxdry.wav
+wait 1500
+key 7 up
+wait 2500
+wavstop
+expect store_writes 0

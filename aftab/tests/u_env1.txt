@@ -1,0 +1,9 @@
+wait 4500
+tap HOME
+tap ENV
+spin SELECT 1
+spin K1 1
+spin K2 6
+wait 150
+shot u7.png
+wait 150

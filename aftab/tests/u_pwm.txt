@@ -1,0 +1,11 @@
+wait 4500
+tap HOME
+tap EDIT
+tap EDIT
+tap EDIT
+tap EDIT
+spin K2 20
+spin K3 1
+wait 150
+shot u4.png
+wait 150

@@ -1,0 +1,9 @@
+wait 4500
+tap HOME
+tap LFO
+tap LFO
+spin K4 3
+spin K3 1
+wait 150
+shot u10.png
+wait 150

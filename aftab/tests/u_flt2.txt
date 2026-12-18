@@ -1,0 +1,11 @@
+wait 4500
+tap HOME
+tap EDIT
+tap EDIT
+tap EDIT
+tap EDIT
+tap EDIT
+spin SELECT 1
+wait 150
+shot u6.png
+wait 150

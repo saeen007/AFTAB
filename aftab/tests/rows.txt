@@ -1,0 +1,32 @@
+wait 4500
+tap HOME
+wait 200
+shot rows.png
+spin K1 -10
+spin K4 1
+spin K4 1
+wait 200
+shot rows2.png
+tap EDIT
+wait 200
+shot drm.png
+key 0 down
+wait 100
+key 0 up
+spin K1 5
+wait 200
+shot drm2.png
+spin SELECT 1
+spin ALGO 1
+spin K2 -10
+wait 200
+shot drm3.png
+tap GLO
+spin SELECT 1
+wait 600
+shot res.png
+tap HOME
+tap HOME
+tap HOME
+wait 300
+shot home.png

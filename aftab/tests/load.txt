@@ -1,0 +1,35 @@
+wait 4500
+tap HOME
+spin SELECT 1
+tap HOME
+tap FX
+spin ALGO 1
+tap FX
+spin ALGO 1
+tap FX
+spin ALGO 1
+tap FX
+spin ALGO 1
+tap HOME
+tap HOME
+spin SELECT -1
+tap HOME
+tap FX
+tap FX
+tap FX
+spin ALGO 1
+tap SEQ
+tap SEQ
+tap SEQ
+spin SELECT 1
+spin SELECT 1
+spin K3 1
+tap SEQ
+spin K3 1
+tap SEQ
+spin K3 1
+tap PLAY
+key 0 down
+wait 4000
+key 0 up
+shot x.png
