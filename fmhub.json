@@ -1,8 +1,11 @@
 {
-  "what": "AFTAB is a Roland S-1 / SH-101 style groovebox: a 4-voice subtractive synth with a 12-type filter, one LFO and envelope, plus an FM lane and a drum lane. It has a sequencer, arpeggiator, FX and 30 factory sounds.",
+  "what": "AFTAB is synth/groovebox that is losely inspired by the Roland S1 and T8 hardware. It is a 4-voice subtractive synth with a 12-type filter, one LFO and envelope, plus an FM lane and a drum lane. It has a sequencer, arpeggiator, FX and 30 factory sounds.",
   "displayname": "AFTAB",
-  "author": "saeen007",
-  "kinds": ["groove", "synth"],
+  "author": "Junaid Syed",
+  "kinds": [
+    "groove",
+    "synth"
+  ],
   "image": "docs/card.png",
   "color": "#FFB020",
   "sounds": "none"
