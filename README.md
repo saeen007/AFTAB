@@ -19,3 +19,6 @@ older unit first; newer-flash units may brick. Use at your own risk.**
 The firmware as a whole is distributed under **GPL-3.0** (`LICENSE`). Files that came from fm1-base keep their
 `SPDX-License-Identifier: MPL-2.0` header and stay under MPL-2.0 (`LICENSES/MPL-2.0.txt`); MPL-2.0 section 3.3 allows
 them to be combined into a GPL larger work. fm1-base's own licensing and credits are in its repository.
+
+## Download
+The latest tested build is `releases/aftab.fwsc`. Back up your stock firmware first and flash an older unit first.
