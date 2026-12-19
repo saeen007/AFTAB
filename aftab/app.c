@@ -920,6 +920,26 @@ static void pick_cell(int k, const char *name, int idx, int max, const char *txt
     cell(k, name, max ? idx * 100 / max : 0, txt);
 }
 
+static int pb_k = -1;                                   /* the push button just used, and when */
+static uint32_t pb_t;
+static void button_cell(int k, const char *name, int dice)   /* an action in place of a knob: a round push button that sinks when it is used; a die on the one that rolls */
+{
+    const int cx = 30 + 60 * k, cy = 30, down = pb_k == k && plat_ms() - pb_t < 180u;
+    disc(cx, cy + 2, 21, RGB(24, 16, 8));                                  /* the well it sits in */
+    disc(cx, cy + 1, 19, down ? RGB(60, 40, 20) : RGB(110, 72, 30));       /* the rim */
+    if (down) { disc(cx, cy + 3, 15, RGB(200, 105, 25)); disc(cx - 3, cy, 5, RGB(225, 135, 45)); }
+    else { disc(cx, cy - 1, 16, RGB(150, 85, 25)); disc(cx, cy - 2, 15, RGB(255, 150, 40)); disc(cx - 5, cy - 8, 5, RGB(255, 205, 120)); }
+    if (dice) {                                                            /* a die: five pips */
+        const int o = down ? 3 : 0, dy = cy - (down ? 0 : 2) + (down ? 0 : 0);
+        cv_rect(cx - 8, dy - 8 + o, 16, 16, RGB(255, 240, 215));
+        const uint16_t pc = RGB(90, 40, 8);
+        cv_rect(cx - 6, dy - 6 + o, 3, 3, pc); cv_rect(cx + 3, dy - 6 + o, 3, 3, pc);
+        cv_rect(cx - 1, dy - 1 + o, 3, 3, pc);
+        cv_rect(cx - 6, dy + 3 + o, 3, 3, pc); cv_rect(cx + 3, dy + 3 + o, 3, 3, pc);
+    }
+    cv_text(10 + 60 * k, 58, &FONT_XS, name, focus == k ? C_WHITE : C_GRAY);
+    cv_text(22 + 60 * k, 74, &FONT_XS, "TURN", C_DIM);
+}
 static void switch_cell(int k, const char *name, int on, const char *txt)   /* an on / off switch in place of a knob: a pill, its thumb slid to the side that is set */
 {
     const int cx = 30 + 60 * k, cy = 30;
@@ -2108,10 +2128,10 @@ static void seq_cells(void)
         num(sq_curs / 16 + 1, t[1]);
         cell(0, "ALL PAT", sq_all * 100 / 15, t[0]);
         cell(1, "BAR", sq_curs / 16 * 100 / 3, t[1]);
-        cell(2, "COPY ALL>", 0, "TURN");
+        button_cell(2, "COPY ALL>", 0);
     } else {
-        cell(0, "CLR LANE", 0, "TURN"); cell(1, "CLR ALL", 0, "TURN");
-        cell(2, "RANDOM", 0, "TURN"); cell(3, "COPY>", 0, "TURN");
+        button_cell(0, "CLR LANE", 0); button_cell(1, "CLR ALL", 0);
+        button_cell(2, "RANDOM", 1); button_cell(3, "COPY>", 0);
     }
     cells_end();
 }
@@ -2204,6 +2224,7 @@ static void seq_turn(int k, int d)
             sq_clamp();
         } else if (k == 2) {                            /* every lane's pattern copied to the next one, and all move there */
             int p = SQCUR(0);
+            pb_k = 2; pb_t = plat_ms();
             if (SQCUR(0) != SQCUR(1) || SQCUR(0) != SQCUR(2) || SQCUR(0) != SQCUR(3)) message = "LANES DIFFER";
             else if (p + 1 >= SQ_NPAT) message = "LAST PATTERN";
             else {
@@ -2212,6 +2233,7 @@ static void seq_turn(int k, int d)
             }
         }
     } else {
+        pb_k = k; pb_t = plat_ms();
         if (k == 0) { seq_clear_row(); message = "LANE CLEARED"; }
         else if (k == 1) { seq_clear_row(); for (int r = 0; r < 4; r++) { int a = arow; arow = r; seq_clear_row(); arow = a; } message = "PATTERN CLEARED"; }
         else if (k == 2) { seq_random(); message = "RANDOM"; }
@@ -2986,6 +3008,7 @@ static void frame_inner(void)
     }
     if (page == PG_SEQ) {
         static int ls[4], lr, lm;
+        if (pb_k >= 0 && plat_ms() - pb_t >= 180u) { pb_k = -1; redraw = 1; }                    /* the button comes back up */
         if (sq_run && sq_rec) sq_curs = sq_stp[arow];             /* recording: the screen follows the playhead, bar after bar */
         if (ls[0] != sq_stp[0] || ls[1] != sq_stp[1] || ls[2] != sq_stp[2] || ls[3] != sq_stp[3] || lr != sq_run + 2 * sq_rec + 4 * ci_idx) redraw = 1;
         ls[0] = sq_stp[0]; ls[1] = sq_stp[1]; ls[2] = sq_stp[2]; ls[3] = sq_stp[3]; lr = sq_run + 2 * sq_rec + 4 * ci_idx; (void)lm;
