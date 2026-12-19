@@ -1,0 +1,27 @@
+# What's new in AFTAB
+
+Versions follow `MAJOR.MINOR.PATCH`. Each release is a git tag and a GitHub Release with `aftab.fwsc`.
+Work in progress is listed under **Unreleased** until a version is cut.
+
+## Unreleased
+
+### New
+- **UNISON page** (EDIT, after PWM): choose MODE, VOICES (2 to 7) and DETUNE for supersaw-style pads.
+- **LFO to DETUNE:** the second LFO page now has FILTER, PITCH and DETUNE depths.
+- **Lane C is FM or Drone:** switch with ALGO on the ROWS page; a small FM/DRONE switch shows which is active.
+- **Drone engine:** harmonic drone with strings, drift, vowel filter and fade on four EDIT pages.
+- **Second FM lane** sharing a 32-slot FM library (slots 17 to 32 are free for your own sounds).
+- **Minimal sound bank:** 13 synth sounds (MIN SUB, DUB BASS, HAZE PAD ...) and 8 FM sounds.
+- **Project page** with a browser emulator, screenshots and manual.
+
+### Changed
+- ALGO no longer moves between lanes; SELECT does.
+- PLAY/STOP starts and stops every lane's sequence together and stops the drone.
+- The synth holds up to 7 voices (POLY mode stays at 4).
+
+### Fixed
+- Drum HOME follows the drum you last played.
+- FM lane names no longer change together on the ROWS page.
+
+## 0.1.0 - first public build
+- 4-voice synth, FM lane, drum lane, sequencer with piano roll, arpeggiator, FX and 30 factory sounds.
