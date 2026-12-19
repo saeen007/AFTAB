@@ -12,7 +12,7 @@ AFTAB is custom firmware for the M-VAVE FM-1. Try it first in the [browser emula
 |---|---|
 | A | Synth |
 | B | FM |
-| C | FM or Drone (switch with the ALGO encoder while on the ROWS page with lane C selected) |
+| C | FM or Drone (turn the ALGO encoder on the ROWS page; the FM and DRONE switch on lane C shows which is active) |
 | D | Drums |
 
 Press HOME twice to reach ROWS. SELECT moves between lanes. LEVEL knobs set each lane's level.

@@ -1994,9 +1994,15 @@ static void gfx_rows(void)
             cv_text(34, y + 2, &FONT_B, fmi[0].p.name, C_WHITE);
             cv_text(34, y + 17, &FONT_XS, "FM  4 OPS  MIDI CH 3", C_GRAY);
         }
+        if (r == 1) {                                                        /* ALGO switches this lane's engine: a two-part switch, the one in use filled */
+            cv_rect(150, y + 2, 82, 11, C_LINE);
+            cv_rect(lane_c_fm ? 151 : 177, y + 3, lane_c_fm ? 25 : 54, 9, C_HI);
+            cv_text(157, y + 2, &FONT_XS, "FM", lane_c_fm ? C_BLACK : C_GRAY);
+            cv_text(184, y + 2, &FONT_XS, "DRONE", lane_c_fm ? C_GRAY : C_BLACK);
+        }
         const int lvl = r == 3 ? fmst.lvl : r == 1 ? (lane_c_fm ? fmi[1].lvl : dn_p[DN_LVL]) : drm.lvl[r];
-        cv_rect(168, y + 10, 62, 8, C_LINE);                                 /* the level */
-        cv_rect(168, y + 10, 62 * lvl / 100, 8, r == arow ? C_HI : ORG);
+        cv_rect(168, y + 16, 62, 7, C_LINE);                                 /* the level */
+        cv_rect(168, y + 16, 62 * lvl / 100, 7, r == arow ? C_HI : ORG);
     }
     cv_blit(0, 26);
 }
@@ -3157,7 +3163,7 @@ static void input(void)
     }
     {                                                   /* SELECT: next group of four; ALGO: the type (pages with more to set) */
         int ds = plat_enc(EN_SELECT), da = plat_enc(EN_ALGO);
-        if (da && page == PG_ROWS) { if (arow == 1) lane_c_switch(da > 0); else step_row(da > 0 ? 1 : -1, 0); redraw = 1; changed_pre = 1; }      /* ALGO moves between the lanes, but on lane C it chooses the engine (FM or drone) */
+        if (da && page == PG_ROWS) { lane_c_switch(da > 0); redraw = 1; changed_pre = 1; }      /* ALGO: lane C's engine only; SELECT moves between the lanes */      /* ALGO moves between the lanes, but on lane C it chooses the engine (FM or drone) */
         if (ds && page == PG_ROWS) { step_row(ds > 0 ? 1 : -1, 0); redraw = 1; changed_pre = 1; }
         else if (ds && (page == PG_OSC || page == PG_PW || page == PG_FILT || page == PG_UNI)) {   /* EDIT: OSC, FILTER, PWM, UNISON in turn */
             int pos = page == PG_OSC ? 0 : page == PG_FILT ? 1 : page == PG_PW ? 2 : 3;
