@@ -1980,28 +1980,64 @@ static void gfx_seq(void)
                 if (l == sq_lane && s == sq_curs) cv_rect(x - 1, y, 12, 1, C_HI), cv_rect(x - 1, y + 9, 12, 1, C_HI);
             }
         }
-    } else {                                           /* pitch bars */
-        for (int i = 0; i < 16; i++) {
-            int s = base + i, x = 8 + 14 * i, nt = sq_top(arow, s), fl = sqm(arow)->f[s] & 3, gq = sqm(arow)->f[s] >> 2;
-            int playing_now = sq_run && s == sq_stp[arow];
-            if (playing_now) cv_rect(x - 2, 0, 14, 100, RGB(40, 25, 8));
-            if (s >= len) cv_rect(x, 98, 10, 2, RGB(30, 30, 30));
-            else cv_rect(x, 98, 10, 2, s % 4 == 0 ? C_GRAY : C_DIM);
-            if (nt) {
-                int h = 6 + (fm_clampf((float)nt, 36.0f, 96.0f) - 36) * 88.0f / 60.0f;
-                cv_rect(x, 96 - h, 10, h, (fl & 1) ? C_WHITE : (s >= len ? C_DIM : C_HI));
-                if (fl & 2) cv_rect(x + 10, 94 - h, 4, 3, C_HI);          /* tied into the next step */
-                else if (gq) cv_rect(x + 10, 94 - h, fm_minf((float)gq * 3.5f - 10.0f, (float)(238 - x - 10)) > 0 ? (int)fm_minf((float)gq * 3.5f - 10.0f, (float)(238 - x - 10)) : 0, 3, RGB(200, 120, 30));   /* how long it is held */
-                for (int j = 0; j < SQ_POLY; j++) {                       /* the other notes of a chord: a mark across the bar */
-                    int o = sqm(arow)->n[s][j];
-                    if (o && o != nt) cv_rect(x, 96 - (6 + (int)((fm_clampf((float)o, 36.0f, 96.0f) - 36) * 88.0f / 60.0f)), 10, 3, C_BLACK);
-                }
-            }
-            if (s == sq_curs) { cv_rect(x - 1, 102, 12, 3, C_WHITE); }
+    } else {                                           /* a piano roll: the keys on the left, a row for every note, a block for every note played */
+        const int H = 22, RH = 5, GX = 32, CW = 13;
+        int lo = 127, hi = 0;
+        for (int s2 = 0; s2 < len; s2++)
+            for (int j = 0; j < SQ_POLY; j++) { int o = sqm(arow)->n[s2][j]; if (o) { if (o < lo) lo = o; if (o > hi) hi = o; } }
+        if (hi < lo) { lo = hi = sq_last; }
+        if (hi - lo + 1 > H) {                             /* wider than the screen: follow the bar being shown */
+            lo = 127; hi = 0;
+            for (int i = 0; i < 16 && base + i < len; i++)
+                for (int j = 0; j < SQ_POLY; j++) { int o = sqm(arow)->n[base + i][j]; if (o) { if (o < lo) lo = o; if (o > hi) hi = o; } }
+            if (hi < lo) { lo = hi = sq_last; }
+            if (hi - lo + 1 > H) lo = hi - H + 1;
         }
-        if (sq_curs < SQ_STEPS && sq_cnt(arow, sq_curs)) {
-            char t[8]; note_name(sq_top(arow, sq_curs), t);
-            cv_text(200, 106, &FONT_XS, t, C_WHITE);
+        lo -= (H - (hi - lo + 1)) / 2;
+        if (lo < 0) lo = 0;
+        if (lo > 128 - H) lo = 128 - H;
+        for (int r2 = 0; r2 < H; r2++) {                    /* the rows: black keys a little darker, every C marked */
+            int p = lo + r2, y = (H - 1 - r2) * RH, pc = p % 12, bk = pc == 1 || pc == 3 || pc == 6 || pc == 8 || pc == 10;
+            cv_rect(GX, y, 240 - GX, RH, bk ? RGB(12, 12, 12) : RGB(22, 22, 22));
+            if (pc == 0) cv_rect(GX, y + RH - 1, 240 - GX, 1, RGB(48, 48, 48));
+        }
+        for (int i = 0; i < 16; i++) {
+            int s2 = base + i, x = GX + CW * i;
+            if (i % 4 == 0) cv_rect(x - 1, 0, 1, H * RH, RGB(45, 45, 45));
+            if (s2 >= len) cv_rect(x, 0, CW - 1, H * RH, RGB(6, 6, 6));
+            else if (sq_run && s2 == sq_stp[arow]) cv_rect(x, 0, CW - 1, H * RH, RGB(46, 28, 8));
+        }
+        for (int s2 = base - 16 < 0 ? 0 : base - 16; s2 < base + 16 && s2 < len; s2++) {      /* the notes; one that began in the bar before can run into this one */
+            int fl = sqm(arow)->f[s2] & 3, gq = sqm(arow)->f[s2] >> 2;
+            int x0 = GX + CW * (s2 - base), w = (fl & 2) ? CW : gq ? gq * CW / 4 - 1 : CW - 1;
+            if (w < CW - 1) w = CW - 1;
+            for (int j = 0; j < SQ_POLY; j++) {
+                int o = sqm(arow)->n[s2][j];
+                if (!o || o < lo || o >= lo + H) continue;
+                int y = (H - 1 - (o - lo)) * RH, xa = x0, xb = x0 + w;
+                if (xa < GX) xa = GX;
+                if (xb > 240) xb = 240;
+                if (xb <= xa) continue;
+                uint16_t c = (fl & 1) ? C_WHITE : C_HI;
+                cv_rect(xa, y, xb - xa, RH - 1, c);
+                if (x0 >= GX) cv_rect(x0, y, 2, RH - 1, (fl & 1) ? C_WHITE : RGB(255, 225, 140));      /* where it starts */
+            }
+        }
+        {                                                   /* the steps along the bottom, the one being edited marked */
+            for (int i = 0; i < 16; i++) {
+                int s2 = base + i, x = GX + CW * i;
+                cv_rect(x, H * RH + 2, CW - 1, 2, s2 >= len ? RGB(25, 25, 25) : s2 % 4 == 0 ? C_GRAY : C_DIM);
+                if (s2 == sq_curs) cv_rect(x, H * RH + 1, CW - 1, 4, C_WHITE);
+            }
+        }
+        uint8_t on[128 / 8 + 1];
+        for (int i = 0; i < 17; i++) on[i] = 0;
+        if (sq_curs < SQ_STEPS) for (int j = 0; j < SQ_POLY; j++) { int o = sqm(arow)->n[sq_curs][j]; if (o) on[o >> 3] |= (uint8_t)(1u << (o & 7)); }
+        for (int r2 = 0; r2 < H; r2++) {                    /* the keys: the ones in the step being edited light up with their names */
+            int p = lo + r2, y = (H - 1 - r2) * RH, pc = p % 12, bk = pc == 1 || pc == 3 || pc == 6 || pc == 8 || pc == 10;
+            int lit = (on[p >> 3] >> (p & 7)) & 1;
+            cv_rect(0, y, bk ? 20 : 29, RH - 1, lit ? C_HI : bk ? RGB(20, 20, 20) : RGB(115, 115, 115));
+            if (lit || pc == 0) { char t[8]; note_name(p, t); cv_text(1, y - 2, &FONT_XS, t, lit ? C_BLACK : RGB(10, 10, 10)); }
         }
     }
     cv_blit(0, 26);
@@ -2722,7 +2758,7 @@ static void input(void)
                 continue;
             }
             const int kr = arow == 3 ? 3 : srow;                       /* the row these keys play */
-            int base = 53 + k + (kr == 3 ? 0 : 12 * set.octave), notes[5], n = 1;     /* key 0 is F3 */
+            int base = 53 + k + 12 * set.octave, notes[5], n = 1;     /* key 0 is F3 */
             prow[k] = (uint8_t)kr;
             notes[0] = base;
             if (set.chord && (kr == 3 ? set.poly == 1 : set.poly)) n = chord_notes(base, notes);
@@ -2873,7 +2909,7 @@ static void input(void)
     old_keys = keys; old_btn = btn;
     plat_glow(1);
     /* OCT- / OCT+ glow a little when the range is below / above 8': no light in the middle */
-    const int oc = arow == 3 ? 0 : set.octave;
+    const int oc = set.octave;
     const uint32_t oct_led = oc < 0 ? (1u << B_OCTDN) : oc > 0 ? (1u << B_OCTUP) : 0u;
     if (page == PG_SEQ && arow == 2) {                  /* the drum grid on the pad: lit steps are hits, a dim light marks every 4th */
         uint32_t on = 0, beat = 0, head = 0;
@@ -2942,6 +2978,7 @@ static void frame_inner(void)
     }
     if (page == PG_SEQ) {
         static int ls[4], lr, lm;
+        if (sq_run && sq_rec) sq_curs = sq_stp[arow];             /* recording: the screen follows the playhead, bar after bar */
         if (ls[0] != sq_stp[0] || ls[1] != sq_stp[1] || ls[2] != sq_stp[2] || ls[3] != sq_stp[3] || lr != sq_run + 2 * sq_rec + 4 * ci_idx) redraw = 1;
         ls[0] = sq_stp[0]; ls[1] = sq_stp[1]; ls[2] = sq_stp[2]; ls[3] = sq_stp[3]; lr = sq_run + 2 * sq_rec + 4 * ci_idx; (void)lm;
     }
