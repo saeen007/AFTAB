@@ -46,10 +46,36 @@ S = [
  P("SH NOISE", MISC, noi=100, cut=52, res=20, env=70, d=20, s=0, r=14),
 ]
 assert len(S) <= 31, len(S)
+M = [
+ P("MIN SUB", BASS, saw=0, sub=100, cut=28, res=0, env=50, d=22, s=0, r=10, ft=LP24),
+ P("LONG SUB", BASS, saw=15, sub=100, cut=28, res=0, env=50, d=30, s=85, r=16, ft=LP24, leg=1, gl=10),
+ P("DUB BASS", BASS, saw=60, sqr=30, sub=70, cut=34, res=20, env=65, d=22, s=30, r=12, ft=LP24, dl=(1, 9, 12, 45, 25)),
+ P("ROLLING", BASS, saw=80, sub=60, cut=32, res=25, env=70, d=14, s=0, r=8, ft=LP24),
+ P("DUB STAB", PLUCK, saw=70, sqr=30, cut=40, res=25, env=70, d=18, s=0, r=14, poly=1, dl=(1, 9, 12, 55, 40), rv=(1, 30, 15)),
+ P("MIN BLIP", PLUCK, saw=0, sqr=100, cut=46, res=30, env=80, d=8, s=0, r=6, dl=(1, 12, 15, 40, 25)),
+ P("TECH CHORD", SYNTH, saw=100, sqr=30, cut=44, res=25, env=65, d=20, s=0, r=12, poly=1, ft=LP24, dl=(1, 9, 12, 50, 40), rv=(1, 35, 18)),
+ P("SOFT PLUCK", PLUCK, saw=40, sqr=60, cut=38, res=15, env=60, d=14, s=0, r=18, poly=1, dl=(1, 12, 12, 35, 25)),
+ P("HAZE PAD", PAD, saw=60, sqr=40, cut=40, res=10, env=52, a=45, d=50, s=85, r=55, ft=LP24, poly=1, ch=1, rv=(2, 65, 38)),
+ P("GLASS PAD", PAD, saw=0, sqr=100, cut=52, res=20, env=52, a=42, d=50, s=80, r=50, poly=1, pwm=50, psrc=1, lrate=20, rv=(2, 70, 40)),
+ P("CLICK", MISC, saw=0, noi=55, cut=72, res=45, env=60, d=3, s=0, r=3, ft=BP12),
+ P("HAT NOISE", MISC, saw=0, noi=100, cut=78, res=20, env=50, d=6, s=0, r=4, ft=HP24),
+ P("AIR TEXTURE", MISC, saw=0, noi=100, cut=58, res=35, env=60, a=60, d=55, s=90, r=55, ft=BP12, rv=(2, 70, 45)),
+]
+assert len(M) <= 32
 def chk(d):
     for k in ('saw','sqr','sub','noi','cut','res','mix','env','a','d','s','r','lrate','lflt','lpit','pwm','pw','gl','det'): assert 0 <= d[k] <= 100, (d['name'], k)
     assert len(d['name']) <= 16
     return d
+def emit(name, n, lst):
+    o = ["#define N%s %d" % (name, len(lst)), "static const Fact %s[N%s] = {" % (name, name)]
+    for d in map(chk, lst):
+        v = [d['tag'], '{%d,%d,%d,%d}' % (d['saw'], d['sqr'], d['sub'], d['noi']), d['cut'], d['res'], d['mix'], d['env'],
+             '{%d,%d,%d,%d}' % (d['a'], d['d'], d['s'], d['r']), d['trg'], d['ag'], d['lrate'], d['lwave'], d['lsync'], d['lmode'], d['lflt'], d['lpit'],
+             d['pwm'], d['psrc'], d['subo'], d['pw'], d['ft'], d['poly'], d['leg'], d['gl'], d['det'],
+             '{%d,%d,%d,%d,%d}' % d['dl'], '{%d,%d,%d}' % d['rv'], d['ch'], '{%d,%d,%d}' % d['ds']]
+        o.append('    {"%s", %s},' % (d['name'], ', '.join(str(x) for x in v)))
+    o.append("};")
+    return o
 out = ["/* factory.h: written by tools/make_factory.py; do not edit by hand. */", "#define NFACT %d" % len(S),
        "typedef struct { const char *name; uint8_t tag, lv[4], cut, res, mix, env, adsr[4], trg, ag, lrate, lwave, lsync, lmode, lflt, lpit, pwm, psrc, subo, pw, ft, poly, leg, gl, det, dl[5], rv[3], ch, ds[3]; } Fact;",
        "static const Fact FACT[NFACT] = {"]
@@ -60,5 +86,6 @@ for d in map(chk, S):
          '{%d,%d,%d,%d,%d}' % d['dl'], '{%d,%d,%d}' % d['rv'], d['ch'], '{%d,%d,%d}' % d['ds']]
     out.append('    {"%s", %s},' % (d['name'], ', '.join(str(x) for x in v)))
 out.append("};")
+out += emit('FACT2', 0, M)
 open(sys.argv[1] if len(sys.argv) > 1 else 'factory.h', 'w').write('\n'.join(out) + '\n')
 print(len(S), 'sounds')

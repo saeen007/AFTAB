@@ -1,0 +1,107 @@
+wait 300
+tap HOME
+wait 100
+tap HOME
+wait 100
+spin SELECT 0
+wait 100
+tap HOME
+wait 100
+spin PRESET 1
+wait 40
+spin PRESET 1
+wait 40
+spin PRESET 1
+wait 40
+spin PRESET 1
+wait 40
+spin PRESET 1
+wait 40
+spin PRESET 1
+wait 40
+spin PRESET 1
+wait 40
+spin PRESET 1
+wait 40
+spin PRESET 1
+wait 40
+spin PRESET 1
+wait 40
+spin PRESET 1
+wait 40
+spin PRESET 1
+wait 40
+spin PRESET 1
+wait 40
+spin PRESET 1
+wait 40
+spin PRESET 1
+wait 40
+spin PRESET 1
+wait 40
+spin PRESET 1
+wait 40
+spin PRESET 1
+wait 40
+spin PRESET 1
+wait 40
+spin PRESET 1
+wait 40
+spin PRESET 1
+wait 40
+spin PRESET 1
+wait 40
+spin PRESET 1
+wait 40
+spin PRESET 1
+wait 40
+spin PRESET 1
+wait 40
+spin PRESET 1
+wait 40
+spin PRESET 1
+wait 40
+spin PRESET 1
+wait 40
+spin PRESET 1
+wait 40
+spin PRESET 1
+wait 40
+spin PRESET 1
+wait 40
+spin PRESET 1
+wait 40
+spin PRESET 1
+wait 40
+spin PRESET 1
+wait 40
+spin PRESET 1
+wait 40
+spin PRESET 1
+wait 40
+spin PRESET 1
+wait 40
+spin PRESET 1
+wait 40
+spin PRESET 1
+wait 40
+spin PRESET 1
+wait 40
+spin PRESET 1
+wait 40
+spin PRESET 1
+wait 40
+spin PRESET 1
+wait 40
+spin PRESET 1
+wait 40
+wait 200
+shot s.png
+wait 100
+shot s.png
+wav m.wav
+key 3 down
+wait 250
+key 3 up
+wait 1500
+wavstop

@@ -716,6 +716,10 @@ void app_init(void)
         }
         if (!got || !bank_ok(&banks[b])) bank_defaults(b);
     }
+    for (int i = 0; i < NFACT2; i++) {                   /* the minimal sounds: bank 2, in slots still untouched (an edited and saved slot is left alone) */
+        Preset *q = &banks[1].p[i];
+        if (q->name[0] == 'I' && q->name[1] == 'N' && q->name[2] == 'I' && q->name[3] == 'T' && q->name[4] == ' ' && q->tag == NTAG - 1) fact_apply(q, &FACT2[i]);
+    }
     drm.kit = banks[0].kit;                              /* the drums' settings live in bank 0 */
     for (int i = 0; i < 3; i++) drm.lvl[i] = banks[0].lvl[i];
     drm.ds = banks[0].pad > 100 ? 0 : (uint8_t)(100 - banks[0].pad);
@@ -727,6 +731,8 @@ void app_init(void)
     seq_load();
     fm_init();
     if (plat_store_load(OBJ_FM, &fmst, sizeof fmst) != (int)sizeof fmst || !fm_ok(&fmst)) fm_defaults();
+    for (int i = 8; i < FM_NFAC; i++)                    /* the minimal sounds: in slots that are still a plain INIT */
+        if (fmst.p[i].name[0] == 'I' && fmst.p[i].name[1] == 'N' && fmst.p[i].name[2] == 'I' && fmst.p[i].name[3] == 'T') fmst.p[i] = FM_FAC[i];
     fm_voice_unpack();
     fm_load_slot(fmst.cur);
     fx_init();
