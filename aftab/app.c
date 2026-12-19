@@ -2110,10 +2110,9 @@ static void seq_cells(void)
     } else if (grp == 1) {
         int bpm = (int)(bpm_now() + 0.5f);
         num(bpm, t[0]); num(SQSW, t[1]); cat(t[1], "%"); num(SQLEN(arow), t[2]);
-        cell(0, "TEMPO", (bpm - 40) / 2, t[0]);
-        cell(1, "SWING", SQSW, t[1]);
-        cell(2, "LENGTH", (SQLEN(arow) - 1) * 100 / 63, t[2]);
-        switch_cell(3, "MUTE", !sq_mute[arow], sq_mute[arow] ? "MUTED" : "ON");
+        cell(0, "SWING", SQSW, t[1]);
+        cell(1, "LENGTH", (SQLEN(arow) - 1) * 100 / 63, t[2]);
+        switch_cell(2, "MUTE", !sq_mute[arow], sq_mute[arow] ? "MUTED" : "ON");
     } else if (grp == 3) {                             /* one pattern for every lane together */
         int same = SQCUR(0) == SQCUR(2) && SQCUR(0) == SQCUR(3);
         if (same) { sq_all = SQCUR(0); num(sq_all + 1, t[0]); } else { t[0][0] = 'M'; t[0][1] = 'I'; t[0][2] = 'X'; t[0][3] = 0; }
@@ -2189,10 +2188,9 @@ static void seq_turn(int k, int d)
             }
         } else { int p = SQCUR(arow) + s; SQCUR(arow) = (uint8_t)(p < 0 ? 0 : p >= SQ_NPAT ? SQ_NPAT - 1 : p); sq_clamp(); }
     } else if (grp == 1) {
-        if (k == 0) { int b = (int)rowset[0].bpm + d; rowset[0].bpm = (uint8_t)(b < 40 ? 40 : b > 240 ? 240 : b); }
-        else if (k == 1) knob(&SQSW, d);
-        else if (k == 2) { int l = SQLEN(arow) + d; SQLEN(arow) = (uint8_t)(l < 1 ? 1 : l > SQ_STEPS ? SQ_STEPS : l); sq_clamp(); }
-        else sq_mute[arow] = (uint8_t)(s > 0);
+        if (k == 0) knob(&SQSW, d);
+        else if (k == 1) { int l = SQLEN(arow) + d; SQLEN(arow) = (uint8_t)(l < 1 ? 1 : l > SQ_STEPS ? SQ_STEPS : l); sq_clamp(); }
+        else if (k == 2) sq_mute[arow] = (uint8_t)(s > 0);
     } else if (grp == 3) {
         if (k == 0) {                                   /* every lane to the same pattern */
             int same = SQCUR(0) == SQCUR(2) && SQCUR(0) == SQCUR(3);
