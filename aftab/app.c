@@ -1403,7 +1403,7 @@ static void draw_wave(int playing_now)
 
 /* ---- effects pages: SELECT turns to the next group of four, ALGO changes the type ---- */
 static int grp_lit(void) { return grp; }
-static int page_ngrp(void) { return page == PG_FM ? 9 : page == PG_OSC ? 1 : page == PG_ENV ? 2 : page == PG_LFO ? 2 : page == PG_DRM ? NDRUM : page == PG_SEQ ? 4 : page == PG_ARP ? 3 : page == PG_GLO ? 4 : page == PG_REV || page == PG_CHO || page == PG_DIS || page == PG_EQ ? 2 : 1; }
+static int page_ngrp(void) { return page == PG_FM ? 9 : page == PG_OSC ? 1 : page == PG_ENV ? 2 : page == PG_LFO ? 2 : page == PG_DRM ? NDRUM : page == PG_SEQ ? 3 : page == PG_ARP ? 3 : page == PG_GLO ? 4 : page == PG_REV || page == PG_CHO || page == PG_DIS || page == PG_EQ ? 2 : 1; }
 static int page_ntype(void) { return page == PG_FM ? 8 : page == PG_ARP ? ARP_N : page == PG_REV ? 3 : page == PG_DLY ? 4 : page == PG_CHO ? 2 : page == PG_DIS ? 5 : page == PG_EQ ? 2 : page == PG_FILT ? FT_N : page == PG_DRM ? NKIT : 1; }
 /* the send the REV and DLY pages edit: the lane being edited's own (the synth, the FM, the drums) */
 static uint8_t *rev_send(void) { return arow == 2 ? &drm.lvl[1] : arow == 3 ? &fmp.rv : &rowset[srow].rv[4]; }
@@ -2069,7 +2069,7 @@ static void gfx_all(void)                              /* every lane's 16 patter
 }
 static void gfx_seq(void)
 {
-    if (grp == 3) { gfx_all(); return; }
+    if (grp == 2) { gfx_all(); return; }
     sq_clamp();
     const int len = SQLEN(arow), base = sq_curs / 16 * 16;      /* sixteen steps are shown: the bar the cursor is in */
     cv_begin(240, 120, C_BLACK);
@@ -2191,15 +2191,13 @@ static void seq_cells(void)
         cell(0, "SWING", SQSW, t[1]);
         cell(1, "LENGTH", (SQLEN(arow) - 1) * 100 / 63, t[2]);
         switch_cell(2, "MUTE", !sq_mute[arow], sq_mute[arow] ? "MUTED" : "ON");
-    } else if (grp == 3) {                             /* one pattern for every lane together */
+        button_cell(3, "RANDOM", 1);
+    } else {                             /* one pattern for every lane together */
         int same = SQCUR(0) == SQCUR(2) && SQCUR(0) == SQCUR(3);
         if (same) { sq_all = SQCUR(0); num(sq_all + 1, t[0]); } else { t[0][0] = 'M'; t[0][1] = 'I'; t[0][2] = 'X'; t[0][3] = 0; }
         num(sq_curs / 16 + 1, t[1]);
         cell(0, "ALL PAT", sq_all * 100 / 15, t[0]);
         cell(1, "BAR", sq_curs / 16 * 100 / 3, t[1]);
-        button_cell(2, "COPY ALL>", 0);
-    } else {
-        button_cell(0, "RANDOM", 1);
     }
     cells_end();
 }
@@ -2269,7 +2267,8 @@ static void seq_turn(int k, int d)
         if (k == 0) knob(&SQSW, d);
         else if (k == 1) { int l = SQLEN(arow) + d; SQLEN(arow) = (uint8_t)(l < 1 ? 1 : l > SQ_STEPS ? SQ_STEPS : l); sq_clamp(); }
         else if (k == 2) sq_mute[arow] = (uint8_t)(s > 0);
-    } else if (grp == 3) {
+        else { pb_k = 3; pb_t = plat_ms(); seq_random(); message = "RANDOM"; }
+    } else {
         if (k == 0) {                                   /* every lane to the same pattern */
             int same = SQCUR(0) == SQCUR(2) && SQCUR(0) == SQCUR(3);
             int p = (same ? SQCUR(0) : sq_all) + s;
@@ -2282,18 +2281,7 @@ static void seq_turn(int k, int d)
             b = b < 0 ? 0 : b >= nb ? nb - 1 : b;
             sq_curs = b * 16 + sq_curs % 16;
             sq_clamp();
-        } else if (k == 2) {                            /* every lane's pattern copied to the next one, and all move there */
-            int p = SQCUR(0);
-            pb_k = 2; pb_t = plat_ms();
-            if (SQCUR(0) != SQCUR(1) || SQCUR(0) != SQCUR(2) || SQCUR(0) != SQCUR(3)) message = "LANES DIFFER";
-            else if (p + 1 >= SQ_NPAT) message = "LAST PATTERN";
-            else {
-                for (int r = 0; r < 4; r++) { if (r == 2) sqd.p[p + 1] = sqd.p[p]; else *sqm_at(r, p + 1) = *sqm_at(r, p); SQCUR(r) = (uint8_t)(p + 1); }
-                sq_all = p + 1; message = "COPIED";
-            }
         }
-    } else {
-        if (k == 0) { pb_k = 0; pb_t = plat_ms(); seq_random(); message = "RANDOM"; }
     }
 }
 static float rec_q0[NKEYS];                            /* where each recorded key went down (quarters of a step) */
