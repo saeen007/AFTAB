@@ -5,6 +5,10 @@ Work in progress is listed under **Unreleased** until a version is cut.
 
 ## Unreleased
 
+_Nothing yet._
+
+## 1.0.0 - 2026-12-20
+
 ### New
 - **UNISON page** (EDIT, after PWM): choose MODE, VOICES (2 to 7) and DETUNE for supersaw-style pads.
 - **LFO to DETUNE:** the second LFO page now has FILTER, PITCH and DETUNE depths.
@@ -24,5 +28,5 @@ Work in progress is listed under **Unreleased** until a version is cut.
 - Drum HOME follows the drum you last played.
 - FM lane names no longer change together on the ROWS page.
 
-## 0.1.0 - first public build
+## 0.1.0 - first public build (pre-release)
 - 4-voice synth, FM lane, drum lane, sequencer with piano roll, arpeggiator, FX and 30 factory sounds.

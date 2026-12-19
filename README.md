@@ -10,6 +10,9 @@ To enable it: Settings -> Pages -> Deploy from a branch -> `main` / `/docs`.
 ## What's new
 See [CHANGELOG.md](CHANGELOG.md).
 
+## Releases
+`./release.sh X.Y.Z` builds, stores the build and publishes a GitHub Release with the CHANGELOG notes.
+
 ## Staying in sync
     git clone https://github.com/saeen007/AFTAB ~/AFTAB
     ~/AFTAB/sync.sh build      # pull the latest source into ~/fm1-base/aftab and build it
