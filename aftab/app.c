@@ -1991,7 +1991,7 @@ static void gfx_rows(void)
             t[0] = 0; cat(t, "HARMONIC  ROOT "); note_name(dn_p[DN_ROOT], nn); cat(t, nn); cat(t, dn_on ? "  ON" : "  OFF");
             cv_text(34, y + 17, &FONT_XS, t, dn_on ? C_HI : C_GRAY);
         } else {
-            cv_text(34, y + 2, &FONT_B, fmp.name, C_WHITE);
+            cv_text(34, y + 2, &FONT_B, fmi[0].p.name, C_WHITE);
             cv_text(34, y + 17, &FONT_XS, "FM  4 OPS  MIDI CH 3", C_GRAY);
         }
         const int lvl = r == 3 ? fmst.lvl : r == 1 ? (lane_c_fm ? fmi[1].lvl : dn_p[DN_LVL]) : drm.lvl[r];
