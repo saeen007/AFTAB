@@ -687,6 +687,7 @@ static void cfg_load(void)
     if (dn_p[DN_WAVE] >= DN_NWAVE) dn_p[DN_WAVE] = 0;
     if (dn_p[DN_HOLD] > 1) dn_p[DN_HOLD] = 0;
     dn_init();
+    dn_p[DN_DET2] = 50; dn_p[DN_SUB] = 0; dn_p[DN_RATE] = 50; dn_p[DN_MORPH] = 0; dn_p[DN_TREM] = 0; dn_p[DN_VIB] = 0; dn_p[DN_MRATE] = 40; dn_p[DN_NOISE] = 0; dn_p[DN_HOLD] = 0;      /* the controls taken away stay at neutral */
     if (dn_p[DN_ROOT] < 24 || dn_p[DN_ROOT] > 96) dn_p[DN_ROOT] = DN_DEF[DN_ROOT];
     dn_change(); while (dn_bi < DN_TAB) dn_build_step();
     voice_tune = fm_exp2f((float)acfg.tune / 1200.0f);
@@ -1434,7 +1435,7 @@ static void draw_wave(int playing_now)
 
 /* ---- effects pages: SELECT turns to the next group of four, ALGO changes the type ---- */
 static int grp_lit(void) { return grp; }
-static int page_ngrp(void) { return page == PG_DRN ? 7 : page == PG_FM ? 9 : page == PG_OSC ? 1 : page == PG_ENV ? 2 : page == PG_LFO ? 2 : page == PG_DRM ? NDRUM : page == PG_SEQ ? 3 : page == PG_ARP ? 3 : page == PG_GLO ? 4 : page == PG_REV || page == PG_CHO || page == PG_DIS || page == PG_EQ ? 2 : 1; }
+static int page_ngrp(void) { return page == PG_DRN ? 4 : page == PG_FM ? 9 : page == PG_OSC ? 1 : page == PG_ENV ? 2 : page == PG_LFO ? 2 : page == PG_DRM ? NDRUM : page == PG_SEQ ? 3 : page == PG_ARP ? 3 : page == PG_GLO ? 4 : page == PG_REV || page == PG_CHO || page == PG_DIS || page == PG_EQ ? 2 : 1; }
 static int page_ntype(void) { return page == PG_FM ? 8 : page == PG_ARP ? ARP_N : page == PG_REV ? 3 : page == PG_DLY ? 4 : page == PG_CHO ? 2 : page == PG_DIS ? 5 : page == PG_EQ ? 2 : page == PG_FILT ? FT_N : page == PG_DRM ? NKIT : 1; }
 /* the send the REV and DLY pages edit: the lane being edited's own (the synth, the FM, the drums) */
 static uint8_t *rev_send(void) { return arow == 1 ? &dn_p[DN_RV] : arow == 2 ? &drm.lvl[1] : arow == 3 ? &fmp.rv : &rowset[srow].rv[4]; }
@@ -2438,20 +2439,17 @@ static void drone_pic(int on)
     cv_blit(0, 38);
 }
 typedef struct { int8_t p; uint8_t kind; const char *name; } DnCell;     /* kind: 0 percent, 1 WAVE, 2 INTERVAL, 3 STRING 3, 4 detune, 5 odd/even, 6 partials, 7 HOLD KEYS switch, 8 DRONE switch, 9 none */
-static const DnCell DN_PG[7][4] = {
+static const DnCell DN_PG[4][4] = {
     {{DN_WAVE, 1, "WAVE"}, {DN_TILT, 0, "TILT"}, {DN_ODD, 5, "ODD/EVEN"}, {DN_PARTS, 6, "PARTIALS"}},
-    {{DN_INT, 2, "INTERVAL"}, {DN_INT3, 3, "STRING 3"}, {DN_DET2, 4, "DETUNE 2"}, {DN_SUB, 0, "SUB"}},
-    {{DN_TONE, 0, "TONE"}, {DN_RESO, 0, "RESO"}, {DN_FORM, 0, "FORMANT"}, {DN_VOW, 0, "VOWEL"}},
-    {{DN_SPREAD, 0, "SPREAD"}, {DN_DRIFT, 0, "DRIFT"}, {DN_RATE, 0, "RATE"}, {DN_MORPH, 0, "MORPH"}},
-    {{DN_FLFO, 0, "FLT LFO"}, {DN_TREM, 0, "TREMOLO"}, {DN_VIB, 0, "VIBRATO"}, {DN_MRATE, 0, "MOD RATE"}},
-    {{DN_WIDTH, 0, "WIDTH"}, {DN_NOISE, 0, "NOISE"}, {DN_GLIDE, 0, "GLIDE"}, {DN_HOLD, 7, "KEYS"}},
-    {{DN_ATK, 0, "ATTACK"}, {DN_REL, 0, "RELEASE"}, {-1, 9, ""}, {-1, 8, "DRONE"}}};
-static const char *const DN_PGN[7] = {"SOUND", "STRINGS", "FILTER", "MOTION", "MODULATION", "SPACE", "ENVELOPE"};
+    {{DN_INT, 2, "INTERVAL"}, {DN_INT3, 3, "STRING 3"}, {DN_SPREAD, 0, "SPREAD"}, {DN_DRIFT, 0, "DRIFT"}},
+    {{DN_TONE, 0, "TONE"}, {DN_RESO, 0, "RESO"}, {DN_VOW, 10, "VOWEL"}, {DN_FLFO, 0, "FLT LFO"}},
+    {{DN_WIDTH, 0, "WIDTH"}, {DN_GLIDE, 0, "GLIDE"}, {DN_ATK, 0, "FADE"}, {-1, 8, "DRONE"}}};
+static const char *const DN_PGN[4] = {"SOUND", "STRINGS", "FILTER", "SPACE"};
 static void draw_drn(void)
 {
     char t[12], nn[8], title[28];
     note_name(dn_p[DN_ROOT], nn);
-    title[0] = 0; cat(title, DN_PGN[grp > 6 ? 6 : grp]); cat(title, "  "); cat(title, nn);
+    title[0] = 0; cat(title, DN_PGN[grp > 3 ? 3 : grp]); cat(title, "  "); cat(title, nn);
     strip(title);
     cv_begin(240, 120, C_BLACK);
     dn_bars(88, 100, dn_on);
@@ -2459,7 +2457,7 @@ static void draw_drn(void)
     cv_blit(0, 26);
     cells_begin();
     for (int k = 0; k < 4; k++) {
-        const DnCell *c = &DN_PG[grp > 6 ? 6 : grp][k];
+        const DnCell *c = &DN_PG[grp > 3 ? 3 : grp][k];
         const int v = c->p >= 0 ? dn_p[c->p] : 0;
         t[0] = 0;
         switch (c->kind) {
@@ -2471,6 +2469,7 @@ static void draw_drn(void)
         case 7: switch_cell(k, c->name, v, v ? "HOLD" : "LATCH"); break;
         case 8: switch_cell(k, c->name, dn_on, dn_on ? "ON" : "OFF"); break;
         case 9: break;
+        case 10: { static const char *const VN[5] = {"A", "E", "I", "O", "U"}; cell(k, c->name, v, v ? VN[((v - 1) * 4 + 50) / 99] : "OFF"); break; }
         default: pct(v, t); cell(k, c->name, v, t); break;
         }
     }
@@ -2479,7 +2478,7 @@ static void draw_drn(void)
 static void pick(uint8_t *v, int d, int max);
 static void drn_turn(int k, int d)
 {
-    const DnCell *c = &DN_PG[grp > 6 ? 6 : grp][k];
+    const DnCell *c = &DN_PG[grp > 3 ? 3 : grp][k];
     if (c->kind == 9) return;
     if (c->kind == 8) { dn_on = d > 0; if (dn_on) dn_snap = dn_snap || dn_g < 0.0001f; return; }
     if (c->kind == 7) { dn_p[DN_HOLD] = d > 0; return; }
@@ -2500,8 +2499,6 @@ static void dn_poll(void)                                /* a shape setting was 
 static void draw_page(void)
 {
     top_painted = 1;
-    static const uint8_t HP[4] = {1, 1, 3, 1}, HK[4] = {0, 1, 1, 2};
-    static const char *const SRCN[3] = {"LFO", "NONE", "ENV"}, *const SUBS[3] = {"-1", "-2", "-2P"};
     char t[4][8], title[24];
     switch (page) {
     case PG_OSC:

@@ -31,7 +31,7 @@ static volatile uint8_t dn_snap;                        /* it has just started: 
 static int dn_held;                                     /* keys held now (for HOLD KEYS) */
 static float dn_tab[2][DN_TAB + 1], dn_sc[2];           /* two tables: one plays while the other is built; sc: its scale */
 static volatile int dn_cur, dn_bi = DN_TAB;             /* the table playing; how far the next one is built (DN_TAB: not building) */
-static float dn_pk;
+static float dn_pk, dn_ss;
 static float dn_ph[6], dn_fq, dn_g, dn_lfo[4], dn_sph;
 static float dn_s1[2][2], dn_f1[2][2], dn_f2[2][2];     /* filter states per side: the low-pass and the two formants */
 static uint32_t dn_rng = 12345u;
@@ -39,14 +39,14 @@ static int dn_nparts(void) { return 2 + (int)dn_p[DN_PARTS] * 14 / 100; }
 static float dn_amp(int n)                              /* partial n (1..16): the level it is built with */
 {
     const int o = dn_p[DN_ODD], w = dn_p[DN_WAVE] >= DN_NWAVE ? 0 : dn_p[DN_WAVE];
-    const float t = -(0.15f + (float)dn_p[DN_TILT] * 0.024f) * fm_log2f((float)n);
-    float a = w ? DN_WTAB[w][n - 1] * fm_exp2f(t + 1.11f * fm_log2f((float)n)) : fm_exp2f(t);                 /* a recipe is still tilted by TILT */
+    const float t = -(0.15f + (float)dn_p[DN_TILT] * 0.024f - ((float)dn_p[DN_PARTS] - 55.0f) * 0.012f) * fm_log2f((float)n);      /* more PARTIALS also lift the top end */
+    float a = w ? DN_WTAB[w][n - 1] * fm_exp2f(t + (1.11f - ((float)dn_p[DN_PARTS] - 55.0f) * 0.012f) * fm_log2f((float)n)) : fm_exp2f(t);                 /* a recipe is still tilted by TILT */
     if (n > 1 && (n & 1) == 0) a *= o < 50 ? (float)o / 50.0f : 1.0f + (float)(o - 50) / 50.0f;            /* more even partials, or fewer */
     else if (n > 1 && o > 50) a *= (float)(100 - o) / 50.0f;                                               /* ... at the cost of the odd ones */
     return n <= dn_nparts() ? a : 0.0f;
 }
 static void dn_defaults(void) { for (int i = 0; i < 32; i++) dn_p[i] = i < DN_N ? DN_DEF[i] : 0; dn_on = 0; }
-static void dn_change(void) { dn_bi = 0; dn_pk = 0.0f; }                 /* the shape changed: build a new table (a piece a frame: the audio must not wait) */
+static void dn_change(void) { dn_bi = 0; dn_pk = 0.0f; dn_ss = 0.0f; }                 /* the shape changed: build a new table (a piece a frame: the audio must not wait) */
 static void dn_init(void) {}
 static void dn_build_step(void)
 {
@@ -58,13 +58,14 @@ static void dn_build_step(void)
     for (int i = dn_bi; i < hi; i++) {
         float x = (float)i * (6.2831853f / (float)DN_TAB), s = 0.0f;
         for (int n = 1; n <= 16; n++) if (a[n] > 0.0005f) s += a[n] * fm_sinf(x * (float)n);
-        t[i] = s;
+        t[i] = s; dn_ss += s * s;
         if (s > dn_pk) dn_pk = s; else if (-s > dn_pk) dn_pk = -s;
     }
     dn_bi = hi;
     if (dn_bi >= DN_TAB) {
         t[DN_TAB] = t[0];
-        dn_sc[!dn_cur] = dn_pk > 0.001f ? 0.8f / dn_pk : 0.0f;
+        { const float rms = fm_sqrtf(dn_ss / (float)DN_TAB), a = rms > 0.001f ? 0.449f / rms : 0.0f, b = dn_pk > 0.001f ? 1.2f / dn_pk : 0.0f;
+          dn_sc[!dn_cur] = a < b ? a : b; }                /* as loud as it is rich, but not above a peak */
         dn_cur = !dn_cur;
     }
 }
@@ -121,14 +122,14 @@ static void dn_render(float *outl, float *outr, int n)
     float gl = fm_sinf(3.14159265f * fc / SR);
     gl /= fm_sinf(3.14159265f * fc / SR + 1.5708f);
     const float kl = 1.6f - 1.3f * (float)dn_p[DN_RESO] * 0.01f, al1 = 1.0f / (1.0f + gl * (gl + kl)), al2 = gl * al1, al3 = gl * al2;
-    const float fa = (float)dn_p[DN_FORM] * 0.01f, vp = (float)dn_p[DN_VOW] * 0.04f;
+    const float fa = dn_p[DN_VOW] ? 0.85f : 0.0f, vp = dn_p[DN_VOW] ? (float)(dn_p[DN_VOW] - 1) * (4.0f / 99.0f) : 0.0f;       /* VOWEL: 0 is off, then A E I O U */
     const int vi = vp >= 4.0f ? 3 : (int)vp;
     const float vfr = vp >= 4.0f ? 1.0f : vp - (float)vi;
     const float fq1 = DN_FRM[vi][0] + (DN_FRM[vi + 1][0] - DN_FRM[vi][0]) * vfr, fq2 = DN_FRM[vi][1] + (DN_FRM[vi + 1][1] - DN_FRM[vi][1]) * vfr;
     float gf1 = fm_sinf(3.14159265f * fq1 / SR), gf2 = fm_sinf(3.14159265f * fq2 / SR);
     gf1 /= fm_sinf(3.14159265f * fq1 / SR + 1.5708f); gf2 /= fm_sinf(3.14159265f * fq2 / SR + 1.5708f);
     const float kf = 0.18f, af1 = 1.0f / (1.0f + gf1 * (gf1 + kf)), af2 = 1.0f / (1.0f + gf2 * (gf2 + kf));
-    const float gt = dn_on ? 1.0f : 0.0f, kg = 1.0f / (SR * dn_tau(dn_on ? dn_p[DN_ATK] : dn_p[DN_REL])), gain = 0.3f * sc;
+    const float gt = dn_on ? 1.0f : 0.0f, kg = 1.0f / (SR * dn_tau(dn_p[DN_ATK])), gain = 0.3f * sc;
     const float mo = (float)dn_p[DN_MORPH] * 0.01f * (0.5f + 0.5f * s1), nz = (float)dn_p[DN_NOISE] * 0.015f, sub = (float)dn_p[DN_SUB] * 0.0035f;
     const int st = wd > 0.003f;
     for (int i = 0; i < n; i++) {

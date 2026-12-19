@@ -9,38 +9,23 @@ spin SELECT 1
 wait 100
 tap EDIT
 wait 200
-shot p0.png
+shot q0.png
 wait 80
-shot p0.png
+shot q0.png
 spin SELECT 1
 wait 150
-shot p1.png
+shot q1.png
 wait 80
-shot p1.png
+shot q1.png
 spin SELECT 1
 wait 150
-shot p2.png
+shot q2.png
 wait 80
-shot p2.png
+shot q2.png
 spin SELECT 1
 wait 150
-shot p3.png
+shot q3.png
 wait 80
-shot p3.png
-spin SELECT 1
-wait 150
-shot p4.png
-wait 80
-shot p4.png
-spin SELECT 1
-wait 150
-shot p5.png
-wait 80
-shot p5.png
-spin SELECT 1
-wait 150
-shot p6.png
-wait 80
-shot p6.png
+shot q3.png
 spin SELECT 1
 wait 150
