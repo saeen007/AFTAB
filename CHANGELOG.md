@@ -15,6 +15,7 @@ Work in progress is listed under **Unreleased** until a version is cut.
 - **Project page** with a browser emulator, screenshots and manual.
 
 ### Changed
+- ENV ATTACK, DECAY and RELEASE move one step a click (first step 3 ms instead of 7 ms).
 - ALGO no longer moves between lanes; SELECT does.
 - PLAY/STOP starts and stops every lane's sequence together and stops the drone.
 - The synth holds up to 7 voices (POLY mode stays at 4).

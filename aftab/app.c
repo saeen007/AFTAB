@@ -2880,7 +2880,7 @@ static void turn(int k, int d)
         if (k < 4) knob(&set.v[0][k], d);
         break;
     case PG_ENV:
-        if (grp == 0) knob(&set.v[2][k], d);
+        if (grp == 0) { if (k == 2) knob(&set.v[2][k], d); else set.v[2][k] = (uint8_t)fm_clampf((float)(set.v[2][k] + d), 0, 100); }   /* the times move one step a click: finer */
         else if (k == 0) { uint8_t tr = set.xs[XS_RT] == 3 ? 2 : set.xs[XS_RT] ? 1 : 0; pick(&tr, d, 2); set.xs[XS_RT] = tr == 2 ? 3 : tr; }
         else if (k == 1) pick(&set.xs[XS_AG], d, 1);
         break;
