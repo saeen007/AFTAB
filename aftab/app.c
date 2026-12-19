@@ -214,8 +214,8 @@ static void apply_row(int r)
     p->s = x[2][2]; p->r = u->v[2][3] ? tsec(u->v[2][3], 0.01f) : 0.0f;
     p->env_tgt = MT_FREQ; p->env_dep = ((float)u->v[3][1] - 50.0f) / 50.0f;
     p->lfo_hz[0] = lfo_hz_of(u, 0); p->lfo_dly[0] = 0.0f; p->lfo_wave[0] = LF_WAVE(u, 0); p->lfo_mode[0] = LF_MODE(u, 0) == 2 ? 2 : 0;
-    p->lfo_tgt[0] = MT_FREQ; p->lfo_tgt[1] = MT_PITCH; p->lfo_tgt[2] = MT_AMP;                  /* the filter, the pitch and the level */
-    for (int j = 0; j < 3; j++) p->lfo_dep[j] = j == 2 ? 0.0f : (float)u->lf[j][1] / 100.0f;
+    p->lfo_tgt[0] = MT_FREQ; p->lfo_tgt[1] = MT_PITCH; p->lfo_tgt[2] = MT_DET;                  /* the filter, the pitch and the unison detune */
+    for (int j = 0; j < 3; j++) p->lfo_dep[j] = (float)u->lf[j][1] / 100.0f;
     p->pwm = (float)u->pwm / 100.0f * 0.8f; p->pwm_src = u->src == 2 || u->src == 3 ? 1 : u->src;
     p->sub_mode = (SubMode)u->sub;
     p->glide = glide_sec(r); p->legato = u->legato; p->ftype = u->ft;
@@ -2605,7 +2605,7 @@ static void draw_page(void)
             switch_cell(2, "SYNC", LF_SYNC(&set, 0), LF_SYNC(&set, 0) ? "ON" : "OFF");
             { const int md = LF_MODE(&set, 0) == 2; pick_cell(3, "MODE", md, 1, MD[md]); }
         } else {
-            knob_cell(0, "FILTER", set.lf[0][1]); knob_cell(1, "PITCH", set.lf[1][1]);
+            knob_cell(0, "FILTER", set.lf[0][1]); knob_cell(1, "PITCH", set.lf[1][1]); knob_cell(2, "DETUNE", set.lf[2][1]);
         }
         cells_end();
         break;
@@ -2898,6 +2898,7 @@ static void turn(int k, int d)
         } else {
             if (k == 0) knob(&set.lf[0][1], d);
             else if (k == 1) knob(&set.lf[1][1], d);
+            else if (k == 2) knob(&set.lf[2][1], d);
         }
         break;
     }
