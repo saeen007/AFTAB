@@ -19,7 +19,7 @@
 #define NPRE (NBANK * PER)                         /* 128 slots */
 #define NVOICE 4                                   /* voices in POLY mode */
 #define NROW 1                                     /* synth rows (only A: lane B is the FM, lane C the second FM or the drone, lane D the drums) */
-enum { PG_OSC, PG_FILT, PG_ENV, PG_LFO, PG_HOME, PG_PW, PG_KEY, PG_GLO, PG_REV, PG_DLY, PG_CHO, PG_DIS, PG_EQ, PG_SAVE, PG_SUN, PG_ROWS, PG_DRM, PG_SEQ, PG_ARP, PG_FM, PG_DRN };
+enum { PG_OSC, PG_FILT, PG_ENV, PG_LFO, PG_HOME, PG_PW, PG_KEY, PG_GLO, PG_REV, PG_DLY, PG_CHO, PG_DIS, PG_EQ, PG_SAVE, PG_SUN, PG_ROWS, PG_DRM, PG_SEQ, PG_ARP, PG_FM, PG_DRN, PG_UNI };
 
 #define SET_FIELDS \
     uint8_t v[4][4];                               /* OSC, FILTER, ENV, LFO knob values 0..100 (see DEF) */\
@@ -1033,10 +1033,11 @@ static void strip(const char *title)
     if (title) {
         cv_text(10, 2, &FONT_B, title, C_WHITE);
     } else {                                            /* EDIT's three pages, the one shown lit */
-        const int p = page == PG_OSC ? 0 : page == PG_FILT ? 1 : 2;
+        const int p = page == PG_OSC ? 0 : page == PG_FILT ? 1 : page == PG_PW ? 2 : 3;
         cv_text(6, 2, &FONT_B, "OSC", p == 0 ? C_HI : C_DIM);
         cv_text(52, 2, &FONT_B, "FILTER", p == 1 ? C_HI : C_DIM);
         cv_text(116, 2, &FONT_B, "PWM", p == 2 ? C_HI : C_DIM);
+        cv_text(160, 2, &FONT_B, "UNISON", p == 3 ? C_HI : C_DIM);
     }
     grp_dots();
     cv_blit(0, 0);
@@ -2569,6 +2570,12 @@ static void draw_page(void)
         cells_end();
         break;
     }
+    case PG_UNI:
+        strip(0); gfx_uni(); cells_begin();
+        pick_cell(0, "MODE", set.poly, 2, set.poly == 2 ? "UNISON" : set.poly ? "POLY 4" : "MONO");
+        knob_cell(1, "DETUNE", set.xs[XS_DT]);
+        cells_end();
+        break;
     case PG_ENV: {
         static const char *const N[4] = {"ATTACK", "DECAY", "SUSTAIN", "RELEASE"};
         if (grp == 0) {
@@ -2868,6 +2875,10 @@ static void turn(int k, int d)
         else if (k == 0) { uint8_t tr = set.xs[XS_RT] == 3 ? 2 : set.xs[XS_RT] ? 1 : 0; pick(&tr, d, 2); set.xs[XS_RT] = tr == 2 ? 3 : tr; }
         else if (k == 1) pick(&set.xs[XS_AG], d, 1);
         break;
+    case PG_UNI:
+        if (k == 0) { uint8_t was = set.poly; pick(&set.poly, d, 2); if (set.poly != was) push(0x200); }
+        else if (k == 1) knob(&set.xs[XS_DT], d);
+        break;
     case PG_PW:
         if (k == 0) knob(&set.pwm, d);
         else if (k == 1) { uint8_t su = set.src == 4 ? 2 : set.src ? 0 : 1; pick(&su, d, 2); set.src = su == 2 ? 4 : su == 0 ? 1 : 0; }
@@ -3052,7 +3063,7 @@ static void input(void)
     } else if ((down & (1u << B_LFO)) && IS_FM) {   /* LFO: the vibrato, on the global page */
         grp = 0; page = PG_FM; focus = -1; lcd_fill(0, 0, 240, 240, C_BLACK);
     }
-    else if (down & (1u << B_EDIT)) page = arow == 2 ? PG_DRM : IS_FM ? PG_FM : IS_DR ? PG_DRN : page == PG_OSC ? PG_FILT : page == PG_FILT ? PG_PW : PG_OSC;   /* EDIT: OSC, FILTER, PWM and round; the drum row edits drums */
+    else if (down & (1u << B_EDIT)) page = arow == 2 ? PG_DRM : IS_FM ? PG_FM : IS_DR ? PG_DRN : page == PG_OSC ? PG_FILT : page == PG_FILT ? PG_PW : page == PG_PW ? PG_UNI : PG_OSC;   /* EDIT: OSC, FILTER, PWM and round; the drum row edits drums */
     if (IS_DR && (down & ((1u << B_ENV) | (1u << B_LFO) | (1u << B_ARP) | (1u << B_SEQ)))) set_arow(0);      /* these belong to the synth */
     if ((down & (1u << B_ENV)) && !IS_FM) page = PG_ENV;
     if ((down & (1u << B_LFO)) && !IS_FM) {          /* LFO: LFO 1, and each press after the next LFO */
@@ -3143,10 +3154,10 @@ static void input(void)
         int ds = plat_enc(EN_SELECT), da = plat_enc(EN_ALGO);
         if (da && page == PG_ROWS) { if (arow == 1) lane_c_switch(da > 0); else step_row(da > 0 ? 1 : -1, 0); redraw = 1; changed_pre = 1; }      /* ALGO moves between the lanes, but on lane C it chooses the engine (FM or drone) */
         if (ds && page == PG_ROWS) { step_row(ds > 0 ? 1 : -1, 0); redraw = 1; changed_pre = 1; }
-        else if (ds && (page == PG_OSC || page == PG_PW || page == PG_FILT)) {   /* EDIT: OSC, FILTER, PWM in turn */
-            int pos = page == PG_OSC ? 0 : page == PG_FILT ? 1 : 2;
-            pos += ds > 0 ? 1 : -1; pos = pos < 0 ? 0 : pos > 2 ? 2 : pos;
-            page = pos == 0 ? PG_OSC : pos == 1 ? PG_FILT : PG_PW; grp = 0; shown = page;
+        else if (ds && (page == PG_OSC || page == PG_PW || page == PG_FILT || page == PG_UNI)) {   /* EDIT: OSC, FILTER, PWM, UNISON in turn */
+            int pos = page == PG_OSC ? 0 : page == PG_FILT ? 1 : page == PG_PW ? 2 : 3;
+            pos += ds > 0 ? 1 : -1; pos = pos < 0 ? 0 : pos > 3 ? 3 : pos;
+            page = pos == 0 ? PG_OSC : pos == 1 ? PG_FILT : pos == 2 ? PG_PW : PG_UNI; grp = 0; shown = page;
             focus = -1; changed_pre = 1; redraw = 1;
             lcd_fill(0, 0, 240, 240, C_BLACK);
         }
