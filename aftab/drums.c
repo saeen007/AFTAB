@@ -85,9 +85,11 @@ static DV drvv[NDRUM];
 static float dvel = 1.0f;                              /* the next hit's strength (the sequencer's accents) */
 static float dec_k(float sec) { return fm_expf(-6.9078f / (fm_maxf(sec, 0.002f) * SR)); }     /* sec: the time to -60 dB */
 
+static volatile int drum_last = -1;                     /* the sound struck last (keys or sequencer): the home screen follows it */
 static void drum_trigger(int s)
 {
     if (s < 0 || s >= NDRUM) return;
+    drum_last = s;
     const DrumP *p = &DP[drm.kit][s];
     const uint8_t *u = drm.p[drm.kit][s];
     DV *d = &drvv[s];

@@ -3018,7 +3018,8 @@ static void input(void)
         }
     }
     if (rec_hold && !(btn & (1u << hold_btn))) {        /* let go */
-        if (rec_hold == 1 && hold_btn == B_PLAY) push((unsigned)(7 << 10) | (sq_run || ci_on ? 2u : 1u));      /* a tap: play or stop */
+        if (rec_hold == 1 && hold_btn == B_PLAY && arow == 1) { dn_on = !dn_on; if (dn_on) dn_snap = 1; redraw = 1; }      /* on the drone lane PLAY starts and stops the drone */
+        else if (rec_hold == 1 && hold_btn == B_PLAY) push((unsigned)(7 << 10) | (sq_run || ci_on ? 2u : 1u));      /* a tap: play or stop */
         else if (rec_hold == 1) {                       /* a tap on REC: record what is played, from step 1; it starts the sequencer */
             redraw = 1;
             if (sq_rec || ci_on) push((unsigned)(7 << 10) | 4u);     /* off, or stop counting */
@@ -3138,6 +3139,10 @@ static void frame_inner(void)
     static int moving;
     input();
     dn_poll();
+    if (arow == 2 && drum_last >= 0) {                   /* the drum home screen shows the sound that is playing */
+        if (drum_last != hdrum && sq_run) { hdrum = drum_last; if (page == PG_HOME) redraw = 1; }
+        drum_last = -1;
+    }
     if (cfg_dirty && !(page == PG_GLO && grp == 1)) { cfg_save(); cfg_dirty = 0; }
     {   /* Bluetooth MIDI devices: the scan runs while the Settings page is up; what happened is said on the screen */
         int ev;
