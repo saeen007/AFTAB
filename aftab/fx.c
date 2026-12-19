@@ -14,7 +14,7 @@ static const int RV_BASE[RN] = {71, 54, 190, 139, 336, 900, 454, 1328, 2227, 186
 typedef struct { float *b; int cap, w; } rv_dl_t;
 
 #define CH_N 2048                                       /* chorus lines: 46 ms */
-#define FX_ROWS 2                                       /* the synth engines each have their own distortion, chorus and EQ */
+#define FX_ROWS 1                                       /* the synth engines each have their own distortion, chorus and EQ */
 static int16_t ch_lb[FX_ROWS][CH_N] PLAT_POOL, ch_rb[FX_ROWS][CH_N] PLAT_POOL;
 typedef struct { float ph, fl, fr, ic1, ic2, z[2][4][2]; int w; } fz_t;
 static fz_t fzs[FX_ROWS];

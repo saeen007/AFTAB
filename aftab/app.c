@@ -18,7 +18,7 @@
 #define PER 32                                     /* presets in a bank */
 #define NPRE (NBANK * PER)                         /* 128 slots */
 #define NVOICE 4                                   /* voices in POLY mode */
-#define NROW 2                                     /* synth rows (A and B); the drums are a third row */
+#define NROW 1                                     /* synth rows (only A: lane B is the FM, lane C the second FM or the drone, lane D the drums) */
 enum { PG_OSC, PG_FILT, PG_ENV, PG_LFO, PG_HOME, PG_PW, PG_KEY, PG_GLO, PG_REV, PG_DLY, PG_CHO, PG_DIS, PG_EQ, PG_SAVE, PG_SUN, PG_ROWS, PG_DRM, PG_SEQ, PG_ARP, PG_FM, PG_DRN };
 
 #define SET_FIELDS \
@@ -155,7 +155,7 @@ static Voice vs[NROW][NVOICE];
 static int vnote[NROW][NVOICE], vage[NROW][NVOICE], age_ctr[NROW];
 static float gl_from[NROW], gl_last[NROW];              /* poly glide: the pitch a new note slides from; the pitch of the last note */
 static uint32_t gl_t[NROW], blk_ctr;                    /* when the last note began, and the blocks gone by */
-static float last_hz[NROW] = {130.0f, 130.0f};
+static float last_hz[NROW] = {130.0f};
 static float scope[4096] PLAT_POOL;                              /* the last samples played, for the wave */
 static volatile uint32_t scope_w;
 /* events from the keys reach the audio interrupt through a small queue: note | 0x100 on, 0x200 panic, row << 10 (2: drums) */
@@ -378,23 +378,12 @@ static float wetl[APP_BLOCK], wetr[APP_BLOCK], pdbus[APP_BLOCK], prbus[APP_BLOCK
 static volatile uint32_t wrw, wrr;
 static int jp_pn;
 static struct { uint8_t rv[8], dl[5]; float sl, sr; int n, bon; } jp;     /* what the job works from, taken before it starts */
-static float c2_row[APP_BLOCK], c2_tmp[APP_BLOCK];
 static int two_cores;
 static void core2_job(uint32_t arg)
 {
     (void)arg;
     const int n = jp.n;
-    if (jp.bon) {                                       /* engine B */
-        const float lv = (float)drm.lvl[1] / 100.0f;
-        row_render(1, c2_row, c2_tmp, n);
-        for (int i = 0; i < n; i++) c2_row[i] *= lv * row_acc[1];
-        fx_insert(1, c2_row, jb.dl, jb.dr, n, rowset[1].ch, rowset[1].ds, rowset[1].eq);
-        const float sd = rowset[1].dl[4] / 100.0f, sr = rowset[1].rv[4] / 100.0f;
-        for (int i = 0; i < n; i++) {
-            float m = 0.5f * (jb.dl[i] + jb.dr[i]);
-            jb.sd[i] = m * sd; jb.sr[i] = m * sr;
-        }
-    } else {
+    {                                                   /* (the old second synth is gone: nothing to add here) */
         for (int i = 0; i < n; i++) jb.dl[i] = jb.dr[i] = jb.sd[i] = jb.sr[i] = 0.0f;
     }
     if (jp_pn > 0) fx_space(pdbus, prbus, wetl, wetr, jp_pn, jp.rv, jp.dl, jp.sl, jp.sr);     /* the delay and reverb: the last block's sends */
@@ -425,8 +414,8 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
             continue;
         }
         int ch = (int)(s8 & 15u), row = ch == 9 ? 2 : ch == 1 ? 1 : ch == 2 ? 3 : 0;      /* channel 10: drums, 2: row B, 3: FM, the rest: row A */
-        if (st == 0xE0u) { if (row < 2) bend_v[row] = (float)(((int)d2 << 7 | (int)d1) - 8192) / 8192.0f; continue; }      /* pitch bend */
-        if (st == 0xB0u) { if (d1 == 1 && row < 2) mod_v[row] = (float)d2 / 127.0f; continue; }                          /* the mod wheel */
+        if (st == 0xE0u) { if (row < NROW) bend_v[row] = (float)(((int)d2 << 7 | (int)d1) - 8192) / 8192.0f; continue; }      /* pitch bend */
+        if (st == 0xB0u) { if (d1 == 1 && row < NROW) mod_v[row] = (float)d2 / 127.0f; continue; }                          /* the mod wheel */
         if (st == 0x90u && d2) { if (row == 2) drum_midi((int)d1); else { note_vel = (float)d2 / 127.0f; note_in(row, (int)d1, 1); note_vel = 1.0f; } }
         else if ((st == 0x80u || st == 0x90u) && row != 2) note_in(row, (int)d1, 0);
     }
@@ -440,7 +429,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     for (uint32_t i = 0; i < n; i++) buf[i] = byp[i] = dryl[i] = dryr[i] = dbus[i] = rbus[i] = tmp[i] = 0.0f;
     /* the work is split over the chip's two cores: the second takes engine B (voices, its own FX) and the shared delay and
      * reverb (working on the block before this one: the echoes and the room are one block, 6 ms, late, which nobody hears) */
-    jp.n = (int)n; jp.bon = row_active(1);
+    jp.n = (int)n; jp.bon = 0;
     for (int i = 0; i < 8; i++) jp.rv[i] = rowset[0].rv[i];
     for (int i = 0; i < 5; i++) jp.dl[i] = rowset[0].dl[i];
     jp.sl = dly_sec(rowset[0].dl[1]); jp.sr = dly_sec(rowset[0].dl[2]);
@@ -747,7 +736,6 @@ void app_init(void)
         for (int d = 0; d < NDRUM; d++)
             for (int i = 0; i < 4; i++) drm.p[k][d][i] = banks[0].dp[k][d][i];
     rowset[0] = APRE(banks[0].cur).s;
-    rowset[1] = APRE(banks[0].cur1).s;
     seq_load();
     fm_init();
     {
