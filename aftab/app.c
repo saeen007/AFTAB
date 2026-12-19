@@ -228,13 +228,17 @@ static void apply_row(int r)
 }
 static void apply(void) { apply_row(srow); }            /* the screens edit row srow */
 
+static volatile uint8_t lane_c_fm;                       /* lane C plays the second FM (1) or the drone (0) */
+#define IS_FM (arow == 3 || (arow == 1 && lane_c_fm))     /* an FM lane: B, and C when it is set to FM */
+#define IS_DR (arow == 1 && !lane_c_fm)                   /* the drone lane */
+#define KDR(k) ((k) == 1 && !lane_c_fm)
 static int hdrum;                                       /* the sound the home screen shows and edits: the last key pressed */
-static int fm_sounding(void);
+static int fm_sounding_ui(void);
 static int dn_active(void);
 static int any_active(void)                             /* a voice of the row being edited is sounding */
 {
-    if (arow == 3) return fm_sounding();
-    if (arow == 1) return dn_active();
+    if (IS_FM) return fm_sounding_ui();
+    if (IS_DR) return dn_active();
     if (arow == 2) return drvv[hdrum].on && (float)drvv[hdrum].tc < 0.12f * SR;
     for (int i = 0; i < NVOICE; i++)
         if (vs[srow][i].stage) return 1;
@@ -248,11 +252,11 @@ static int row_active(int r)
 }
 
 static void arp_reset_all(void);
-static void fm_voices_off(void);
+static void fm_voices_off_all(void);
 static void panic_all(void)
 {
     arp_reset_all();
-    fm_voices_off();
+    fm_voices_off_all();
     for (int r = 0; r < NROW; r++)
         for (int i = 0; i < NVOICE; i++) {
             vs[r][i].env = 0; vs[r][i].stage = 0; vs[r][i].nheld = 0; vnote[r][i] = -1;
@@ -351,12 +355,21 @@ static void row_render(int r, float *out, float *tmp, int n)
     }
 }
 
-#define V_POLY (*(arow == 3 ? &fm_poly : &set.poly))        /* the voice settings of the lane being edited */
-#define V_LEGATO (*(arow == 3 ? &fm_legato : &set.legato))
-#define V_GLIDE (*(arow == 3 ? &fm_glide : &set.glide))
+#define V_POLY (*(IS_FM ? &fm_poly : &set.poly))        /* the voice settings of the lane being edited */
+#define V_LEGATO (*(IS_FM ? &fm_legato : &set.legato))
+#define V_GLIDE (*(IS_FM ? &fm_glide : &set.glide))
 static uint8_t ncount[4][128];                             /* keys holding each note: a shared chord note lives until the last lets go */
 #include "fm.c"
 #include "drone.c"
+#define UIF (&fmi[arow == 1 ? 1 : 0])                     /* the FM engine of the lane being edited (the screens' view of it) */
+#define fmp (UIF->p)
+#define fvs (UIF->vs)
+#define fm_poly (UIF->poly)
+#define fm_legato (UIF->legato)
+#define fm_glide (UIF->glide)
+#define fm_last_hz (UIF->last_hz)
+static int fm_sounding_ui(void) { return fm_sounding(UIF); }
+static void fm_voices_off_all(void) { fm_voices_off(&fmi[0]); fm_voices_off(&fmi[1]); }
 #include "arp.c"
 #include "seq.c"
 /* ---- the second core's share of the render ---- */
@@ -448,15 +461,17 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     drum_render(tmp, byp, (int)n);                      /* the drums: dry, and each sound's send to both */
     {   const float dsd = (float)drm.ds / 100.0f, dsr = (float)drm.lvl[1] / 100.0f;             /* the drums' sends: to the delay, to the reverb */
         for (uint32_t i = 0; i < n; i++) { dryl[i] += byp[i]; dryr[i] += byp[i]; dbus[i] += tmp[i] * dsd; rbus[i] += tmp[i] * dsr; } }
-    {                                                   /* the FM engine: its level, and its own sends to the shared delay and reverb */
-        const float lv = (float)fmst.lvl / 100.0f * row_acc[3], sd = (float)fmp.dl / 100.0f, sr = (float)fmp.rv / 100.0f;
-        fm_render(rowb, (int)n);
+    for (int k = 0; k < 2; k++) {                       /* the FM engines (lane B, and lane C when it is set to FM): level, and their own sends to the shared delay and reverb */
+        FmI *fe = &fmi[k];
+        if (k == 1 && !lane_c_fm) continue;
+        const float lv = (float)(k ? fe->lvl : fmst.lvl) / 100.0f * row_acc[k ? 1 : 3], sd = (float)fe->p.dl / 100.0f, sr = (float)fe->p.rv / 100.0f;
+        fm_render(fe, rowb, (int)n);
         for (uint32_t i = 0; i < n; i++) {
             float x = rowb[i] * lv;
             buf[i] += x; dryl[i] += x; dryr[i] += x; dbus[i] += x * sd; rbus[i] += x * sr;
         }
     }
-    if (dn_active()) {                                  /* the drone: its level and sends */
+    if (!lane_c_fm && dn_active()) {                    /* the drone: its level and sends */
         const float lv = (float)dn_p[DN_LVL] / 100.0f, sd = (float)dn_p[DN_DL] / 100.0f, sr = (float)dn_p[DN_RV] / 100.0f;
         static float rowr[APP_BLOCK];
         dn_render(rowb, rowr, (int)n);
@@ -673,20 +688,25 @@ static void bank_defaults(int n)
 
 static float comb_buf[NROW * NVOICE][CB_N] PLAT_POOL;                 /* each voice's comb filter */
 /* ---- Settings (kept in OBJ_CFG; more will join Bluetooth here) ---- */
-typedef struct { uint32_t magic; uint8_t ble_off; int8_t tune; uint8_t pad[2]; uint8_t dr[32]; } Cfg;      /* tune: master tune in cents */
+typedef struct { uint32_t magic; uint8_t ble_off; int8_t tune; uint8_t pad[2]; uint8_t dr[40]; } Cfg;      /* tune: master tune in cents */
 #define CFG_MAGIC 0x43464731u
 static Cfg acfg;
 int aftab_ble_off(void) { return acfg.ble_off; }
 static void cfg_load(void)
 {
-    if (plat_store_load(OBJ_CFG, &acfg, sizeof acfg) != (int)sizeof acfg || acfg.magic != CFG_MAGIC || acfg.ble_off > 1 || acfg.tune < -50 || acfg.tune > 50) { acfg.magic = CFG_MAGIC; acfg.ble_off = 0; acfg.tune = 0; acfg.pad[0] = acfg.pad[1] = 0; for (int i = 0; i < 32; i++) acfg.dr[i] = i < DN_N ? DN_DEF[i] : 0; }
+    if (plat_store_load(OBJ_CFG, &acfg, sizeof acfg) != (int)sizeof acfg || acfg.magic != CFG_MAGIC || acfg.ble_off > 1 || acfg.tune < -50 || acfg.tune > 50) { acfg.magic = CFG_MAGIC; acfg.ble_off = 0; acfg.tune = 0; acfg.pad[0] = acfg.pad[1] = 0; for (int i = 0; i < 40; i++) acfg.dr[i] = i < DN_N ? DN_DEF[i] : 0; acfg.dr[DN_X_LVL] = 80; acfg.dr[DN_X_MODE] = 1; }
     for (int i = 0; i < DN_N; i++) if (acfg.dr[i] > 100) acfg.dr[i] = DN_DEF[i];
-    for (int i = 0; i < 32; i++) dn_p[i] = acfg.dr[i];
+    for (int i = 0; i < 32; i++) dn_p[i] = acfg.dr[i];       /* (the first 32 are the drone's) */
     if (dn_p[DN_INT] > 13) dn_p[DN_INT] = 1;
     if (dn_p[DN_INT3] > 13) dn_p[DN_INT3] = 0;
     if (dn_p[DN_WAVE] >= DN_NWAVE) dn_p[DN_WAVE] = 0;
     if (dn_p[DN_HOLD] > 1) dn_p[DN_HOLD] = 0;
     dn_init();
+    if (acfg.dr[DN_X_ENG] > 1) acfg.dr[DN_X_ENG] = 0;
+    if (acfg.dr[DN_X_SLOT] >= FM_NSLOT) acfg.dr[DN_X_SLOT] = 0;
+    if (acfg.dr[DN_X_LVL] > 100) acfg.dr[DN_X_LVL] = 80;
+    if ((acfg.dr[DN_X_MODE] & 3) > 2) acfg.dr[DN_X_MODE] = 1;
+    if (acfg.dr[DN_X_GLIDE] > 100) acfg.dr[DN_X_GLIDE] = 0;
     dn_p[DN_DET2] = 50; dn_p[DN_SUB] = 0; dn_p[DN_RATE] = 50; dn_p[DN_MORPH] = 0; dn_p[DN_TREM] = 0; dn_p[DN_VIB] = 0; dn_p[DN_MRATE] = 40; dn_p[DN_NOISE] = 0; dn_p[DN_HOLD] = 0;      /* the controls taken away stay at neutral */
     if (dn_p[DN_ROOT] < 24 || dn_p[DN_ROOT] > 96) dn_p[DN_ROOT] = DN_DEF[DN_ROOT];
     dn_change(); while (dn_bi < DN_TAB) dn_build_step();
@@ -733,8 +753,12 @@ void app_init(void)
     if (plat_store_load(OBJ_FM, &fmst, sizeof fmst) != (int)sizeof fmst || !fm_ok(&fmst)) fm_defaults();
     for (int i = 8; i < FM_NFAC; i++)                    /* the minimal sounds: in slots that are still a plain INIT */
         if (fmst.p[i].name[0] == 'I' && fmst.p[i].name[1] == 'N' && fmst.p[i].name[2] == 'I' && fmst.p[i].name[3] == 'T') fmst.p[i] = FM_FAC[i];
-    fm_voice_unpack();
-    fm_load_slot(fmst.cur);
+    fm_voice_unpack(&fmi[0]);
+    fm_load_slot(&fmi[0], fmst.cur);
+    lane_c_fm = acfg.dr[DN_X_ENG] ? 1 : 0;                                  /* lane C: its engine, and the second FM's slot, level and voice settings */
+    fmi[1].lvl = acfg.dr[DN_X_LVL];
+    fmi[1].poly = acfg.dr[DN_X_MODE] & 3; fmi[1].legato = (acfg.dr[DN_X_MODE] >> 2) & 1; fmi[1].glide = acfg.dr[DN_X_GLIDE];
+    fm_load_slot(&fmi[1], acfg.dr[DN_X_SLOT]);
     fx_init();
     two_cores = plat_cpu2_set(1) == 0;                  /* the second core, when the chip lets us */
     for (int r = 0; r < NROW; r++) {
@@ -754,6 +778,18 @@ static uint32_t page = PG_ROWS, old_keys, old_btn;
 static int redraw = 1, focus = -1;                      /* focus: the dial just turned (0..3) */
 static uint8_t playing[NKEYS][5], nplay[NKEYS], prow[NKEYS];      /* prow: the row a held key plays */
 static const char *message = "";
+static void lane_c_switch(int fm)                       /* lane C: the second FM or the drone. The one that was playing is let go, and takes no CPU */
+{
+    fm = fm ? 1 : 0;
+    if (fm == lane_c_fm) return;
+    dn_on = 0; dn_g = 0.0f; dn_held = 0;
+    fm_voices_off(&fmi[1]);
+    seq_release(1);
+    lane_c_fm = (uint8_t)fm;
+    acfg.dr[DN_X_ENG] = (uint8_t)fm;
+    cfg_save();
+    message = fm ? "LANE C: FM" : "LANE C: DRONE";
+}
 static void ble_set(int on)                            /* Bluetooth on or off, and kept so for the next power-on */
 {
     acfg.ble_off = (uint8_t)!on;
@@ -1387,7 +1423,7 @@ static void gfx_glo(void)                               /* the four settings, a 
 
 /* ---- pages ---- */
 static void pct(int v, char *t);
-static uint8_t *home_p(int k) { if (arow == 1) return &dn_p[k == 0 ? DN_TILT : k == 1 ? DN_ODD : k == 2 ? DN_SPREAD : DN_DRIFT]; if (arow == 2) return &drm.p[drm.kit][hdrum][k]; if (arow == 3) return k == 0 ? &fmp.fb : k == 1 ? &fmp.vib : k == 2 ? &fmp.dl : &fmp.rv; return k == 0 ? &set.v[1][0] : k == 1 ? &set.v[1][1] : k == 2 ? &set.lf[0][1] : &set.v[3][1]; }       /* FREQ RESO LFO 1's depth, ENV's amount */
+static uint8_t *home_p(int k) { if (IS_DR) return &dn_p[k == 0 ? DN_TILT : k == 1 ? DN_ODD : k == 2 ? DN_SPREAD : DN_DRIFT]; if (arow == 2) return &drm.p[drm.kit][hdrum][k]; if (IS_FM) return k == 0 ? &fmp.fb : k == 1 ? &fmp.vib : k == 2 ? &fmp.dl : &fmp.rv; return k == 0 ? &set.v[1][0] : k == 1 ? &set.v[1][1] : k == 2 ? &set.lf[0][1] : &set.v[3][1]; }       /* FREQ RESO LFO 1's depth, ENV's amount */
 static void draw_dials(void)                            /* HOME: the four dials under the wave */
 {
     static const char *const NAME[4] = {"FREQ", "RESO", "LFO", "ENV"}, *const FNAME[4] = {"FEEDBK", "VIBRATO", "DLY SEND", "REV SEND"}, *const DNAME[4] = {"DECAY", "TONE", "LEVEL", "FX"}, *const RNAME[4] = {"TILT", "ODD/EVEN", "SPREAD", "DRIFT"};
@@ -1395,10 +1431,10 @@ static void draw_dials(void)                            /* HOME: the four dials 
     for (int k = 0; k < 4; k++) {
         char t[10];
         const int v = *home_p(k);
-        if (arow == 3 || arow == 2 || arow == 1) pct(v, t);
+        if (IS_FM || arow == 2 || IS_DR) pct(v, t);
         else if (k == 0) hz_txt(30.0f * fm_exp2f((float)v * 0.09f), t); else if (k == 3) sgn(v * 2 - 100, "%", t); else num(v, t);
         sun(30 + 60 * k, 30, v);
-        cv_text(arow == 3 || arow == 1 ? 12 + 60 * k : 16 + 60 * k, 58, &FONT_XS, arow == 1 ? RNAME[k] : arow == 2 ? DNAME[k] : arow == 3 ? FNAME[k] : NAME[k], C_GRAY);
+        cv_text(IS_FM || IS_DR ? 12 + 60 * k : 16 + 60 * k, 58, &FONT_XS, IS_DR ? RNAME[k] : arow == 2 ? DNAME[k] : IS_FM ? FNAME[k] : NAME[k], C_GRAY);
         cv_text(arow >= 1 ? 22 + 60 * k : k == 3 || k == 0 ? 14 + 60 * k : 22 + 60 * k, 74, &FONT_XS, t, C_WHITE);
     }
     cv_blit(0, 148);
@@ -1407,10 +1443,10 @@ static void draw_dials(void)                            /* HOME: the four dials 
 static void drone_pic(int on);
 static void draw_wave(int playing_now)
 {
-    if (arow == 1) { drone_pic(playing_now); return; }
+    if (IS_DR) { drone_pic(playing_now); return; }
     if (arow == 2) { drum_icon(hdrum, playing_now); return; }
     float f = set.poly ? last_hz[srow] : vs[srow][0].freq;
-    if (arow == 3) { f = fm_last_hz > 0.0f ? fm_last_hz : 220.0f; for (int i = 0; i < FM_NV; i++) if (fm_voice_on(&fvs[i]) && fvs[i].gate) f = fvs[i].hz; }
+    if (IS_FM) { f = fm_last_hz > 0.0f ? fm_last_hz : 220.0f; for (int i = 0; i < FM_NV; i++) if (fm_voice_on(UIF, &fvs[i]) && fvs[i].gate) f = fvs[i].hz; }
     float period = SR / fm_maxf(f, 20.0f);
     float span = fm_clampf(3.0f * period, 240.0f, 3000.0f);
     uint32_t start = scope_w - (uint32_t)span - 1u;
@@ -1426,7 +1462,7 @@ static void draw_wave(int playing_now)
         } else {                         /* at rest: a still picture of the oscillator mix */
             float ph = (float)(x % 80) / 80.0f, sq = ph < 0.5f ? 1.0f : -1.0f;
             float sb = x % 160 < 80 ? 1.0f : -1.0f;
-            if (arow == 3) y = fm_wave((float)x / 80.0f + 0.4f * fm_wave((float)x / 80.0f * (float)(1 + (fmp.algo & 3)) )) * 20.0f;      /* a still picture of an FM tone */
+            if (IS_FM) y = fm_wave((float)x / 80.0f + 0.4f * fm_wave((float)x / 80.0f * (float)(1 + (fmp.algo & 3)) )) * 20.0f;      /* a still picture of an FM tone */
             else y = (vs[srow][0].p.saw * (2.0f * ph - 1.0f) + vs[srow][0].p.square * sq + vs[srow][0].p.sub * sb) * 20.0f;
         }
         int py = 54 - (int)fm_clampf(y, -52.0f, 52.0f);
@@ -1444,9 +1480,9 @@ static int grp_lit(void) { return grp; }
 static int page_ngrp(void) { return page == PG_DRN ? 4 : page == PG_FM ? 9 : page == PG_OSC ? 1 : page == PG_ENV ? 2 : page == PG_LFO ? 2 : page == PG_DRM ? NDRUM : page == PG_SEQ ? 3 : page == PG_ARP ? 3 : page == PG_GLO ? 4 : page == PG_REV || page == PG_CHO || page == PG_DIS || page == PG_EQ ? 2 : 1; }
 static int page_ntype(void) { return page == PG_FM ? 8 : page == PG_ARP ? ARP_N : page == PG_REV ? 3 : page == PG_DLY ? 4 : page == PG_CHO ? 2 : page == PG_DIS ? 5 : page == PG_EQ ? 2 : page == PG_FILT ? FT_N : page == PG_DRM ? NKIT : 1; }
 /* the send the REV and DLY pages edit: the lane being edited's own (the synth, the FM, the drums) */
-static uint8_t *rev_send(void) { return arow == 1 ? &dn_p[DN_RV] : arow == 2 ? &drm.lvl[1] : arow == 3 ? &fmp.rv : &rowset[srow].rv[4]; }
-static uint8_t *dly_send(void) { return arow == 1 ? &dn_p[DN_DL] : arow == 2 ? &drm.ds : arow == 3 ? &fmp.dl : &rowset[srow].dl[4]; }
-static const char *send_name(void) { return arow == 1 ? "SEND C" : arow == 2 ? "SEND D" : arow == 3 ? "SEND B" : "SEND A"; }
+static uint8_t *rev_send(void) { return IS_DR ? &dn_p[DN_RV] : arow == 2 ? &drm.lvl[1] : IS_FM ? &fmp.rv : &rowset[srow].rv[4]; }
+static uint8_t *dly_send(void) { return IS_DR ? &dn_p[DN_DL] : arow == 2 ? &drm.ds : IS_FM ? &fmp.dl : &rowset[srow].dl[4]; }
+static const char *send_name(void) { return arow == 1 ? "SEND C" : arow == 2 ? "SEND D" : IS_FM ? "SEND B" : "SEND A"; }
 static uint8_t *page_type(void)
 {
     return page == PG_FM ? &fmp.algo : page == PG_ARP ? &rowset[srow].ar[0] : page == PG_REV ? &rowset[0].rv[0] : page == PG_DLY ? &rowset[0].dl[0] : page == PG_CHO ? &rowset[srow].ch[0] : page == PG_DIS ? &rowset[srow].ds[0]
@@ -1945,6 +1981,10 @@ static void gfx_rows(void)
             cv_text(34, y + 2, &FONT_B, KITN[drm.kit], C_WHITE);
             cv_text(76, y + 2, &FONT_B, "KIT", C_WHITE);
             cv_text(34, y + 17, &FONT_XS, "11 SOUNDS  MIDI CH 10", C_GRAY);
+        } else if (r == 1 && lane_c_fm) {
+            cv_text(34, y + 2, &FONT_B, fmi[1].p.name, C_WHITE);
+            t[0] = 0; cat(t, "FM  SLOT "); { char sn[4]; num(fmi[1].slot + 1, sn); cat(t, sn); }
+            cv_text(34, y + 17, &FONT_XS, t, C_GRAY);
         } else if (r == 1) {
             char nn[8];
             cv_text(34, y + 2, &FONT_B, "DRONE", C_WHITE);
@@ -1954,7 +1994,7 @@ static void gfx_rows(void)
             cv_text(34, y + 2, &FONT_B, fmp.name, C_WHITE);
             cv_text(34, y + 17, &FONT_XS, "FM  4 OPS  MIDI CH 3", C_GRAY);
         }
-        const int lvl = r == 3 ? fmst.lvl : r == 1 ? dn_p[DN_LVL] : drm.lvl[r];
+        const int lvl = r == 3 ? fmst.lvl : r == 1 ? (lane_c_fm ? fmi[1].lvl : dn_p[DN_LVL]) : drm.lvl[r];
         cv_rect(168, y + 10, 62, 8, C_LINE);                                 /* the level */
         cv_rect(168, y + 10, 62 * lvl / 100, 8, r == arow ? C_HI : ORG);
     }
@@ -1997,7 +2037,7 @@ static uint32_t cpu_pk, xr0;
 static uint32_t pool_bytes(void) { return (uint32_t)(sizeof dy_l + sizeof dy_r + sizeof rv_pre_b + sizeof rv_mem + sizeof ch_lb + sizeof ch_rb + sizeof sqc + sizeof sqd + sizeof comb_buf + sizeof scope); }
 static uint32_t ram_bytes(void)
 {
-    return (uint32_t)(sizeof banks + sizeof scope + sizeof vs + sizeof drvv + sizeof rowset + sizeof drm + sizeof fx + sizeof fzs + sizeof fvs + sizeof fmst + 30 * APP_BLOCK * sizeof(float) + 4096);
+    return (uint32_t)(sizeof banks + sizeof scope + sizeof vs + sizeof drvv + sizeof rowset + sizeof drm + sizeof fx + sizeof fzs + sizeof fmi + sizeof fmst + 30 * APP_BLOCK * sizeof(float) + 4096);
 }
 static int voices_now(void)
 {
@@ -2005,7 +2045,7 @@ static int voices_now(void)
     for (int r = 0; r < NROW; r++)
         for (int i = 0; i < NVOICE; i++) if (vs[r][i].stage) n++;
     for (int i = 0; i < NDRUM; i++) if (drvv[i].on) n++;
-    for (int i = 0; i < FM_NV; i++) if (fm_voice_on(&fvs[i])) n++;
+    for (int i = 0; i < FM_NV; i++) if (fm_voice_on(&fmi[0], &fmi[0].vs[i]) || fm_voice_on(&fmi[1], &fmi[1].vs[i])) n++;
     return n;
 }
 
@@ -2098,15 +2138,16 @@ static void sq_clamp(void) { int l = SQLEN(arow); if (sq_curs >= l) sq_curs = l 
 static void gfx_all(void)                              /* every lane's 16 patterns: the one it plays lit, the ones holding something dim */
 {
     cv_begin(240, 120, C_BLACK);
-    for (int i = 0; i < 3; i++) {
-        const int r = SEQ_ORD[i], y = 3 + 38 * i;
+    const int nl = lane_c_fm ? 4 : 3;                   /* lane C is in the sequencer only when it is an FM */
+    for (int i = 0; i < nl; i++) {
+        const int r = lane_c_fm ? ROW_ORD[i] : SEQ_ORD[i], y = nl == 4 ? 2 + 30 * i : 3 + 38 * i, hh = nl == 4 ? 26 : 32;
         char t[2] = {row_letter(r), 0};
         cv_text(4, y + 8, &FONT_B, t, r == arow ? C_HI : C_GRAY);
         for (int p = 0; p < SQ_NPAT; p++) {
             int x = 18 + 13 * p;
             uint16_t c = p == SQCUR(r) ? C_HI : sq_empty(r, p) ? RGB(35, 35, 35) : RGB(110, 70, 20);
-            cv_rect(x, y, 11, 32, c);
-            if (sq_run && p == SQCUR(r)) cv_rect(x, y + 30, 11, 2, C_WHITE);
+            cv_rect(x, y, 11, hh, c);
+            if (sq_run && p == SQCUR(r)) cv_rect(x, y + hh - 2, 11, 2, C_WHITE);
         }
     }
     cv_blit(0, 26);
@@ -2272,7 +2313,7 @@ static void seq_random(void)
                 int n;
                 do n = 48 + sq_rand(25); while (!in_scale(n % 12));
                 sqm(arow)->n[s][0] = (uint8_t)n;
-                if ((arow == 3 || rowset[arow].poly) && sq_rand(4) == 0) sq_add(arow, s, n + (sq_rand(2) ? 4 : 3));   /* now and then a chord */
+                if ((IS_FM || rowset[arow].poly) && sq_rand(4) == 0) sq_add(arow, s, n + (sq_rand(2) ? 4 : 3));   /* now and then a chord */
                 sqm(arow)->f[s] = (uint8_t)((sq_rand(4) == 0 ? 1 : 0) | (sq_rand(6) == 0 ? 2 : 0));
             }
         }
@@ -2605,9 +2646,9 @@ static void draw_page(void)
             cells_end();
             break;
         }
-        if (V_GLIDE) fmt_time(arow == 3 ? fm_glide_sec() : glide_sec(srow), t[0]);
+        if (V_GLIDE) fmt_time(IS_FM ? fm_glide_sec(UIF) : glide_sec(srow), t[0]);
         else { t[0][0] = 'O'; t[0][1] = 'F'; t[0][2] = 'F'; t[0][3] = 0; }
-        strip(arow == 3 ? "VOICE B" : arow == 2 ? "VOICE A" : "VOICE A"); gfx_glo(); cells_begin();
+        strip(arow == 1 ? "VOICE C" : IS_FM ? "VOICE B" : "VOICE A"); gfx_glo(); cells_begin();
         pick_cell(0, "MODE", V_POLY, 2, V_POLY == 2 ? "UNISON" : V_POLY ? "POLY 4" : "MONO");
         switch_cell(1, "LEGATO", V_LEGATO, V_LEGATO ? "ON" : "OFF");
         cell(2, "GLIDE", V_GLIDE, t[0]);
@@ -2690,8 +2731,8 @@ static void draw_page(void)
     case PG_SAVE: draw_save(); break;
     case PG_ROWS: {
         strip("ROWS"); gfx_rows(); cells_begin();
-        num(drm.lvl[0], t[0]); num(drm.lvl[2], t[2]); num(fmst.lvl, t[3]); num(dn_p[DN_LVL], t[1]);
-        cell(0, "LEVEL A", drm.lvl[0], t[0]); cell(1, "LEVEL B", fmst.lvl, t[3]); cell(2, "LEVEL C", dn_p[DN_LVL], t[1]); cell(3, "LEVEL D", drm.lvl[2], t[2]);
+        num(drm.lvl[0], t[0]); num(drm.lvl[2], t[2]); num(fmst.lvl, t[3]); num(lane_c_fm ? fmi[1].lvl : dn_p[DN_LVL], t[1]);
+        cell(0, "LEVEL A", drm.lvl[0], t[0]); cell(1, "LEVEL B", fmst.lvl, t[3]); cell(2, "LEVEL C", lane_c_fm ? fmi[1].lvl : dn_p[DN_LVL], t[1]); cell(3, "LEVEL D", drm.lvl[2], t[2]);
         cells_end();
         break;
     }
@@ -2786,7 +2827,7 @@ static void turn(int k, int d)
         break;
     case PG_EQ: knob(&rowset[srow].eq[1 + 4 * grp + k], d); break;
     case PG_ROWS:
-        if (k == 0) knob(&drm.lvl[0], d); else if (k == 1) knob(&fmst.lvl, d); else if (k == 2) knob(&dn_p[DN_LVL], d); else if (k == 3) knob(&drm.lvl[2], d);
+        if (k == 0) knob(&drm.lvl[0], d); else if (k == 1) knob(&fmst.lvl, d); else if (k == 2) knob(lane_c_fm ? &fmi[1].lvl : &dn_p[DN_LVL], d); else if (k == 3) knob(&drm.lvl[2], d);
         break;
     case PG_DRM:
         knob(&drm.p[drm.kit][grp][k], d);
@@ -2980,12 +3021,12 @@ static void input(void)
             prow[k] = (uint8_t)kr;
             if (kr == 1) redraw = 1;
             notes[0] = base;
-            if (kr != 1 && set.chord && (kr == 3 ? fm_poly == 1 : set.poly)) n = chord_notes(base, notes);
-            if (kr != 1 && page == PG_SEQ && !(sq_run && sq_rec) && !ci_on) {   /* the piano writes the step being edited: keys held together make a chord */
+            if (!KDR(kr) && set.chord && (kr == 3 || kr == 1 ? fm_poly == 1 : set.poly)) n = chord_notes(base, notes);
+            if (!KDR(kr) && page == PG_SEQ && !(sq_run && sq_rec) && !ci_on) {   /* the piano writes the step being edited: keys held together make a chord */
                 if (sq_fresh) { sq_clear_step(kr, sq_curs); sq_fresh = 0; }
                 for (int j = 0; j < n; j++) if (notes[j] > 0 && notes[j] < 128) { sq_add(kr, sq_curs, notes[j]); sq_last = notes[j]; }
                 redraw = 1;
-            } else if (kr != 1 && sq_run && sq_rec) seq_rec_key(k, kr, notes, n);
+            } else if (!KDR(kr) && sq_run && sq_rec) seq_rec_key(k, kr, notes, n);
             nplay[k] = 0;
             for (int j = 0; j < n; j++)
                 if (notes[j] >= 0 && notes[j] < 128) {
@@ -3003,21 +3044,21 @@ static void input(void)
         }
     }
     const uint32_t pg0 = page;
-    if ((down & (1u << B_EDIT)) && arow == 3) {         /* FM: EDIT steps GLOBAL, then each operator's TONE */
+    if ((down & (1u << B_EDIT)) && IS_FM) {         /* FM: EDIT steps GLOBAL, then each operator's TONE */
         static const uint8_t TG[5] = {0, 1, 3, 5, 7};
         int nx = 0;
         if (page == PG_FM) for (int i = 0; i < 5; i++) if (TG[i] == grp) nx = i + 1;
         grp = TG[nx % 5]; page = PG_FM; focus = -1; lcd_fill(0, 0, 240, 240, C_BLACK);
-    } else if ((down & (1u << B_ENV)) && arow == 3) {   /* ENV: each operator's envelope */
+    } else if ((down & (1u << B_ENV)) && IS_FM) {   /* ENV: each operator's envelope */
         int nx = page == PG_FM && grp >= 2 && (grp & 1) == 0 ? grp + 2 : 2;
         grp = nx > 8 ? 2 : nx; page = PG_FM; focus = -1; lcd_fill(0, 0, 240, 240, C_BLACK);
-    } else if ((down & (1u << B_LFO)) && arow == 3) {   /* LFO: the vibrato, on the global page */
+    } else if ((down & (1u << B_LFO)) && IS_FM) {   /* LFO: the vibrato, on the global page */
         grp = 0; page = PG_FM; focus = -1; lcd_fill(0, 0, 240, 240, C_BLACK);
     }
-    else if (down & (1u << B_EDIT)) page = arow == 2 ? PG_DRM : arow == 3 ? PG_FM : arow == 1 ? PG_DRN : page == PG_OSC ? PG_FILT : page == PG_FILT ? PG_PW : PG_OSC;   /* EDIT: OSC, FILTER, PWM and round; the drum row edits drums */
-    if (arow == 1 && (down & ((1u << B_ENV) | (1u << B_LFO) | (1u << B_ARP) | (1u << B_SEQ)))) set_arow(0);      /* these belong to the synth */
-    if ((down & (1u << B_ENV)) && arow != 3) page = PG_ENV;
-    if ((down & (1u << B_LFO)) && arow != 3) {          /* LFO: LFO 1, and each press after the next LFO */
+    else if (down & (1u << B_EDIT)) page = arow == 2 ? PG_DRM : IS_FM ? PG_FM : IS_DR ? PG_DRN : page == PG_OSC ? PG_FILT : page == PG_FILT ? PG_PW : PG_OSC;   /* EDIT: OSC, FILTER, PWM and round; the drum row edits drums */
+    if (IS_DR && (down & ((1u << B_ENV) | (1u << B_LFO) | (1u << B_ARP) | (1u << B_SEQ)))) set_arow(0);      /* these belong to the synth */
+    if ((down & (1u << B_ENV)) && !IS_FM) page = PG_ENV;
+    if ((down & (1u << B_LFO)) && !IS_FM) {          /* LFO: LFO 1, and each press after the next LFO */
         page = PG_LFO;
     }
     {                                                   /* HOME: a short press swaps the lanes and the detail; a second held makes the sun */
@@ -3036,8 +3077,8 @@ static void input(void)
     if (down & (1u << B_FX))                            /* FX: reverb, delay, chorus, distortion, EQ, round again */
         page = page == PG_REV ? PG_DLY : page == PG_DLY ? PG_CHO : page == PG_CHO ? PG_DIS : page == PG_DIS ? PG_EQ : PG_REV;
     if (down & (1u << B_ARP)) { page = page == PG_ARP ? PG_ROWS : PG_ARP; if (arow != 0) set_arow(srow); redraw = 1; }
-    if (down & (1u << B_SEQ)) { if (page == PG_SEQ) step_row(1, 1); page = PG_SEQ; redraw = 1; }
-    if (arow == 1 && (down & (1u << B_REC))) { message = "DRONE IS NOT SEQUENCED"; redraw = 1; }
+    if (down & (1u << B_SEQ)) { if (page == PG_SEQ) { step_row(1, 1); if (IS_DR) step_row(1, 1); } page = PG_SEQ; redraw = 1; }
+    if (IS_DR && (down & (1u << B_REC))) { message = "DRONE IS NOT SEQUENCED"; redraw = 1; }
     else if (!rec_hold && (down & (1u << B_REC))) { rec_t0 = plat_ms(); rec_hold = 1; hold_btn = B_REC; }
     if (!rec_hold && (down & (1u << B_PLAY))) { rec_t0 = plat_ms(); rec_hold = 1; hold_btn = B_PLAY; }
     if (rec_hold && (btn & (1u << hold_btn))) {            /* held: after a moment it counts 3 2 1 and clears the lane */
@@ -3068,11 +3109,11 @@ static void input(void)
     if (down) { message = ""; intro_on = 0; }              /* any button skips the startup */
     {
         int d = plat_enc(EN_PRESET);                    /* PRESET encoder browses the 16 slots */
-        if (d && arow == 3) {                            /* on the FM row it chooses one of its eight sounds */
-            int n = (int)fmst.cur + (d > 0 ? 1 : -1);
-            fm_load_slot(n < 0 ? FM_NSLOT - 1 : n >= FM_NSLOT ? 0 : n);
+        if (d && IS_FM) {                            /* on the FM row it chooses one of its eight sounds */
+            int n = (int)UIF->slot + (d > 0 ? 1 : -1);
+            fm_load_slot(UIF, n < 0 ? FM_NSLOT - 1 : n >= FM_NSLOT ? 0 : n);
             message = ""; redraw = 1; changed_pre = 1;
-        } else if (d && arow == 1) {                            /* the drone has no sounds to browse */
+        } else if (d && IS_DR) {                            /* the drone has no sounds to browse */
             changed_pre = 1;
         } else if (d && arow == 2) {                            /* on the drum row it chooses the kit */
             int k = (int)drm.kit + (d > 0 ? 1 : -1);
@@ -3091,15 +3132,19 @@ static void input(void)
     if (down & (1u << B_SAVE)) {                        /* SAVE: name it and pick a slot; SAVE again stores it */
         if (page == PG_SAVE) save_commit();
         else if (page == PG_SEQ) message = seq_save() == 0 ? "PATTERNS SAVED" : "SAVE FAILED";
-        else if (arow == 1) { cfg_save(); message = "DRONE SAVED"; }
-        else if (arow == 3) { fmst.p[fmst.cur] = fmp; fm_voice_pack(); message = plat_store_save(OBJ_FM, &fmst, sizeof fmst) == 0 ? "FM SAVED" : "SAVE FAILED"; }
+        else if (IS_DR) { cfg_save(); message = "DRONE SAVED"; }
+        else if (IS_FM) {
+            fmst.p[UIF->slot] = fmp; fm_voice_pack(&fmi[0]);
+            if (arow == 1) { acfg.dr[DN_X_SLOT] = fmi[1].slot; acfg.dr[DN_X_LVL] = fmi[1].lvl; acfg.dr[DN_X_MODE] = (uint8_t)(fmi[1].poly | fmi[1].legato << 2); acfg.dr[DN_X_GLIDE] = fmi[1].glide; cfg_save(); }
+            message = plat_store_save(OBJ_FM, &fmst, sizeof fmst) == 0 ? "FM SAVED" : "SAVE FAILED";
+        }
         else if (arow == 2) save_drums();
         else save_begin();
         redraw = 1;
     }
     {                                                   /* SELECT: next group of four; ALGO: the type (pages with more to set) */
         int ds = plat_enc(EN_SELECT), da = plat_enc(EN_ALGO);
-        if (da && page == PG_ROWS) { step_row(da > 0 ? 1 : -1, 0); redraw = 1; changed_pre = 1; }      /* ALGO also moves between the lanes */
+        if (da && page == PG_ROWS) { if (arow == 1) lane_c_switch(da > 0); else step_row(da > 0 ? 1 : -1, 0); redraw = 1; changed_pre = 1; }      /* ALGO moves between the lanes, but on lane C it chooses the engine (FM or drone) */
         if (ds && page == PG_ROWS) { step_row(ds > 0 ? 1 : -1, 0); redraw = 1; changed_pre = 1; }
         else if (ds && (page == PG_OSC || page == PG_PW || page == PG_FILT)) {   /* EDIT: OSC, FILTER, PWM in turn */
             int pos = page == PG_OSC ? 0 : page == PG_FILT ? 1 : 2;
@@ -3130,7 +3175,7 @@ static void input(void)
             changed = 1;
         }
     }
-    if (changed) { apply(); fm_apply(); redraw = 1; }
+    if (changed) { apply(); fm_apply(&fmi[0]); fm_apply(&fmi[1]); redraw = 1; }
     if (!(keys & ((1u << NKEYS) - 1u)) && !sq_fresh) {   /* every key up: the chord is written, on to the next step */
         sq_fresh = 1;
         if (page == PG_SEQ && arow != 2) { sq_curs = (sq_curs + 1) % SQLEN(arow); redraw = 1; }
@@ -3232,7 +3277,7 @@ static void frame_inner(void)
             {
                 char nm[17], info[16];
                 int n = 0;
-                for (int i = 0; i < 16; i++) nm[n++] = arow == 1 ? "DRONE           "[i] : arow == 2 ? (i < 8 ? KITN[drm.kit][i] : ' ') : arow == 3 ? (i < 8 ? fmp.name[i] : ' ') : APRE(ACUR).name[i];
+                for (int i = 0; i < 16; i++) nm[n++] = IS_DR ? "DRONE           "[i] : arow == 2 ? (i < 8 ? KITN[drm.kit][i] : ' ') : IS_FM ? (i < 8 ? fmp.name[i] : ' ') : APRE(ACUR).name[i];
                 while (n && nm[n - 1] == ' ') n--;
                 nm[n] = 0;
                 cv_text(10, 2, &FONT_B, nm, C_WHITE);               /* the preset's name */
@@ -3241,9 +3286,9 @@ static void frame_inner(void)
                 info[5] = ' '; info[6] = 0;
                 cat(info, TAGS[APRE(ACUR).tag]);
                 if (arow == 2) { info[0] = 'D'; info[1] = ' '; info[2] = 0; cat(info, "DRUMS "); cat(info, DRUMN[hdrum]); }
-                if (arow == 1) { char nn[8]; info[0] = 'C'; info[1] = ' '; info[2] = 0; cat(info, "DRONE "); note_name(dn_p[DN_ROOT], nn); cat(info, nn); cat(info, dn_on ? " ON" : " OFF"); }
-                if (arow == 3) {
-                    info[0] = 'B'; info[1] = ' '; info[2] = (char)('0' + (fmst.cur + 1) / 10); info[3] = (char)('0' + (fmst.cur + 1) % 10); info[4] = ' '; info[5] = 0;
+                if (IS_DR) { char nn[8]; info[0] = 'C'; info[1] = ' '; info[2] = 0; cat(info, "DRONE "); note_name(dn_p[DN_ROOT], nn); cat(info, nn); cat(info, dn_on ? " ON" : " OFF"); }
+                if (IS_FM) {
+                    info[0] = row_letter(arow); info[1] = ' '; info[2] = (char)('0' + (UIF->slot + 1) / 10); info[3] = (char)('0' + (UIF->slot + 1) % 10); info[4] = ' '; info[5] = 0;
                     cat(info, "FM ALGO "); { char a[2] = {(char)('1' + (fmp.algo & 7)), 0}; cat(info, a); }
                 }
                 cv_text(10, 22, &FONT_XS, info, C_HI);

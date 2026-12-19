@@ -8,6 +8,12 @@
 enum { DN_TILT, DN_ODD, DN_PARTS, DN_INT, DN_SPREAD, DN_DRIFT, DN_TONE, DN_LVL, DN_RV, DN_DL, DN_ROOT,
        DN_WAVE, DN_INT3, DN_DET2, DN_SUB, DN_RESO, DN_FORM, DN_VOW, DN_RATE, DN_MORPH, DN_FLFO, DN_TREM, DN_VIB, DN_MRATE,
        DN_WIDTH, DN_NOISE, DN_GLIDE, DN_HOLD, DN_ATK, DN_REL, DN_N };
+/* what lane C keeps beside the drone's settings (in the same saved object): its engine, and the second FM's slot, level and voice settings */
+#define DN_X_ENG 32
+#define DN_X_SLOT 33
+#define DN_X_LVL 34
+#define DN_X_MODE 35
+#define DN_X_GLIDE 36
 static const uint8_t DN_DEF[DN_N] = {40, 50, 55, 1, 30, 40, 70, 70, 30, 0, 41,
                                      0, 0, 50, 0, 20, 0, 0, 50, 0, 0, 0, 0, 40,
                                      50, 0, 45, 0, 45, 45};
@@ -29,7 +35,7 @@ static uint8_t dn_p[32];                                /* the settings (saved w
 static volatile uint8_t dn_on;                          /* sounding: a key started it, STOP or the switch ends it */
 static volatile uint8_t dn_snap;                        /* it has just started: the pitch jumps instead of sliding in */
 static int dn_held;                                     /* keys held now (for HOLD KEYS) */
-static float dn_tab[2][DN_TAB + 1], dn_sc[2];           /* two tables: one plays while the other is built; sc: its scale */
+static float dn_tab[2][DN_TAB + 1] PLAT_POOL, dn_sc[2];           /* two tables: one plays while the other is built; sc: its scale */
 static volatile int dn_cur, dn_bi = DN_TAB;             /* the table playing; how far the next one is built (DN_TAB: not building) */
 static float dn_pk, dn_ss;
 static float dn_ph[6], dn_fq, dn_g, dn_lfo[4], dn_sph;

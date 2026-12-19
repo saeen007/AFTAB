@@ -151,6 +151,7 @@ static void seq_fire(void)                             /* a new step begins */
 {
     for (int r = 0; r < 4; r++) {
         if (r == 2) continue;                           /* the drums are below */
+        if (r == 1 && !lane_c_fm) continue;             /* lane C is in the sequencer only when it is an FM (the drone is not sequenced) */
         const SqM *a = sqm(r);
         int s = (int)(sq_pos % a->len), cnt = sq_cnt(r, s);
         sq_stp[r] = s;

@@ -26,30 +26,55 @@ typedef struct { uint8_t ratio, fine, level, a, d, s, r; } FmOp;      /* ratio: 
 typedef struct { char name[8]; uint8_t algo, fb, vib, rv, dl; FmOp op[4]; } FmPatch;
 typedef struct { uint32_t magic; uint8_t cur, lvl, pad[2]; FmPatch p[FM_NSLOT]; } FmStore;
 static FmStore fmst;
-static FmPatch fmp;                                      /* the sound being played and edited */
 
 typedef struct { float ph[4], env[4], z; uint8_t st[4]; int note, gate; uint32_t age; float hz, ghz; } FmV;       /* hz: where the pitch is going; ghz: where it is (glide) */
-static FmV fvs[FM_NV];
-static uint32_t fm_age;
-static float fm_tab[FM_TAB + 1], fm_lfo_ph;
-static float fm_amp[4], fm_rf[4], fm_ar[4], fm_dc[4], fm_sus[4], fm_rc[4], fm_fbc, fm_vib, fm_cg;
-static int fm_algo;
-static uint8_t fm_poly = 1, fm_legato, fm_glide;          /* this lane's own MODE (0 mono, 1 poly, 2 unison), LEGATO and GLIDE: kept in the store's spare bytes */
-static float fm_glide_sec(void) { float g = (float)fm_glide / 100.0f; return fm_glide ? 0.005f + 8.0f * g * g : 0.0f; }
-static void fm_voice_pack(void) { fmst.pad[0] = (uint8_t)(0x80 | fm_poly | fm_legato << 2); fmst.pad[1] = fm_glide; }
-static void fm_voice_unpack(void)
+static float fm_tab[FM_TAB + 1];
+/* one FM engine: its sound, voices and what the voices use. There are two: lane B, and lane C when it is set to FM. Both draw on the one library of sounds (fmst). */
+typedef struct {
+    FmPatch p;                                           /* the sound being played and edited */
+    FmV vs[FM_NV];
+    uint32_t age;
+    float lfo_ph, amp[4], rf[4], ar[4], dc[4], sus[4], rc[4], fbc, vib, cg;
+    int algo;
+    uint8_t poly, legato, glide;                         /* this lane's own MODE (0 mono, 1 poly, 2 unison), LEGATO and GLIDE */
+    uint8_t hn[8];                                       /* notes held, in order (MONO and UNISON go back to the one before) */
+    int nh;
+    float last_hz;                                       /* the last note's pitch: glide starts from there */
+    uint8_t lvl, slot;                                   /* its level and the library slot it has loaded (lane B's own are kept in fmst) */
+} FmI;
+static FmI fmi[2];
+#define fmp (f->p)
+#define fvs (f->vs)
+#define fm_age (f->age)
+#define fm_lfo_ph (f->lfo_ph)
+#define fm_amp (f->amp)
+#define fm_rf (f->rf)
+#define fm_ar (f->ar)
+#define fm_dc (f->dc)
+#define fm_sus (f->sus)
+#define fm_rc (f->rc)
+#define fm_fbc (f->fbc)
+#define fm_vib (f->vib)
+#define fm_cg (f->cg)
+#define fm_algo (f->algo)
+#define fm_poly (f->poly)
+#define fm_legato (f->legato)
+#define fm_glide (f->glide)
+#define fm_hn (f->hn)
+#define fm_nh (f->nh)
+#define fm_last_hz (f->last_hz)
+static float fm_glide_sec(const FmI *f) { float g = (float)fm_glide / 100.0f; return fm_glide ? 0.005f + 8.0f * g * g : 0.0f; }
+static void fm_voice_pack(const FmI *f) { fmst.pad[0] = (uint8_t)(0x80 | fm_poly | fm_legato << 2); fmst.pad[1] = fm_glide; }
+static void fm_voice_unpack(FmI *f)
 {
     if (fmst.pad[0] & 0x80) { fm_poly = fmst.pad[0] & 3; if (fm_poly > 2) fm_poly = 1; fm_legato = (fmst.pad[0] >> 2) & 1; fm_glide = fmst.pad[1] > 100 ? 0 : fmst.pad[1]; }
     else { fm_poly = 1; fm_legato = 0; fm_glide = 0; }      /* a store from before: the old way, four voices */
 }
-static uint8_t fm_hn[8];                                 /* notes held, in order (MONO and UNISON go back to the one before) */
-static int fm_nh;
-static float fm_last_hz;                                 /* the last note's pitch: glide starts from there */
 
 static float fm_ta(int v) { float x = (float)v / 100.0f; return 0.001f + x * x * x * 4.0f; }
 static float fm_td(int v) { float x = (float)v / 100.0f; return 0.01f + x * x * 6.0f; }
 
-static void fm_apply(void)                               /* the screen's settings into what the voices use */
+static void fm_apply(FmI *f)                               /* the screen's settings into what the voices use */
 {
     int nc = 0;
     fm_algo = fmp.algo & 7;
@@ -64,16 +89,20 @@ static void fm_apply(void)                               /* the screen's setting
         fm_rc[o] = 1.0f - fm_exp2f(-3.0f * 1.4427f / (fm_td(p->r) * SR));
         if ((FM_CAR[fm_algo] >> o) & 1) nc++;
     }
-    { float f = (float)fmp.fb / 100.0f; fm_fbc = f * f * 0.5f; }
+    { float fq = (float)fmp.fb / 100.0f; fm_fbc = fq * fq * 0.5f; }
     fm_vib = 0.035f * (float)fmp.vib / 100.0f;
     fm_cg = nc == 1 ? 0.55f : nc == 2 ? 0.40f : nc == 3 ? 0.33f : 0.28f;
 }
 
 static void fm_init(void)
 {
+    for (int k = 0; k < 2; k++) { FmI *f = &fmi[k]; f->poly = 1; f->legato = 0; f->glide = 0; f->nh = 0; f->last_hz = 0.0f; f->lvl = 80; f->slot = 0; f->lfo_ph = 0.0f; f->age = 0; }
     for (int i = 0; i <= FM_TAB; i++) fm_tab[i] = fm_sinf(6.2831853f * (float)i / (float)FM_TAB);
-    for (int i = 0; i < FM_NV; i++) { for (int o = 0; o < 4; o++) { fvs[i].st[o] = 0; fvs[i].env[o] = 0.0f; fvs[i].ph[o] = 0.0f; } fvs[i].note = -1; fvs[i].z = 0.0f; fvs[i].gate = 0; }
-    fm_apply();
+    for (int k = 0; k < 2; k++) {
+        FmI *f = &fmi[k];
+        for (int i = 0; i < FM_NV; i++) { for (int o = 0; o < 4; o++) { fvs[i].st[o] = 0; fvs[i].env[o] = 0.0f; fvs[i].ph[o] = 0.0f; } fvs[i].note = -1; fvs[i].z = 0.0f; fvs[i].gate = 0; }
+        fm_apply(f);
+    }
 }
 
 /* the eight factory sounds: name, algorithm, feedback, vibrato, reverb send, delay send, then ratio, fine, level, A, D, S, R for each operator */
@@ -129,25 +158,25 @@ static int fm_ok(const FmStore *s)
     for (int i = 0; i < FM_NSLOT; i++) if (!fm_patch_ok(&s->p[i])) return 0;
     return 1;
 }
-static void fm_load_slot(int n) { fmst.cur = (uint8_t)n; fmp = fmst.p[n]; fm_apply(); }
-static void fm_voices_off(void)
+static void fm_load_slot(FmI *f, int n) { if (f == &fmi[0]) fmst.cur = (uint8_t)n; f->slot = (uint8_t)n; fmp = fmst.p[n]; fm_apply(f); }
+static void fm_voices_off(FmI *f)
 {
     for (int i = 0; i < FM_NV; i++) { for (int o = 0; o < 4; o++) { fvs[i].st[o] = 0; fvs[i].env[o] = 0.0f; } fvs[i].note = -1; fvs[i].gate = 0; fvs[i].z = 0.0f; }
     fm_nh = 0; fm_last_hz = 0.0f;
 }
-static int fm_voice_on(const FmV *v) { for (int o = 0; o < 4; o++) if (v->st[o] && ((FM_CAR[fm_algo] >> o) & 1)) return 1; return 0; }
+static int fm_voice_on(const FmI *f, const FmV *v) { for (int o = 0; o < 4; o++) if (v->st[o] && ((FM_CAR[fm_algo] >> o) & 1)) return 1; return 0; }
 
 static float fm_hz_of(int note) { return 440.0f * voice_tune * fm_exp2f((float)(note - 69) / 12.0f); }
-static int fm_sounding(void) { for (int i = 0; i < FM_NV; i++) if (fm_voice_on(&fvs[i])) return 1; return 0; }
+static int fm_sounding(const FmI *f) { for (int i = 0; i < FM_NV; i++) if (fm_voice_on(f, &fvs[i])) return 1; return 0; }
 static void fm_release_v(FmV *v) { v->gate = 0; for (int o = 0; o < 4; o++) if (v->st[o]) v->st[o] = 4; }
-static void fm_start_v(FmV *v, int note, float hz, float start, int uni)   /* a voice begins: the envelopes run again, the pitch slides in from start */
+static void fm_start_v(FmI *f, FmV *v, int note, float hz, float start, int uni)   /* a voice begins: the envelopes run again, the pitch slides in from start */
 {
     v->note = note; v->gate = 1; v->age = ++fm_age;
     v->hz = hz; v->ghz = start;
     for (int o = 0; o < 4; o++) { v->st[o] = 1; v->ph[o] = uni ? 0.25f * (float)uni : 0.0f; }
     v->z = 0.0f;
 }
-static void fm_mono_note(int note, int keep)            /* MONO: voice 1; UNISON: all four, a little apart. keep: the same notes carry on (LEGATO) */
+static void fm_mono_note(FmI *f, int note, int keep)            /* MONO: voice 1; UNISON: all four, a little apart. keep: the same notes carry on (LEGATO) */
 {
     static const float DET[4] = {1.0f, 1.0069f, 0.9931f, 1.0138f};    /* cents: 0, +12, -12, +24 */
     const int uni = fm_poly == 2, nv = uni ? FM_NV : 1;
@@ -156,12 +185,12 @@ static void fm_mono_note(int note, int keep)            /* MONO: voice 1; UNISON
         FmV *v = &fvs[i];
         const float h = uni ? hz * DET[i] : hz;
         if (keep && v->gate) { v->note = note; v->hz = h; if (!fm_glide) v->ghz = h; }
-        else fm_start_v(v, note, h, uni ? from * DET[i] : from, uni ? i : 0);
+        else fm_start_v(f, v, note, h, uni ? from * DET[i] : from, uni ? i : 0);
     }
     for (int i = nv; i < FM_NV; i++) if (fvs[i].gate) fm_release_v(&fvs[i]);
     fm_last_hz = hz;
 }
-static void fm_note(int note, int on)
+static void fm_note(FmI *f, int note, int on)
 {
     if (fm_poly == 0 || fm_poly == 2) {               /* MONO and UNISON: one note at a time, the last one pressed */
         for (int i = 0; i < fm_nh; i++) if (fm_hn[i] == note) { for (int j = i + 1; j < fm_nh; j++) fm_hn[j - 1] = fm_hn[j]; fm_nh--; break; }
@@ -169,8 +198,8 @@ static void fm_note(int note, int on)
             if (fm_nh == 8) { for (int j = 1; j < fm_nh; j++) fm_hn[j - 1] = fm_hn[j]; fm_nh--; }
             int was = fm_nh > 0;
             fm_hn[fm_nh++] = (uint8_t)note;
-            fm_mono_note(note, fm_legato && was);
-        } else if (fm_nh) fm_mono_note(fm_hn[fm_nh - 1], fm_legato);          /* back to the note still held */
+            fm_mono_note(f, note, fm_legato && was);
+        } else if (fm_nh) fm_mono_note(f, fm_hn[fm_nh - 1], fm_legato);          /* back to the note still held */
         else for (int i = 0; i < FM_NV; i++) if (fvs[i].gate) fm_release_v(&fvs[i]);
         return;
     }
@@ -180,11 +209,11 @@ static void fm_note(int note, int on)
         return;
     }
     int v = -1;
-    for (int i = 0; i < FM_NV; i++) if (fvs[i].note == note && fm_voice_on(&fvs[i])) { v = i; break; }
-    if (v < 0) for (int i = 0; i < FM_NV; i++) if (!fm_voice_on(&fvs[i])) { v = i; break; }
+    for (int i = 0; i < FM_NV; i++) if (fvs[i].note == note && fm_voice_on(f, &fvs[i])) { v = i; break; }
+    if (v < 0) for (int i = 0; i < FM_NV; i++) if (!fm_voice_on(f, &fvs[i])) { v = i; break; }
     if (v < 0) { v = 0; for (int i = 1; i < FM_NV; i++) if (fvs[i].age < fvs[v].age) v = i; }
     const float hz = fm_hz_of(note);
-    fm_start_v(&fvs[v], note, hz, fm_glide && fm_last_hz > 0.0f ? fm_last_hz : hz, 0);
+    fm_start_v(f, &fvs[v], note, hz, fm_glide && fm_last_hz > 0.0f ? fm_last_hz : hz, 0);
     fm_last_hz = hz;
 }
 
@@ -198,18 +227,18 @@ static inline float fm_wave(float x)                     /* x in turns, any valu
     return fm_tab[i] + (fm_tab[i + 1] - fm_tab[i]) * f;
 }
 
-static void fm_render(float *out, int n)
+static void fm_render(FmI *f, float *out, int n)
 {
     for (int i = 0; i < n; i++) out[i] = 0.0f;
     fm_lfo_ph += (float)n * 5.5f / SR;
     if (fm_lfo_ph >= 1.0f) fm_lfo_ph -= 1.0f;
     const uint8_t *md = FM_MOD[fm_algo];
     const uint8_t car = FM_CAR[fm_algo];
-    const float gs = fm_glide_sec(), gk = gs > 0.0f ? 1.0f - fm_exp2f(-1.4427f * 64.0f * 3.0f / (SR * gs)) : 1.0f;
+    const float gs = fm_glide_sec(f), gk = gs > 0.0f ? 1.0f - fm_exp2f(-1.4427f * 64.0f * 3.0f / (SR * gs)) : 1.0f;
     const float ug = fm_poly == 2 ? 0.5f : 1.0f;                  /* UNISON: four voices on one note */
     for (int vi = 0; vi < FM_NV; vi++) {
         FmV *v = &fvs[vi];
-        if (!fm_voice_on(v)) continue;
+        if (!fm_voice_on(f, v)) continue;
         for (int base = 0; base < n; base += 64) {
             int m = n - base < 64 ? n - base : 64;
             float vf = 1.0f + fm_vib * fm_sinf(6.2831853f * (fm_lfo_ph + (float)base / SR * 5.5f));
@@ -244,3 +273,23 @@ static void fm_render(float *out, int n)
         }
     }
 }
+#undef fmp
+#undef fvs
+#undef fm_age
+#undef fm_lfo_ph
+#undef fm_amp
+#undef fm_rf
+#undef fm_ar
+#undef fm_dc
+#undef fm_sus
+#undef fm_rc
+#undef fm_fbc
+#undef fm_vib
+#undef fm_cg
+#undef fm_algo
+#undef fm_poly
+#undef fm_legato
+#undef fm_glide
+#undef fm_hn
+#undef fm_nh
+#undef fm_last_hz
