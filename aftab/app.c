@@ -1001,22 +1001,26 @@ static void pick_cell(int k, const char *name, int idx, int max, const char *txt
     cell(k, name, max ? idx * 100 / max : 0, txt);
 }
 
+#define DIMO RGB(120, 66, 18)
 static int pb_k = -1;                                   /* the push button just used, and when */
 static uint32_t pb_t;
-static void button_cell(int k, const char *name, int dice)   /* an action in place of a knob: a round push button that sinks when it is used; a die on the one that rolls */
+static void button_cell(int k, const char *name, int dice)   /* an action in place of a knob: a ring that fills in when it is used; a die on the one that rolls, a rubber on the rest */
 {
     const int cx = 30 + 60 * k, cy = 30, down = pb_k == k && plat_ms() - pb_t < 180u;
-    disc(cx, cy + 2, 21, RGB(24, 16, 8));                                  /* the well it sits in */
-    disc(cx, cy + 1, 19, down ? RGB(60, 40, 20) : RGB(110, 72, 30));       /* the rim */
-    if (down) { disc(cx, cy + 3, 15, RGB(200, 105, 25)); disc(cx - 3, cy, 5, RGB(225, 135, 45)); }
-    else { disc(cx, cy - 1, 16, RGB(150, 85, 25)); disc(cx, cy - 2, 15, RGB(255, 150, 40)); disc(cx - 5, cy - 8, 5, RGB(255, 205, 120)); }
+    const uint16_t FG = down ? RGB(28, 14, 4) : ORG;
+    if (down) { ring(cx, cy, 21, 1, ORG); disc(cx, cy, 18, RGB(255, 205, 120)); disc(cx, cy, 16, ORG); }
+    else { disc(cx, cy, 18, ORG); disc(cx, cy, 16, C_BLACK); }
     if (dice) {                                                            /* a die: five pips */
-        const int o = down ? 3 : 0, dy = cy - (down ? 0 : 2) + (down ? 0 : 0);
-        cv_rect(cx - 8, dy - 8 + o, 16, 16, RGB(255, 240, 215));
-        const uint16_t pc = RGB(90, 40, 8);
-        cv_rect(cx - 6, dy - 6 + o, 3, 3, pc); cv_rect(cx + 3, dy - 6 + o, 3, 3, pc);
-        cv_rect(cx - 1, dy - 1 + o, 3, 3, pc);
-        cv_rect(cx - 6, dy + 3 + o, 3, 3, pc); cv_rect(cx + 3, dy + 3 + o, 3, 3, pc);
+        cv_rect(cx - 8, cy - 8, 16, 16, FG);
+        const uint16_t pc = down ? ORG : C_BLACK;
+        cv_rect(cx - 6, cy - 6, 3, 3, pc); cv_rect(cx + 3, cy - 6, 3, 3, pc);
+        cv_rect(cx - 1, cy - 1, 3, 3, pc);
+        cv_rect(cx - 6, cy + 3, 3, 3, pc); cv_rect(cx + 3, cy + 3, 3, 3, pc);
+    } else {                                                               /* a rubber, slanted */
+        for (int y = -7; y <= 7; y++) {
+            const int x0 = cx - 8 + (7 - y) / 3, w = 12;
+            cv_rect(x0, cy + y, w, 1, y > 1 ? FG : (down ? RGB(150, 70, 12) : DIMO));
+        }
     }
     cv_text(10 + 60 * k, 58, &FONT_XS, name, focus == k ? C_WHITE : C_GRAY);
     cv_text(22 + 60 * k, 74, &FONT_XS, "TURN", C_DIM);
