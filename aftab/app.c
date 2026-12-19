@@ -1325,7 +1325,7 @@ static void draw_wave(int playing_now)
 
 /* ---- effects pages: SELECT turns to the next group of four, ALGO changes the type ---- */
 static int grp_lit(void) { return grp; }
-static int page_ngrp(void) { return page == PG_FM ? 9 : page == PG_OSC ? 1 : page == PG_ENV ? 2 : page == PG_LFO ? 2 : page == PG_DRM ? NDRUM : page == PG_SEQ ? 5 : page == PG_ARP ? 3 : page == PG_GLO ? 4 : page == PG_REV || page == PG_CHO || page == PG_DIS || page == PG_EQ ? 2 : 1; }
+static int page_ngrp(void) { return page == PG_FM ? 9 : page == PG_OSC ? 1 : page == PG_ENV ? 2 : page == PG_LFO ? 2 : page == PG_DRM ? NDRUM : page == PG_SEQ ? 4 : page == PG_ARP ? 3 : page == PG_GLO ? 4 : page == PG_REV || page == PG_CHO || page == PG_DIS || page == PG_EQ ? 2 : 1; }
 static int page_ntype(void) { return page == PG_FM ? 8 : page == PG_ARP ? ARP_N : page == PG_REV ? 3 : page == PG_DLY ? 4 : page == PG_CHO ? 2 : page == PG_DIS ? 5 : page == PG_EQ ? 2 : page == PG_FILT ? FT_N : page == PG_DRM ? NKIT : 1; }
 /* the send the REV and DLY pages edit: the lane being edited's own (the synth, the FM, the drums) */
 static uint8_t *rev_send(void) { return arow == 2 ? &drm.lvl[1] : arow == 3 ? &fmp.rv : &rowset[srow].rv[4]; }
@@ -1991,7 +1991,7 @@ static void gfx_all(void)                              /* every lane's 16 patter
 }
 static void gfx_seq(void)
 {
-    if (grp == 4) { gfx_all(); return; }
+    if (grp == 3) { gfx_all(); return; }
     sq_clamp();
     const int len = SQLEN(arow), base = sq_curs / 16 * 16;      /* sixteen steps are shown: the bar the cursor is in */
     cv_begin(240, 120, C_BLACK);
@@ -2107,14 +2107,6 @@ static void seq_cells(void)
         }
         num(SQCUR(arow) + 1, t[3]);
         cell(3, "PATTERN", SQCUR(arow) * 100 / 15, t[3]);
-    } else if (grp == 3) {                             /* how long the step's notes are held */
-        int g = arow == 2 ? 0 : sqm(arow)->f[sq_curs] >> 2;
-        num(sq_curs + 1, t[0]);
-        if (arow == 2) { t[1][0] = '-'; t[1][1] = 0; }
-        else if (!g) { t[1][0] = 'A'; t[1][1] = 'U'; t[1][2] = 'T'; t[1][3] = 'O'; t[1][4] = 0; }
-        else { num(g / 4, t[1]); cat(t[1], "."); num(g % 4 * 25, t[2]); cat(t[1], t[2]); }
-        cell(0, "STEP", sq_curs * 100 / 63, t[0]);
-        cell(1, "GATE", g * 100 / 63, t[1]);
     } else if (grp == 1) {
         int bpm = (int)(bpm_now() + 0.5f);
         num(bpm, t[0]); num(SQSW, t[1]); cat(t[1], "%"); num(SQLEN(arow), t[2]);
@@ -2122,7 +2114,7 @@ static void seq_cells(void)
         cell(1, "SWING", SQSW, t[1]);
         cell(2, "LENGTH", (SQLEN(arow) - 1) * 100 / 63, t[2]);
         switch_cell(3, "MUTE", !sq_mute[arow], sq_mute[arow] ? "MUTED" : "ON");
-    } else if (grp == 4) {                             /* one pattern for every lane together */
+    } else if (grp == 3) {                             /* one pattern for every lane together */
         int same = SQCUR(0) == SQCUR(2) && SQCUR(0) == SQCUR(3);
         if (same) { sq_all = SQCUR(0); num(sq_all + 1, t[0]); } else { t[0][0] = 'M'; t[0][1] = 'I'; t[0][2] = 'X'; t[0][3] = 0; }
         num(sq_curs / 16 + 1, t[1]);
@@ -2130,8 +2122,7 @@ static void seq_cells(void)
         cell(1, "BAR", sq_curs / 16 * 100 / 3, t[1]);
         button_cell(2, "COPY ALL>", 0);
     } else {
-        button_cell(0, "CLR LANE", 0); button_cell(1, "CLR ALL", 0);
-        button_cell(2, "RANDOM", 1); button_cell(3, "COPY>", 0);
+        button_cell(0, "RANDOM", 1);
     }
     cells_end();
 }
@@ -2197,19 +2188,12 @@ static void seq_turn(int k, int d)
                 sqm(arow)->f[sq_curs] = (uint8_t)((sqm(arow)->f[sq_curs] & ~3) | (f < 0 ? 0 : f > 3 ? 3 : f));
             }
         } else { int p = SQCUR(arow) + s; SQCUR(arow) = (uint8_t)(p < 0 ? 0 : p >= SQ_NPAT ? SQ_NPAT - 1 : p); sq_clamp(); }
-    } else if (grp == 3) {
-        if (k == 0) sq_curs = sq_curs + d < 0 ? 0 : sq_curs + d >= L ? L - 1 : sq_curs + d;
-        else if (k == 1 && arow != 2) {
-            int g = (sqm(arow)->f[sq_curs] >> 2) + s;
-            g = g < 0 ? 0 : g > 63 ? 63 : g;
-            sqm(arow)->f[sq_curs] = (uint8_t)((sqm(arow)->f[sq_curs] & 3) | (g << 2));
-        }
     } else if (grp == 1) {
         if (k == 0) { int b = (int)rowset[0].bpm + d; rowset[0].bpm = (uint8_t)(b < 40 ? 40 : b > 240 ? 240 : b); }
         else if (k == 1) knob(&SQSW, d);
         else if (k == 2) { int l = SQLEN(arow) + d; SQLEN(arow) = (uint8_t)(l < 1 ? 1 : l > SQ_STEPS ? SQ_STEPS : l); sq_clamp(); }
         else sq_mute[arow] = (uint8_t)(s > 0);
-    } else if (grp == 4) {
+    } else if (grp == 3) {
         if (k == 0) {                                   /* every lane to the same pattern */
             int same = SQCUR(0) == SQCUR(2) && SQCUR(0) == SQCUR(3);
             int p = (same ? SQCUR(0) : sq_all) + s;
@@ -2233,15 +2217,7 @@ static void seq_turn(int k, int d)
             }
         }
     } else {
-        pb_k = k; pb_t = plat_ms();
-        if (k == 0) { seq_clear_row(); message = "LANE CLEARED"; }
-        else if (k == 1) { seq_clear_row(); for (int r = 0; r < 4; r++) { int a = arow; arow = r; seq_clear_row(); arow = a; } message = "PATTERN CLEARED"; }
-        else if (k == 2) { seq_random(); message = "RANDOM"; }
-        else if (SQCUR(arow) + 1 < SQ_NPAT) {
-            int p = SQCUR(arow);
-            if (arow == 2) sqd.p[p + 1] = sqd.p[p]; else *sqm_at(arow, p + 1) = *sqm_at(arow, p);
-            SQCUR(arow) = (uint8_t)(p + 1); message = "COPIED";
-        }
+        if (k == 0) { pb_k = 0; pb_t = plat_ms(); seq_random(); message = "RANDOM"; }
     }
 }
 static float rec_q0[NKEYS];                            /* where each recorded key went down (quarters of a step) */
@@ -2712,7 +2688,8 @@ static void turn(int k, int d)
 
 /* REC: a tap arms recording; a long press counts 3 2 1 and clears the lane being edited */
 static uint32_t rec_t0;
-static int rec_hold;                                    /* 0 idle, 1 down, 2 counting to clear, 3 cleared */
+static int hold_btn;                                    /* which of REC and PLAY is being held */
+static int rec_hold, hold_btn;                          /* 0 idle, 1 down, 2 counting to clear, 3 cleared; which button (B_REC clears the lane, B_PLAY every lane) */
 #define REC_LONG_MS 500u
 #define REC_STEP_MS 700u
 static void seq_clear_lane(int r)                       /* the pattern being edited on a lane: every note and gate, its length stays */
@@ -2749,6 +2726,7 @@ static void gfx_clear_count(int n)
 {
     char t[20] = "CLEAR LANE ";
     t[11] = row_letter(arow); t[12] = 0;
+    if (hold_btn == B_PLAY) { t[6] = 'A'; t[7] = 'L'; t[8] = 'L'; t[9] = 0; }
     cv_begin(160, 130, RGB(30, 0, 0));
     cv_rect(0, 0, 160, 2, RGB(255, 60, 60)); cv_rect(0, 128, 160, 2, RGB(255, 60, 60));
     cv_rect(0, 0, 2, 130, RGB(255, 60, 60)); cv_rect(158, 0, 2, 130, RGB(255, 60, 60));
@@ -2847,17 +2825,20 @@ static void input(void)
         page = page == PG_REV ? PG_DLY : page == PG_DLY ? PG_CHO : page == PG_CHO ? PG_DIS : page == PG_DIS ? PG_EQ : PG_REV;
     if (down & (1u << B_ARP)) { page = page == PG_ARP ? PG_ROWS : PG_ARP; if (arow >= 2) set_arow(srow); redraw = 1; }
     if (down & (1u << B_SEQ)) { if (page == PG_SEQ) step_row(1, 1); page = PG_SEQ; redraw = 1; }
-    if (down & (1u << B_PLAY)) push((unsigned)(7 << 10) | (sq_run ? 2u : 1u));
-    if (down & (1u << B_REC)) { rec_t0 = plat_ms(); rec_hold = 1; }
-    if (rec_hold && (btn & (1u << B_REC))) {            /* held: after a moment it counts 3 2 1 and clears the lane */
+    if (!rec_hold && (down & (1u << B_REC))) { rec_t0 = plat_ms(); rec_hold = 1; hold_btn = B_REC; }
+    if (!rec_hold && (down & (1u << B_PLAY))) { rec_t0 = plat_ms(); rec_hold = 1; hold_btn = B_PLAY; }
+    if (rec_hold && (btn & (1u << hold_btn))) {            /* held: after a moment it counts 3 2 1 and clears the lane */
         uint32_t held = plat_ms() - rec_t0;
         if (rec_hold == 1 && held >= REC_LONG_MS) rec_hold = 2;
         if (rec_hold == 2 && held >= REC_LONG_MS + 3u * REC_STEP_MS) {
-            seq_clear_lane(arow); rec_hold = 3; message = "LANE CLEARED"; shown = 99; redraw = 1;
+            if (hold_btn == B_REC) { seq_clear_lane(arow); message = "LANE CLEARED"; }
+            else { seq_clear_lane(0); seq_clear_lane(2); seq_clear_lane(3); message = "ALL CLEARED"; }
+            rec_hold = 3; shown = 99; redraw = 1;
         }
     }
-    if (rec_hold && !(btn & (1u << B_REC))) {           /* let go */
-        if (rec_hold == 1) {                            /* a tap: record what is played, from step 1; it starts the sequencer */
+    if (rec_hold && !(btn & (1u << hold_btn))) {        /* let go */
+        if (rec_hold == 1 && hold_btn == B_PLAY) push((unsigned)(7 << 10) | (sq_run || ci_on ? 2u : 1u));      /* a tap: play or stop */
+        else if (rec_hold == 1) {                       /* a tap on REC: record what is played, from step 1; it starts the sequencer */
             redraw = 1;
             if (sq_rec || ci_on) push((unsigned)(7 << 10) | 4u);     /* off, or stop counting */
             else { sq_curs = 0; push((unsigned)(7 << 10) | 3u); }     /* the cursor goes to step 1; four beats of clicks, then it records */
