@@ -930,7 +930,7 @@ static void thick(int x0, int y0, int x1, int y1, uint16_t c)
 
 
 /* ---- the drum on the home screen: a picture of the sound, lit up when it is hit ---- */
-static void ring(int cx, int cy, int r, int w, uint16_t c) { disc(cx, cy, r, c); disc(cx, cy, r - w, C_BLACK); }
+static void dial_ring(int cx, int cy, int r, int w, uint16_t c) { disc(cx, cy, r, c); disc(cx, cy, r - w, C_BLACK); }
 static void drum_side(int cx, int cy, int w, int h, int wires, int hit)       /* a drum seen from the side: snare and toms */
 {
     const uint16_t C1 = hit ? RGB(255, 225, 150) : RGB(255, 150, 40), C2 = RGB(150, 88, 28), F = hit ? RGB(100, 58, 16) : RGB(48, 28, 8);
@@ -954,7 +954,7 @@ static void drum_icon(int snd, int hit)
     case D_KICK:
         disc(cx, cy, 50, C1); disc(cx, cy, 45, F);
         for (int i = 0; i < 10; i++) { float a = 0.6283f * (float)i; cv_rect(cx + (int)(fm_sinf(a) * 47.0f) - 2, cy + (int)(fm_sinf(a + 1.5708f) * 47.0f) - 2, 5, 5, C2); }
-        if (hit) { ring(cx, cy, 34, 2, C1); ring(cx, cy, 24, 2, C2); }
+        if (hit) { dial_ring(cx, cy, 34, 2, C1); dial_ring(cx, cy, 24, 2, C2); }
         disc(cx, cy, 13, C2); disc(cx, cy, 10, F); disc(cx, cy, 4, C1);
         break;
     case D_SNARE: drum_side(cx, cy - 4, 112, 34, 4, hit); break;
@@ -983,12 +983,12 @@ static void drum_icon(int snd, int hit)
     }
     case D_CRASH:
         disc(cx, cy, 50, C2); disc(cx, cy, 48, F);
-        ring(cx, cy, 38, 1, C2); ring(cx, cy, 26, 1, C2);
-        if (hit) { ring(cx, cy, 44, 2, C1); ring(cx, cy, 32, 2, C1); ring(cx, cy, 20, 2, C1); }
+        dial_ring(cx, cy, 38, 1, C2); dial_ring(cx, cy, 26, 1, C2);
+        if (hit) { dial_ring(cx, cy, 44, 2, C1); dial_ring(cx, cy, 32, 2, C1); dial_ring(cx, cy, 20, 2, C1); }
         disc(cx, cy, 10, C1); disc(cx, cy, 4, F);
         break;
     case D_RIM:                                                               /* a rim shot: the stick across the hoop */
-        ring(cx, cy, 44, 5, C1); disc(cx, cy, 38, F);
+        dial_ring(cx, cy, 44, 5, C1); disc(cx, cy, 38, F);
         thick(cx - 52, cy + 30, cx + 40, cy - 26, hit ? RGB(255, 235, 190) : RGB(150, 120, 90));
         if (hit) for (int i = 0; i < 3; i++) cv_rect(cx + 40 + 5 * i, cy - 30 - 4 * i, 8, 2, C1);
         break;
@@ -1069,7 +1069,7 @@ static void button_cell(int k, const char *name, int dice)   /* an action in pla
 {
     const int cx = 30 + 60 * k, cy = 30, down = pb_k == k && plat_ms() - pb_t < 180u;
     const uint16_t FG = down ? RGB(28, 14, 4) : ORG;
-    if (down) { ring(cx, cy, 21, 1, ORG); disc(cx, cy, 18, RGB(255, 205, 120)); disc(cx, cy, 16, ORG); }
+    if (down) { dial_ring(cx, cy, 21, 1, ORG); disc(cx, cy, 18, RGB(255, 205, 120)); disc(cx, cy, 16, ORG); }
     else { disc(cx, cy, 18, ORG); disc(cx, cy, 16, C_BLACK); }
     if (dice) {                                                            /* a die: five pips */
         cv_rect(cx - 8, cy - 8, 16, 16, FG);

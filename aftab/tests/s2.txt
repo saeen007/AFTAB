@@ -1,0 +1,25 @@
+wait 300
+tap HOME
+wait 300
+tap HOME
+wait 400
+spin SELECT 1
+wait 300
+tap HOME
+wait 400
+shot 12_fm_home.png
+wait 90
+shot 12_fm_home.png
+wait 60
+tap EDIT
+wait 300
+shot 13_fm_global.png
+wait 90
+shot 13_fm_global.png
+wait 60
+tap EDIT
+wait 300
+shot 14_fm_op1.png
+wait 90
+shot 14_fm_op1.png
+wait 60

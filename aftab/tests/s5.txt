@@ -1,0 +1,46 @@
+wait 300
+tap HOME
+wait 300
+tap HOME
+wait 400
+shot 02_rows.png
+wait 90
+shot 02_rows.png
+wait 60
+tap HOME
+wait 300
+tap REC
+wait 2400
+key 0 down
+wait 150
+key 0 up
+wait 350
+key 4 down
+wait 150
+key 4 up
+wait 350
+key 7 down
+wait 150
+key 7 up
+wait 350
+key 9 down
+wait 150
+key 9 up
+wait 350
+key 11 down
+wait 400
+key 11 up
+wait 600
+tap SEQ
+wait 400
+shot 22_seq_roll.png
+wait 90
+shot 22_seq_roll.png
+wait 60
+spin SELECT 1
+wait 300
+shot 23_seq_page2.png
+wait 90
+shot 23_seq_page2.png
+tap PLAY
+wait 200

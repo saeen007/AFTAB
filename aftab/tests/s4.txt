@@ -1,0 +1,27 @@
+wait 300
+tap HOME
+wait 300
+tap HOME
+wait 400
+spin SELECT 1
+wait 300
+spin SELECT 1
+wait 300
+spin SELECT 1
+wait 300
+tap HOME
+wait 400
+key 0 down
+wait 100
+key 0 up
+wait 400
+shot 20_drums_home.png
+wait 90
+shot 20_drums_home.png
+wait 60
+tap EDIT
+wait 300
+shot 21_drums_edit.png
+wait 90
+shot 21_drums_edit.png
+wait 60

@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AFTAB - custom firmware for the M-VAVE FM-1</title>
+<meta name="description" content="AFTAB: a Roland S-1 / SH-101 style groovebox firmware for the M-VAVE FM-1. Try it in your browser.">
+<link rel="stylesheet" href="fonts/fonts.css">
+<style>
+:root{--bg:#faf3e8;--ink:#3d2e22;--sun:#f28c4b;--card:#fffaf2}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Barlow,system-ui,sans-serif}
+main{max-width:960px;margin:0 auto;padding:32px 20px 64px}
+h1{font:700 56px 'Barlow Semi Condensed',sans-serif;margin:0;letter-spacing:.04em}
+h2{font:700 28px 'Barlow Semi Condensed',sans-serif;margin:44px 0 8px}
+.tag{color:#8a6a50;margin:0 0 20px}
+a{color:#b4521a}.btn{display:inline-block;background:var(--sun);color:#2a160a;padding:10px 20px;border-radius:999px;font-weight:600;text-decoration:none;margin:4px 8px 4px 0}
+.btn.alt{background:transparent;border:1.5px solid var(--sun);color:var(--ink)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
+figure{margin:0;background:var(--card);border-radius:12px;padding:10px;font-size:14px}
+figure img{width:100%;image-rendering:pixelated;border-radius:6px;background:#000;display:block;margin-bottom:6px}
+iframe{width:100%;height:760px;border:1px solid #e3d2bb;border-radius:14px;background:var(--card)}
+ul{padding-left:20px}code{background:#f1e4d0;padding:1px 5px;border-radius:4px}
+.warn{background:#fff0d9;border-left:4px solid var(--sun);padding:10px 14px;border-radius:6px}
+</style></head><body><main>
+<h1>AFTAB</h1>
+<p class="tag">AHF-taab - "the sun". Custom firmware for the M-VAVE FM-1. In loving memory of Baba Saeen.</p>
+<p>A Roland S-1 / SH-101 style groovebox: a four-voice analogue-style synth, a four-operator FM lane, a second lane that is
+either another FM voice or a harmonic drone, an 11-sound drum lane, a multi-lane sequencer with a piano roll, an arpeggiator and shared FX.
+It has 30 synth factory sounds plus a minimal / dub / tech bank, and a 32-slot FM library with room for your own sounds.</p>
+<p><a class="btn" href="#try">Try it in your browser</a><a class="btn alt" href="MANUAL.md">Manual</a>
+<a class="btn alt" href="https://github.com/saeen007/AFTAB/releases">Download aftab.fwsc</a>
+<a class="btn alt" href="https://github.com/saeen007/AFTAB">Source</a></p>
+<div class="warn"><b>Before you flash:</b> back up your stock firmware, flash an older unit first (newer flash units may brick), and use it at your own risk.</div>
+
+<h2 id="try">Try it</h2>
+<p>This is the real firmware code compiled to WebAssembly. Press <b>Switch on</b>, then use the keys (or your computer keyboard) and knobs.
+Press HOME twice to reach the lanes page.</p>
+<iframe src="emu/index.html" title="AFTAB emulator" allow="autoplay"></iframe>
+<p><a href="emu/index.html">Open the emulator full page</a></p>
+
+<h2>Screens</h2>
+<div class="grid"><figure><img src="screens/02_rows.png" alt="Rows" loading="lazy"><figcaption><b>Rows</b><br>Four lanes: A synth, B FM, C second FM or drone, D drums.</figcaption></figure><figure><img src="screens/03_synth_home.png" alt="Synth home" loading="lazy"><figcaption><b>Synth home</b><br>Lane A, the S-1 style synth.</figcaption></figure><figure><img src="screens/05_synth_filter.png" alt="Filter" loading="lazy"><figcaption><b>Filter</b><br>Low-pass with envelope amount.</figcaption></figure><figure><img src="screens/09_fx.png" alt="FX" loading="lazy"><figcaption><b>FX</b><br>Shared reverb and delay.</figcaption></figure><figure><img src="screens/12_fm_home.png" alt="FM home" loading="lazy"><figcaption><b>FM home</b><br>Lane B, four-operator FM.</figcaption></figure><figure><img src="screens/14_fm_op1.png" alt="FM operator" loading="lazy"><figcaption><b>FM operator</b><br>Ratio, level, fine.</figcaption></figure><figure><img src="screens/15_drone_home.png" alt="Drone" loading="lazy"><figcaption><b>Drone</b><br>Harmonic drone with partial display.</figcaption></figure><figure><img src="screens/17_drone_strings.png" alt="Drone strings" loading="lazy"><figcaption><b>Drone strings</b><br>Interval, second string, spread, drift.</figcaption></figure><figure><img src="screens/20_drums_home.png" alt="Drums" loading="lazy"><figcaption><b>Drums</b><br>Lane D, 11 drum sounds.</figcaption></figure><figure><img src="screens/22_seq_roll.png" alt="Sequencer" loading="lazy"><figcaption><b>Sequencer</b><br>Piano roll, step and note editing.</figcaption></figure></div>
+<p>All screens: <a href="screens/">screens folder</a> (captured from the host simulator).</p>
+
+<h2>Lanes</h2>
+<ul><li><b>A - Synth.</b> Saw / square / sub / noise, 12 dB low-pass, envelope, LFO, glide, mono / poly, 128 slots.</li>
+<li><b>B - FM.</b> Four operators, algorithms, 32-slot shared library.</li>
+<li><b>C - FM or Drone.</b> Turn ALGO on the lanes page to switch. The drone is a harmonic additive voice with strings, drift, vowel filter and fade.</li>
+<li><b>D - Drums.</b> Kick, snare, clap, hats, toms, cymbals, with per-sound decay / tone / level / FX.</li>
+</ul>
+<h2>Credits and licence</h2>
+<p>Built on <a href="https://github.com/charlesvestal/fm1-base">fm1-base</a> by Charles Vestal (MPL-2.0). The firmware as a whole is GPL-3.0.
+Fonts: Barlow, SIL OFL 1.1. Not affiliated with M-VAVE.</p>
+</main></body></html>
