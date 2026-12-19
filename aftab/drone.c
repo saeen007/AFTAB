@@ -4,7 +4,7 @@
  * DRIFT, WIDTH). It then goes through a resonant low-pass (TONE, RESO), an optional vowel (formant) filter and the slow movements
  * (filter LFO, tremolo, vibrato). A key sets the root and starts it; it sounds until it is stopped (or, with HOLD KEYS, until the keys
  * are let go). About ten table lookups and a few filters a sample. */
-#define DN_TAB 512
+#define DN_TAB 256
 enum { DN_TILT, DN_ODD, DN_PARTS, DN_INT, DN_SPREAD, DN_DRIFT, DN_TONE, DN_LVL, DN_RV, DN_DL, DN_ROOT,
        DN_WAVE, DN_INT3, DN_DET2, DN_SUB, DN_RESO, DN_FORM, DN_VOW, DN_RATE, DN_MORPH, DN_FLFO, DN_TREM, DN_VIB, DN_MRATE,
        DN_WIDTH, DN_NOISE, DN_GLIDE, DN_HOLD, DN_ATK, DN_REL, DN_N };
@@ -30,7 +30,6 @@ static volatile uint8_t dn_on;                          /* sounding: a key start
 static volatile uint8_t dn_snap;                        /* it has just started: the pitch jumps instead of sliding in */
 static int dn_held;                                     /* keys held now (for HOLD KEYS) */
 static float dn_tab[2][DN_TAB + 1], dn_sc[2];           /* two tables: one plays while the other is built; sc: its scale */
-static float dn_sin[DN_TAB + 1];                        /* a plain sine, for the sub */
 static volatile int dn_cur, dn_bi = DN_TAB;             /* the table playing; how far the next one is built (DN_TAB: not building) */
 static float dn_pk;
 static float dn_ph[6], dn_fq, dn_g, dn_lfo[4], dn_sph;
@@ -48,10 +47,7 @@ static float dn_amp(int n)                              /* partial n (1..16): th
 }
 static void dn_defaults(void) { for (int i = 0; i < 32; i++) dn_p[i] = i < DN_N ? DN_DEF[i] : 0; dn_on = 0; }
 static void dn_change(void) { dn_bi = 0; dn_pk = 0.0f; }                 /* the shape changed: build a new table (a piece a frame: the audio must not wait) */
-static void dn_init(void)
-{
-    for (int i = 0; i <= DN_TAB; i++) dn_sin[i] = fm_sinf((float)i * (6.2831853f / (float)DN_TAB));
-}
+static void dn_init(void) {}
 static void dn_build_step(void)
 {
     if (dn_bi >= DN_TAB) return;
@@ -148,7 +144,9 @@ static void dn_render(float *outl, float *outr, int n)
         const float w = ((float)(int32_t)dn_rng) * (1.0f / 2147483648.0f) * nz;
         sl += w; sr += st ? ((float)(int32_t)(dn_rng * 1664525u + 1013904223u)) * (1.0f / 2147483648.0f) * nz : w;
         dn_sph += dn_fq * 0.5f / SR; if (dn_sph >= 1.0f) dn_sph -= 1.0f;
-        const float sb = dn_look(dn_sin, dn_sph) * sub;
+        float sy = dn_sph < 0.5f ? 16.0f * dn_sph * (0.5f - dn_sph) : -16.0f * (dn_sph - 0.5f) * (1.0f - dn_sph);       /* a sine, from a parabola made truer */
+        sy += 0.225f * (sy * (sy < 0.0f ? -sy : sy) - sy);
+        const float sb = sy * sub;
         float o[2], x[2] = {sl, sr};
         for (int c = 0; c < (st ? 2 : 1); c++) {
             float v3 = x[c] - dn_s1[c][1], v1 = al1 * dn_s1[c][0] + al2 * v3, v2 = dn_s1[c][1] + al2 * dn_s1[c][0] + al3 * v3;
