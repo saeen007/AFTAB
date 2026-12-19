@@ -458,10 +458,11 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     }
     if (dn_active()) {                                  /* the drone: its level and sends */
         const float lv = (float)dn_p[DN_LVL] / 100.0f, sd = (float)dn_p[DN_DL] / 100.0f, sr = (float)dn_p[DN_RV] / 100.0f;
-        dn_render(rowb, (int)n);
+        static float rowr[APP_BLOCK];
+        dn_render(rowb, rowr, (int)n);
         for (uint32_t i = 0; i < n; i++) {
-            float x = rowb[i] * lv;
-            buf[i] += x; dryl[i] += x; dryr[i] += x; dbus[i] += x * sd; rbus[i] += x * sr;
+            const float l = rowb[i] * lv, r = rowr[i] * lv, m = 0.5f * (l + r);
+            buf[i] += m; dryl[i] += l; dryr[i] += r; dbus[i] += m * sd; rbus[i] += m * sr;
         }
     }
     if (!on2 || plat_cpu2_wait() != 0) core2_job(0);    /* one core: the same work here, in the same order */
@@ -672,22 +673,26 @@ static void bank_defaults(int n)
 
 static float comb_buf[NROW * NVOICE][CB_N] PLAT_POOL;                 /* each voice's comb filter */
 /* ---- Settings (kept in OBJ_CFG; more will join Bluetooth here) ---- */
-typedef struct { uint32_t magic; uint8_t ble_off; int8_t tune; uint8_t pad[2]; uint8_t dr[16]; } Cfg;      /* tune: master tune in cents */
+typedef struct { uint32_t magic; uint8_t ble_off; int8_t tune; uint8_t pad[2]; uint8_t dr[32]; } Cfg;      /* tune: master tune in cents */
 #define CFG_MAGIC 0x43464731u
 static Cfg acfg;
 int aftab_ble_off(void) { return acfg.ble_off; }
 static void cfg_load(void)
 {
-    if (plat_store_load(OBJ_CFG, &acfg, sizeof acfg) != (int)sizeof acfg || acfg.magic != CFG_MAGIC || acfg.ble_off > 1 || acfg.tune < -50 || acfg.tune > 50) { acfg.magic = CFG_MAGIC; acfg.ble_off = 0; acfg.tune = 0; acfg.pad[0] = acfg.pad[1] = 0; for (int i = 0; i < 16; i++) acfg.dr[i] = i < DN_N ? DN_DEF[i] : 0; }
+    if (plat_store_load(OBJ_CFG, &acfg, sizeof acfg) != (int)sizeof acfg || acfg.magic != CFG_MAGIC || acfg.ble_off > 1 || acfg.tune < -50 || acfg.tune > 50) { acfg.magic = CFG_MAGIC; acfg.ble_off = 0; acfg.tune = 0; acfg.pad[0] = acfg.pad[1] = 0; for (int i = 0; i < 32; i++) acfg.dr[i] = i < DN_N ? DN_DEF[i] : 0; }
     for (int i = 0; i < DN_N; i++) if (acfg.dr[i] > 100) acfg.dr[i] = DN_DEF[i];
-    for (int i = 0; i < 16; i++) dn_p[i] = acfg.dr[i];
+    for (int i = 0; i < 32; i++) dn_p[i] = acfg.dr[i];
     if (dn_p[DN_INT] > 13) dn_p[DN_INT] = 1;
+    if (dn_p[DN_INT3] > 13) dn_p[DN_INT3] = 0;
+    if (dn_p[DN_WAVE] >= DN_NWAVE) dn_p[DN_WAVE] = 0;
+    if (dn_p[DN_HOLD] > 1) dn_p[DN_HOLD] = 0;
+    dn_init();
     if (dn_p[DN_ROOT] < 24 || dn_p[DN_ROOT] > 96) dn_p[DN_ROOT] = DN_DEF[DN_ROOT];
     dn_change(); while (dn_bi < DN_TAB) dn_build_step();
     voice_tune = fm_exp2f((float)acfg.tune / 1200.0f);
 }
 static int cfg_dirty;                                  /* the tune was turned: kept once the page is left (not at every click: the flash) */
-static void cfg_save(void) { for (int i = 0; i < 16; i++) acfg.dr[i] = dn_p[i]; plat_store_save(OBJ_CFG, &acfg, sizeof acfg); }
+static void cfg_save(void) { for (int i = 0; i < 32; i++) acfg.dr[i] = dn_p[i]; plat_store_save(OBJ_CFG, &acfg, sizeof acfg); }
 void app_init(void)
 {
     cfg_load();
@@ -1429,7 +1434,7 @@ static void draw_wave(int playing_now)
 
 /* ---- effects pages: SELECT turns to the next group of four, ALGO changes the type ---- */
 static int grp_lit(void) { return grp; }
-static int page_ngrp(void) { return page == PG_DRN ? 2 : page == PG_FM ? 9 : page == PG_OSC ? 1 : page == PG_ENV ? 2 : page == PG_LFO ? 2 : page == PG_DRM ? NDRUM : page == PG_SEQ ? 3 : page == PG_ARP ? 3 : page == PG_GLO ? 4 : page == PG_REV || page == PG_CHO || page == PG_DIS || page == PG_EQ ? 2 : 1; }
+static int page_ngrp(void) { return page == PG_DRN ? 7 : page == PG_FM ? 9 : page == PG_OSC ? 1 : page == PG_ENV ? 2 : page == PG_LFO ? 2 : page == PG_DRM ? NDRUM : page == PG_SEQ ? 3 : page == PG_ARP ? 3 : page == PG_GLO ? 4 : page == PG_REV || page == PG_CHO || page == PG_DIS || page == PG_EQ ? 2 : 1; }
 static int page_ntype(void) { return page == PG_FM ? 8 : page == PG_ARP ? ARP_N : page == PG_REV ? 3 : page == PG_DLY ? 4 : page == PG_CHO ? 2 : page == PG_DIS ? 5 : page == PG_EQ ? 2 : page == PG_FILT ? FT_N : page == PG_DRM ? NKIT : 1; }
 /* the send the REV and DLY pages edit: the lane being edited's own (the synth, the FM, the drums) */
 static uint8_t *rev_send(void) { return arow == 1 ? &dn_p[DN_RV] : arow == 2 ? &drm.lvl[1] : arow == 3 ? &fmp.rv : &rowset[srow].rv[4]; }
@@ -2432,33 +2437,61 @@ static void drone_pic(int on)
     (void)on;
     cv_blit(0, 38);
 }
+typedef struct { int8_t p; uint8_t kind; const char *name; } DnCell;     /* kind: 0 percent, 1 WAVE, 2 INTERVAL, 3 STRING 3, 4 detune, 5 odd/even, 6 partials, 7 HOLD KEYS switch, 8 DRONE switch, 9 none */
+static const DnCell DN_PG[7][4] = {
+    {{DN_WAVE, 1, "WAVE"}, {DN_TILT, 0, "TILT"}, {DN_ODD, 5, "ODD/EVEN"}, {DN_PARTS, 6, "PARTIALS"}},
+    {{DN_INT, 2, "INTERVAL"}, {DN_INT3, 3, "STRING 3"}, {DN_DET2, 4, "DETUNE 2"}, {DN_SUB, 0, "SUB"}},
+    {{DN_TONE, 0, "TONE"}, {DN_RESO, 0, "RESO"}, {DN_FORM, 0, "FORMANT"}, {DN_VOW, 0, "VOWEL"}},
+    {{DN_SPREAD, 0, "SPREAD"}, {DN_DRIFT, 0, "DRIFT"}, {DN_RATE, 0, "RATE"}, {DN_MORPH, 0, "MORPH"}},
+    {{DN_FLFO, 0, "FLT LFO"}, {DN_TREM, 0, "TREMOLO"}, {DN_VIB, 0, "VIBRATO"}, {DN_MRATE, 0, "MOD RATE"}},
+    {{DN_WIDTH, 0, "WIDTH"}, {DN_NOISE, 0, "NOISE"}, {DN_GLIDE, 0, "GLIDE"}, {DN_HOLD, 7, "KEYS"}},
+    {{DN_ATK, 0, "ATTACK"}, {DN_REL, 0, "RELEASE"}, {-1, 9, ""}, {-1, 8, "DRONE"}}};
+static const char *const DN_PGN[7] = {"SOUND", "STRINGS", "FILTER", "MOTION", "MODULATION", "SPACE", "ENVELOPE"};
 static void draw_drn(void)
 {
-    char t[4][12], nn[8], title[20];
+    char t[12], nn[8], title[28];
     note_name(dn_p[DN_ROOT], nn);
-    title[0] = 0; cat(title, "DRONE  "); cat(title, nn);
+    title[0] = 0; cat(title, DN_PGN[grp > 6 ? 6 : grp]); cat(title, "  "); cat(title, nn);
     strip(title);
     cv_begin(240, 120, C_BLACK);
     dn_bars(88, 100, dn_on);
-    cv_text(8, 104, &FONT_XS, "PARTIALS 1 TO 16", C_DIM); cv_text(150, 104, &FONT_XS, dn_on ? "SOUNDING" : "OFF  (PLAY A KEY)", dn_on ? C_HI : C_DIM);
+    cv_text(8, 104, &FONT_XS, "DRONE  PARTIALS 1 TO 16", C_DIM); cv_text(150, 104, &FONT_XS, dn_on ? "SOUNDING" : "OFF  (PLAY A KEY)", dn_on ? C_HI : C_DIM);
     cv_blit(0, 26);
     cells_begin();
-    if (grp == 0) {
-        pct(dn_p[DN_TILT], t[0]); sgn(dn_p[DN_ODD] * 2 - 100, "", t[1]); num(2 + dn_p[DN_PARTS] * 14 / 100, t[2]);
-        cell(0, "TILT", dn_p[DN_TILT], t[0]); cell(1, "ODD/EVEN", dn_p[DN_ODD], t[1]); cell(2, "PARTIALS", dn_p[DN_PARTS], t[2]);
-        pick_cell(3, "INTERVAL", dn_p[DN_INT], 13, DN_INTN[dn_p[DN_INT] > 13 ? 13 : dn_p[DN_INT]]);
-    } else {
-        pct(dn_p[DN_SPREAD], t[0]); pct(dn_p[DN_DRIFT], t[1]); pct(dn_p[DN_TONE], t[2]);
-        cell(0, "SPREAD", dn_p[DN_SPREAD], t[0]); cell(1, "DRIFT", dn_p[DN_DRIFT], t[1]); cell(2, "TONE", dn_p[DN_TONE], t[2]);
-        switch_cell(3, "DRONE", dn_on, dn_on ? "ON" : "OFF");
+    for (int k = 0; k < 4; k++) {
+        const DnCell *c = &DN_PG[grp > 6 ? 6 : grp][k];
+        const int v = c->p >= 0 ? dn_p[c->p] : 0;
+        t[0] = 0;
+        switch (c->kind) {
+        case 1: cell(k, c->name, v * 100 / (DN_NWAVE - 1), DN_WAVEN[v >= DN_NWAVE ? 0 : v]); break;
+        case 2: case 3: pick_cell(k, c->name, v, DN_NINT - 1, DN_INTN[v >= DN_NINT ? 0 : v]); break;
+        case 4: sgn((v - 50) / 2, "c", t); cell(k, c->name, v, t); break;
+        case 5: sgn(v * 2 - 100, "", t); cell(k, c->name, v, t); break;
+        case 6: num(2 + v * 14 / 100, t); cell(k, c->name, v, t); break;
+        case 7: switch_cell(k, c->name, v, v ? "HOLD" : "LATCH"); break;
+        case 8: switch_cell(k, c->name, dn_on, dn_on ? "ON" : "OFF"); break;
+        case 9: break;
+        default: pct(v, t); cell(k, c->name, v, t); break;
+        }
     }
     cells_end();
 }
-static int dn_shape[4] = {-1, -1, -1, -1};
+static void pick(uint8_t *v, int d, int max);
+static void drn_turn(int k, int d)
+{
+    const DnCell *c = &DN_PG[grp > 6 ? 6 : grp][k];
+    if (c->kind == 9) return;
+    if (c->kind == 8) { dn_on = d > 0; if (dn_on) dn_snap = dn_snap || dn_g < 0.0001f; return; }
+    if (c->kind == 7) { dn_p[DN_HOLD] = d > 0; return; }
+    if (c->kind == 1) pick(&dn_p[DN_WAVE], d, DN_NWAVE - 1);
+    else if (c->kind == 2 || c->kind == 3) pick(&dn_p[c->p], d, DN_NINT - 1);
+    else knob(&dn_p[c->p], d);
+}
+static int dn_shape[4] = {-1, -1, -1, -1}, dn_wv = -1;
 static void dn_poll(void)                                /* a shape setting was turned: build the table again, a piece a frame */
 {
-    if (dn_shape[0] != dn_p[DN_TILT] || dn_shape[1] != dn_p[DN_ODD] || dn_shape[2] != dn_p[DN_PARTS]) {
-        dn_shape[0] = dn_p[DN_TILT]; dn_shape[1] = dn_p[DN_ODD]; dn_shape[2] = dn_p[DN_PARTS];
+    if (dn_wv != dn_p[DN_WAVE] || dn_shape[0] != dn_p[DN_TILT] || dn_shape[1] != dn_p[DN_ODD] || dn_shape[2] != dn_p[DN_PARTS]) {
+        dn_wv = dn_p[DN_WAVE]; dn_shape[0] = dn_p[DN_TILT]; dn_shape[1] = dn_p[DN_ODD]; dn_shape[2] = dn_p[DN_PARTS];
         dn_change();
     }
     dn_build_step();
@@ -2757,10 +2790,7 @@ static void turn(int k, int d)
         push_row(2, 1, grp);                             /* hear what you are changing */
         break;
     case PG_SEQ: seq_turn(k, d); break;
-    case PG_DRN:
-        if (grp == 0) { if (k == 0) knob(&dn_p[DN_TILT], d); else if (k == 1) knob(&dn_p[DN_ODD], d); else if (k == 2) knob(&dn_p[DN_PARTS], d); else pick(&dn_p[DN_INT], d, 13); }
-        else { if (k == 0) knob(&dn_p[DN_SPREAD], d); else if (k == 1) knob(&dn_p[DN_DRIFT], d); else if (k == 2) knob(&dn_p[DN_TONE], d); else dn_on = d > 0; }
-        break;
+    case PG_DRN: drn_turn(k, d); break;
     case PG_FM:
         if (grp == 0) { if (k == 0) knob(&fmp.fb, d); else if (k == 1) knob(&fmp.vib, d); else if (k == 2) knob(&fmp.dl, d); else knob(&fmp.rv, d); }
         else {

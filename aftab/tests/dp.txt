@@ -1,20 +1,46 @@
-wait 4500
-tap FX
-tap FX
-tap FX
-tap FX
-spin ALGO 1
-spin K2 50
-spin K4 1
-wait 50
-spin K4 1
-spin SELECT 1
-spin K3 -1
-spin K1 -8
+wait 300
 tap HOME
-wav dp_post.wav
-key 7 down
-wait 800
-key 7 up
+wait 100
+tap HOME
+wait 100
+spin SELECT 1
+wait 50
+spin SELECT 1
+wait 100
+tap EDIT
 wait 200
-wavstop
+shot p0.png
+wait 80
+shot p0.png
+spin SELECT 1
+wait 150
+shot p1.png
+wait 80
+shot p1.png
+spin SELECT 1
+wait 150
+shot p2.png
+wait 80
+shot p2.png
+spin SELECT 1
+wait 150
+shot p3.png
+wait 80
+shot p3.png
+spin SELECT 1
+wait 150
+shot p4.png
+wait 80
+shot p4.png
+spin SELECT 1
+wait 150
+shot p5.png
+wait 80
+shot p5.png
+spin SELECT 1
+wait 150
+shot p6.png
+wait 80
+shot p6.png
+spin SELECT 1
+wait 150

@@ -1,31 +1,57 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* DRONE: a harmonic drone. A single-cycle table is built from up to 16 partials (TILT, ODD/EVEN, PARTIALS); two "strings" play it
- * (the root and a second one a chosen interval above), each as two copies that drift slowly apart (SPREAD, DRIFT), through a
- * soft low-pass (TONE). A key sets the root and starts it; it sounds until it is switched off. Four table lookups a sample. */
+/* DRONE: a harmonic drone. A single-cycle table is built from up to 16 partials (WAVE, TILT, ODD/EVEN, PARTIALS); up to three "strings"
+ * play it (the root, one an interval above and a third), each as detuned copies that drift apart slowly and sit left and right (SPREAD,
+ * DRIFT, WIDTH). It then goes through a resonant low-pass (TONE, RESO), an optional vowel (formant) filter and the slow movements
+ * (filter LFO, tremolo, vibrato). A key sets the root and starts it; it sounds until it is stopped (or, with HOLD KEYS, until the keys
+ * are let go). About ten table lookups and a few filters a sample. */
 #define DN_TAB 512
-enum { DN_TILT, DN_ODD, DN_PARTS, DN_INT, DN_SPREAD, DN_DRIFT, DN_TONE, DN_LVL, DN_RV, DN_DL, DN_ROOT, DN_N };
-static const uint8_t DN_DEF[DN_N] = {40, 50, 55, 1, 30, 40, 70, 70, 30, 0, 41};
-static const float DN_RATIO[14] = {0.0f, 1.5f, 1.33333f, 2.0f, 1.18921f, 1.25992f, 0.5f, 1.41421f, 1.58740f, 1.68179f, 1.78180f, 1.88775f, 3.0f, 4.0f};
-static const char *const DN_INTN[14] = {"NONE", "5TH", "4TH", "OCTAVE", "MIN 3RD", "MAJ 3RD", "SUB OCT", "TRITONE", "MIN 6TH", "MAJ 6TH", "MIN 7TH", "MAJ 7TH", "OCT+5TH", "2 OCT"};
-static uint8_t dn_p[16];                                /* the settings (saved with the other settings) */
-static volatile uint8_t dn_on;                          /* sounding: a key started it, the switch ends it */
+enum { DN_TILT, DN_ODD, DN_PARTS, DN_INT, DN_SPREAD, DN_DRIFT, DN_TONE, DN_LVL, DN_RV, DN_DL, DN_ROOT,
+       DN_WAVE, DN_INT3, DN_DET2, DN_SUB, DN_RESO, DN_FORM, DN_VOW, DN_RATE, DN_MORPH, DN_FLFO, DN_TREM, DN_VIB, DN_MRATE,
+       DN_WIDTH, DN_NOISE, DN_GLIDE, DN_HOLD, DN_ATK, DN_REL, DN_N };
+static const uint8_t DN_DEF[DN_N] = {40, 50, 55, 1, 30, 40, 70, 70, 30, 0, 41,
+                                     0, 0, 50, 0, 20, 0, 0, 50, 0, 0, 0, 0, 40,
+                                     50, 0, 45, 0, 45, 45};
+#define DN_NINT 14
+static const float DN_RATIO[DN_NINT] = {0.0f, 1.5f, 1.33333f, 2.0f, 1.18921f, 1.25992f, 0.5f, 1.41421f, 1.58740f, 1.68179f, 1.78180f, 1.88775f, 3.0f, 4.0f};
+static const char *const DN_INTN[DN_NINT] = {"NONE", "5TH", "4TH", "OCTAVE", "MIN 3RD", "MAJ 3RD", "SUB OCT", "TRITONE", "MIN 6TH", "MAJ 6TH", "MIN 7TH", "MAJ 7TH", "OCT+5TH", "2 OCT"};
+#define DN_NWAVE 7
+static const char *const DN_WAVEN[DN_NWAVE] = {"CUSTOM", "ORGAN", "REED", "STRING", "CHOIR", "GLASS", "HOLLOW"};
+static const float DN_WTAB[DN_NWAVE][16] = {                              /* the starting levels of the partials of each recipe (CUSTOM is built from TILT) */
+    {0},
+    {1.0f, 0.8f, 0.5f, 0.4f, 0.0f, 0.3f, 0.0f, 0.25f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f},
+    {1.0f, 0.45f, 0.5f, 0.25f, 0.3f, 0.2f, 0.2f, 0.15f, 0.15f, 0.1f, 0.1f, 0.08f, 0.08f, 0.06f, 0.06f, 0.05f},
+    {1.0f, 0.5f, 0.333f, 0.25f, 0.2f, 0.167f, 0.143f, 0.125f, 0.111f, 0.1f, 0.091f, 0.083f, 0.077f, 0.071f, 0.067f, 0.0625f},
+    {1.0f, 0.6f, 0.8f, 0.5f, 0.4f, 0.2f, 0.1f, 0.25f, 0.3f, 0.15f, 0.05f, 0.03f, 0.02f, 0.02f, 0.01f, 0.01f},
+    {1.0f, 0.0f, 0.0f, 0.4f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 0.3f, 0.0f, 0.0f, 0.25f, 0.0f, 0.0f, 0.2f},
+    {1.0f, 0.0f, 0.45f, 0.0f, 0.3f, 0.0f, 0.2f, 0.0f, 0.15f, 0.0f, 0.1f, 0.0f, 0.08f, 0.0f, 0.06f, 0.0f}};
+static const float DN_FRM[5][2] = {{800.0f, 1150.0f}, {530.0f, 1840.0f}, {270.0f, 2300.0f}, {450.0f, 800.0f}, {325.0f, 700.0f}};      /* the two formants of A E I O U */
+static uint8_t dn_p[32];                                /* the settings (saved with the other settings) */
+static volatile uint8_t dn_on;                          /* sounding: a key started it, STOP or the switch ends it */
 static volatile uint8_t dn_snap;                        /* it has just started: the pitch jumps instead of sliding in */
+static int dn_held;                                     /* keys held now (for HOLD KEYS) */
 static float dn_tab[2][DN_TAB + 1], dn_sc[2];           /* two tables: one plays while the other is built; sc: its scale */
+static float dn_sin[DN_TAB + 1];                        /* a plain sine, for the sub */
 static volatile int dn_cur, dn_bi = DN_TAB;             /* the table playing; how far the next one is built (DN_TAB: not building) */
 static float dn_pk;
-static float dn_ph[4], dn_fq, dn_g, dn_z1, dn_z2, dn_lfo[2];
-static const float DN_LOG2[17] = {0.0f, 0.0f, 1.0f, 1.58496f, 2.0f, 2.32193f, 2.58496f, 2.80735f, 3.0f, 3.16993f, 3.32193f, 3.45943f, 3.58496f, 3.70044f, 3.80735f, 3.90689f, 4.0f};
+static float dn_ph[6], dn_fq, dn_g, dn_lfo[4], dn_sph;
+static float dn_s1[2][2], dn_f1[2][2], dn_f2[2][2];     /* filter states per side: the low-pass and the two formants */
+static uint32_t dn_rng = 12345u;
 static int dn_nparts(void) { return 2 + (int)dn_p[DN_PARTS] * 14 / 100; }
 static float dn_amp(int n)                              /* partial n (1..16): the level it is built with */
 {
-    const int o = dn_p[DN_ODD];
-    float a = fm_exp2f(-(0.15f + (float)dn_p[DN_TILT] * 0.024f) * DN_LOG2[n]);
+    const int o = dn_p[DN_ODD], w = dn_p[DN_WAVE] >= DN_NWAVE ? 0 : dn_p[DN_WAVE];
+    const float t = -(0.15f + (float)dn_p[DN_TILT] * 0.024f) * fm_log2f((float)n);
+    float a = w ? DN_WTAB[w][n - 1] * fm_exp2f(t + 1.11f * fm_log2f((float)n)) : fm_exp2f(t);                 /* a recipe is still tilted by TILT */
     if (n > 1 && (n & 1) == 0) a *= o < 50 ? (float)o / 50.0f : 1.0f + (float)(o - 50) / 50.0f;            /* more even partials, or fewer */
     else if (n > 1 && o > 50) a *= (float)(100 - o) / 50.0f;                                               /* ... at the cost of the odd ones */
     return n <= dn_nparts() ? a : 0.0f;
 }
-static void dn_defaults(void) { for (int i = 0; i < DN_N; i++) dn_p[i] = DN_DEF[i]; dn_on = 0; }
+static void dn_defaults(void) { for (int i = 0; i < 32; i++) dn_p[i] = i < DN_N ? DN_DEF[i] : 0; dn_on = 0; }
 static void dn_change(void) { dn_bi = 0; dn_pk = 0.0f; }                 /* the shape changed: build a new table (a piece a frame: the audio must not wait) */
+static void dn_init(void)
+{
+    for (int i = 0; i <= DN_TAB; i++) dn_sin[i] = fm_sinf((float)i * (6.2831853f / (float)DN_TAB));
+}
 static void dn_build_step(void)
 {
     if (dn_bi >= DN_TAB) return;
@@ -51,6 +77,14 @@ static void dn_key(int note)                            /* a key: it is the root
     dn_p[DN_ROOT] = (uint8_t)(note < 24 ? 24 : note > 96 ? 96 : note);
     if (!dn_on) { dn_on = 1; dn_snap = 1; }
 }
+static void dn_note(int note, int on)                   /* keys down and up (and MIDI) */
+{
+    if (on) { dn_held++; dn_key(note - 12); }
+    else {
+        if (dn_held > 0) dn_held--;
+        if (dn_p[DN_HOLD] && dn_held == 0) dn_on = 0;   /* HOLD KEYS: it sounds only while a key is down */
+    }
+}
 static int dn_active(void) { return dn_on || dn_g > 0.0001f; }
 static inline float dn_look(const float *t, float ph)
 {
@@ -59,32 +93,79 @@ static inline float dn_look(const float *t, float ph)
     const float f = x - (float)i;
     return t[i] + (t[i + 1] - t[i]) * f;
 }
-static void dn_render(float *out, int n)
+static inline float dn_tau(int v) { return 0.02f * fm_exp2f((float)v * 0.0856f); }       /* 0..100 -> 0.02 s .. about 7 s */
+static void dn_render(float *outl, float *outr, int n)
 {
-    if (!dn_on && dn_g < 0.0001f) { dn_g = 0.0f; for (int i = 0; i < n; i++) out[i] = 0.0f; return; }
-    const float *T = dn_tab[dn_cur], sc = dn_sc[dn_cur];
-    const float target = 440.0f * voice_tune * fm_exp2f(((float)dn_p[DN_ROOT] - 69.0f) / 12.0f);
-    if (dn_snap) { dn_fq = target; dn_snap = 0; } else dn_fq += (target - dn_fq) * 0.03f;               /* a new root slides in, about a third of a second */
-    dn_lfo[0] += (float)n * (0.1f / SR); dn_lfo[1] += (float)n * (0.16f / SR);
-    if (dn_lfo[0] > 1.0f) dn_lfo[0] -= 1.0f;
-    if (dn_lfo[1] > 1.0f) dn_lfo[1] -= 1.0f;
-    const float s0 = fm_sinf(6.2831853f * dn_lfo[0]), s1 = fm_sinf(6.2831853f * dn_lfo[1]), dep = (float)dn_p[DN_DRIFT] * 0.01f;
-    const float sp = (float)dn_p[DN_SPREAD] * 0.00012f, drf = dep * 0.004f;
-    const float f0 = dn_fq * (1.0f + sp + drf * s0), f1 = dn_fq * (1.0f - 0.8f * sp + drf * s1);
-    const float r = DN_RATIO[dn_p[DN_INT] > 13 ? 13 : dn_p[DN_INT]], l2 = r > 0.0f ? 0.7f : 0.0f;
-    const float inc[4] = {f0 / SR, f1 / SR, f0 * r / SR, f1 * r / SR};
-    const float g[4] = {1.0f + 0.5f * dep * s1, 1.0f - 0.5f * dep * s0, l2 * (1.0f - 0.5f * dep * s1), l2 * (1.0f + 0.5f * dep * s0)};
-    const float a = 1.0f - fm_exp2f(-9.0647f * 80.0f * fm_exp2f((float)dn_p[DN_TONE] * 0.07f) / SR);      /* the low-pass, 80 Hz to about 13 kHz */
-    const float gt = dn_on ? 1.0f : 0.0f, kg = 7.0e-5f, gain = 0.3f * sc;
+    if (!dn_on && dn_g < 0.0001f) { dn_g = 0.0f; for (int i = 0; i < n; i++) outl[i] = outr[i] = 0.0f; return; }
+    const float *T = dn_tab[dn_cur], sc = dn_sc[dn_cur], nn = (float)n;
+    /* the root: it slides to a new key */
+    const float vib = (float)dn_p[DN_VIB] * 0.01f;
+    float target = 440.0f * voice_tune * fm_exp2f(((float)dn_p[DN_ROOT] - 69.0f) / 12.0f);
+    if (dn_snap) { dn_fq = target; dn_snap = 0; } else dn_fq += (target - dn_fq) * (1.0f - fm_exp2f(-1.4427f * nn / (SR * dn_tau(dn_p[DN_GLIDE]))));
+    /* the slow movements */
+    const float rs = fm_exp2f(((float)dn_p[DN_RATE] - 50.0f) * 0.04f), mr = 0.3f * fm_exp2f((float)dn_p[DN_MRATE] * 0.047f);
+    dn_lfo[0] += nn * (0.1f / SR) * rs; dn_lfo[1] += nn * (0.16f / SR) * rs; dn_lfo[2] += nn * (0.07f / SR) * rs; dn_lfo[3] += nn * (mr / SR);
+    for (int i = 0; i < 4; i++) if (dn_lfo[i] > 1.0f) dn_lfo[i] -= 1.0f;
+    const float s0 = fm_sinf(6.2831853f * dn_lfo[0]), s1 = fm_sinf(6.2831853f * dn_lfo[1]), sf = fm_sinf(6.2831853f * dn_lfo[2]), sm = fm_sinf(6.2831853f * dn_lfo[3]);
+    const float sm2 = fm_sinf(6.2831853f * dn_lfo[3] + 1.5708f);
+    const float dep = (float)dn_p[DN_DRIFT] * 0.01f, sp = (float)dn_p[DN_SPREAD] * 0.00012f, drf = dep * 0.004f;
+    const float vf = 1.0f + vib * 0.012f * sm2;
+    const float f0 = dn_fq * vf * (1.0f + sp + drf * s0), f1 = dn_fq * vf * (1.0f - 0.8f * sp + drf * s1);
+    const float dt = fm_exp2f(((float)dn_p[DN_DET2] - 50.0f) * (0.5f / 1200.0f));
+    const float r2 = DN_RATIO[dn_p[DN_INT] >= DN_NINT ? 0 : dn_p[DN_INT]] * dt, r3 = DN_RATIO[dn_p[DN_INT3] >= DN_NINT ? 0 : dn_p[DN_INT3]] / dt;
+    const float inc[5] = {f0 / SR, f1 / SR, f0 * r2 / SR, f1 * r2 / SR, f0 * r3 / SR};
+    const float tm = 1.0f - (float)dn_p[DN_TREM] * 0.0045f * (1.0f + sm);
+    const float g[5] = {(1.0f + 0.5f * dep * s1) * tm, (1.0f - 0.5f * dep * s0) * tm, (r2 > 0.0f ? 0.7f : 0.0f) * (1.0f - 0.5f * dep * s1) * tm,
+                        (r2 > 0.0f ? 0.7f : 0.0f) * (1.0f + 0.5f * dep * s0) * tm, (r3 > 0.0f ? 0.55f : 0.0f) * tm};
+    const float wd = (float)dn_p[DN_WIDTH] * 0.01f;
+    const float pl[5] = {1.0f, 1.0f - wd, 1.0f - wd, 1.0f, 1.0f - 0.5f * wd}, pr[5] = {1.0f - wd, 1.0f, 1.0f, 1.0f - wd, 1.0f - 0.5f * wd};
+    /* the filters: a resonant low-pass (TONE, RESO, filter LFO), and two band-passes for a vowel */
+    float fc = 80.0f * fm_exp2f((float)dn_p[DN_TONE] * 0.07f) * fm_exp2f((float)dn_p[DN_FLFO] * 0.02f * sf);
+    fc = fc > 9000.0f ? 9000.0f : fc < 40.0f ? 40.0f : fc;
+    float gl = fm_sinf(3.14159265f * fc / SR);
+    gl /= fm_sinf(3.14159265f * fc / SR + 1.5708f);
+    const float kl = 1.6f - 1.3f * (float)dn_p[DN_RESO] * 0.01f, al1 = 1.0f / (1.0f + gl * (gl + kl)), al2 = gl * al1, al3 = gl * al2;
+    const float fa = (float)dn_p[DN_FORM] * 0.01f, vp = (float)dn_p[DN_VOW] * 0.04f;
+    const int vi = vp >= 4.0f ? 3 : (int)vp;
+    const float vfr = vp >= 4.0f ? 1.0f : vp - (float)vi;
+    const float fq1 = DN_FRM[vi][0] + (DN_FRM[vi + 1][0] - DN_FRM[vi][0]) * vfr, fq2 = DN_FRM[vi][1] + (DN_FRM[vi + 1][1] - DN_FRM[vi][1]) * vfr;
+    float gf1 = fm_sinf(3.14159265f * fq1 / SR), gf2 = fm_sinf(3.14159265f * fq2 / SR);
+    gf1 /= fm_sinf(3.14159265f * fq1 / SR + 1.5708f); gf2 /= fm_sinf(3.14159265f * fq2 / SR + 1.5708f);
+    const float kf = 0.18f, af1 = 1.0f / (1.0f + gf1 * (gf1 + kf)), af2 = 1.0f / (1.0f + gf2 * (gf2 + kf));
+    const float gt = dn_on ? 1.0f : 0.0f, kg = 1.0f / (SR * dn_tau(dn_on ? dn_p[DN_ATK] : dn_p[DN_REL])), gain = 0.3f * sc;
+    const float mo = (float)dn_p[DN_MORPH] * 0.01f * (0.5f + 0.5f * s1), nz = (float)dn_p[DN_NOISE] * 0.015f, sub = (float)dn_p[DN_SUB] * 0.0035f;
+    const int st = wd > 0.003f;
     for (int i = 0; i < n; i++) {
-        float s = 0.0f;
-        for (int k = 0; k < 4; k++) {
+        float sl = 0.0f, sr = 0.0f;
+        for (int k = 0; k < 5; k++) {
             dn_ph[k] += inc[k];
             if (dn_ph[k] >= 1.0f) dn_ph[k] -= 1.0f;
-            s += g[k] * dn_look(T, dn_ph[k]);
+            float v = dn_look(T, dn_ph[k]);
+            if (mo > 0.0f) { float p2 = dn_ph[k] * 2.0f; if (p2 >= 1.0f) p2 -= 1.0f; v += mo * dn_look(T, p2); }          /* MORPH: an octave-up copy swells in and out */
+            sl += g[k] * v * pl[k]; sr += g[k] * v * pr[k];
         }
-        dn_z1 += a * (s - dn_z1); dn_z2 += a * (dn_z1 - dn_z2);
+        dn_rng ^= dn_rng << 13; dn_rng ^= dn_rng >> 17; dn_rng ^= dn_rng << 5;
+        const float w = ((float)(int32_t)dn_rng) * (1.0f / 2147483648.0f) * nz;
+        sl += w; sr += st ? ((float)(int32_t)(dn_rng * 1664525u + 1013904223u)) * (1.0f / 2147483648.0f) * nz : w;
+        dn_sph += dn_fq * 0.5f / SR; if (dn_sph >= 1.0f) dn_sph -= 1.0f;
+        const float sb = dn_look(dn_sin, dn_sph) * sub;
+        float o[2], x[2] = {sl, sr};
+        for (int c = 0; c < (st ? 2 : 1); c++) {
+            float v3 = x[c] - dn_s1[c][1], v1 = al1 * dn_s1[c][0] + al2 * v3, v2 = dn_s1[c][1] + al2 * dn_s1[c][0] + al3 * v3;
+            dn_s1[c][0] = 2.0f * v1 - dn_s1[c][0]; dn_s1[c][1] = 2.0f * v2 - dn_s1[c][1];
+            float y = v2;
+            if (fa > 0.0f) {
+                float u3 = y - dn_f1[c][1], u1 = af1 * dn_f1[c][0] + gf1 * af1 * u3, u2 = dn_f1[c][1] + gf1 * af1 * dn_f1[c][0] + gf1 * gf1 * af1 * u3;
+                dn_f1[c][0] = 2.0f * u1 - dn_f1[c][0]; dn_f1[c][1] = 2.0f * u2 - dn_f1[c][1];
+                float q3 = y - dn_f2[c][1], q1 = af2 * dn_f2[c][0] + gf2 * af2 * q3, q2 = dn_f2[c][1] + gf2 * af2 * dn_f2[c][0] + gf2 * gf2 * af2 * q3;
+                dn_f2[c][0] = 2.0f * q1 - dn_f2[c][0]; dn_f2[c][1] = 2.0f * q2 - dn_f2[c][1];
+                y = y * (1.0f - fa) + fa * 2.5f * kf * (u1 + 0.7f * q1);
+            }
+            o[c] = y;
+        }
+        if (!st) o[1] = o[0];
         dn_g += (gt - dn_g) * kg;
-        out[i] = dn_z2 * dn_g * gain;
+        outl[i] = (o[0] * gain + sb * 0.3f) * dn_g;
+        outr[i] = (o[1] * gain + sb * 0.3f) * dn_g;
     }
 }
