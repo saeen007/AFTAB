@@ -4,10 +4,10 @@ usb_manufacturer = "DIY"
 usb_product = "AFTAB FM-1"
 words = "words.tsv"
 o2 = []
-tagline = "a one-voice subtractive synth"
+tagline = "an S-1 style groovebox with FM, drone and drums"
 licence = "MPL-2.0"
 author = "DIY"
-description = "A one-voice subtractive synth with saw, square, sub and noise."
+description = "A groovebox: subtractive synth with unison, FM lanes, a drone engine, drums, sequencer, arpeggiator and FX."
 tags = ["synth"]
 
 ble = true                     # Bluetooth MIDI
