@@ -228,10 +228,12 @@ static void apply_row(int r)
 }
 static void apply(void) { apply_row(srow); }            /* the screens edit row srow */
 
+static int hdrum;                                       /* the sound the home screen shows and edits: the last key pressed */
 static int fm_sounding(void);
 static int any_active(void)                             /* a voice of the row being edited is sounding */
 {
     if (arow == 3) return fm_sounding();
+    if (arow == 2) return drvv[hdrum].on && (float)drvv[hdrum].tc < 0.12f * SR;
     for (int i = 0; i < NVOICE; i++)
         if (vs[srow][i].stage) return 1;
     return 0;
@@ -861,6 +863,81 @@ static void thick(int x0, int y0, int x1, int y1, uint16_t c)
     cv_line(x0, y0 + 1, x1, y1 + 1, c);
 }
 
+
+/* ---- the drum on the home screen: a picture of the sound, lit up when it is hit ---- */
+static void ring(int cx, int cy, int r, int w, uint16_t c) { disc(cx, cy, r, c); disc(cx, cy, r - w, C_BLACK); }
+static void drum_side(int cx, int cy, int w, int h, int wires, int hit)       /* a drum seen from the side: snare and toms */
+{
+    const uint16_t C1 = hit ? RGB(255, 225, 150) : RGB(255, 150, 40), C2 = RGB(150, 88, 28), F = hit ? RGB(100, 58, 16) : RGB(48, 28, 8);
+    const int x0 = cx - w / 2, y0 = cy - h / 2;
+    cv_rect(x0, y0 + 5, w, h, F);
+    cv_rect(x0, y0 + 5, 2, h, C2); cv_rect(x0 + w - 2, y0 + 5, 2, h, C2);
+    for (int i = 1; i < 6; i++) { int x = x0 + i * w / 6; cv_rect(x, y0 + 10, 2, h - 10, C2); cv_rect(x - 2, y0 + 8, 6, 3, C1); cv_rect(x - 2, y0 + h - 1, 6, 3, C1); }
+    cv_rect(x0 - 5, y0, w + 10, 5, C1);                                       /* the top hoop and head */
+    cv_rect(x0 - 5, y0 + h + 5, w + 10, 4, C2);                               /* the bottom hoop */
+    for (int i = 0; i < wires; i++) cv_rect(x0 + 4, y0 + h + 10 + 2 * i, w - 8, 1, RGB(170, 170, 170));      /* snare wires */
+    cv_rect(cx - 6, y0 + h + 10 + 2 * wires + 4, 3, 10, C2); cv_rect(cx + 4, y0 + h + 10 + 2 * wires + 4, 3, 10, C2);
+    if (hit) { thick(cx + 54, cy - 50, cx + 12, y0 - 2, RGB(255, 235, 190)); cv_rect(x0 - 9, y0 - 4, w + 18, 1, C1); }
+    else thick(cx + 62, cy - 40, cx + 28, y0 - 10, RGB(150, 120, 90));
+}
+static void drum_icon(int snd, int hit)
+{
+    const uint16_t C1 = hit ? RGB(255, 225, 150) : RGB(255, 150, 40), C2 = RGB(150, 88, 28), F = hit ? RGB(100, 58, 16) : RGB(48, 28, 8);
+    const int cx = 120, cy = 54;
+    cv_begin(240, 108, C_BLACK);
+    switch (snd) {
+    case D_KICK:
+        disc(cx, cy, 50, C1); disc(cx, cy, 45, F);
+        for (int i = 0; i < 10; i++) { float a = 0.6283f * (float)i; cv_rect(cx + (int)(fm_sinf(a) * 47.0f) - 2, cy + (int)(fm_sinf(a + 1.5708f) * 47.0f) - 2, 5, 5, C2); }
+        if (hit) { ring(cx, cy, 34, 2, C1); ring(cx, cy, 24, 2, C2); }
+        disc(cx, cy, 13, C2); disc(cx, cy, 10, F); disc(cx, cy, 4, C1);
+        break;
+    case D_SNARE: drum_side(cx, cy - 4, 112, 34, 4, hit); break;
+    case D_LT: drum_side(cx, cy - 4, 100, 50, 0, hit); break;
+    case D_MT: drum_side(cx, cy - 4, 80, 44, 0, hit); break;
+    case D_HT: drum_side(cx, cy - 4, 62, 36, 0, hit); break;
+    case D_CLAP: {                                                            /* two hands, together on the hit */
+        const int gap = hit ? 2 : 44;
+        for (int h = -1; h <= 1; h += 2) {
+            const int px = cx + h * (gap / 2 + 36);
+            disc(px, cy + 4, 17, hit ? C1 : C2);
+            for (int f = 0; f < 4; f++) { int x0 = h < 0 ? px + 8 : px - 8 - 28; cv_rect(x0, cy - 14 + 8 * f, 28, 6, hit ? C1 : C2); }
+        }
+        if (hit) for (int i = 0; i < 10; i++) { float a = 0.6283f * (float)i; thick(cx + (int)(fm_sinf(a) * 22.0f), cy + 4 + (int)(fm_sinf(a + 1.5708f) * 22.0f), cx + (int)(fm_sinf(a) * 38.0f), cy + 4 + (int)(fm_sinf(a + 1.5708f) * 38.0f), RGB(255, 235, 190)); }
+        break;
+    }
+    case D_CH: case D_OH: {                                                   /* two cymbals on a stand: closed, or apart */
+        const int gap = snd == D_OH ? 26 : 5, j = hit ? 2 : 0;
+        cv_rect(cx - 1, cy - 40, 3, 98, C2);
+        for (int d = -1; d <= 1; d += 2) {
+            int y = cy + d * (gap / 2 + 3) + (hit && d > 0 ? 0 : 0) + j * d;
+            cv_rect(cx - 46, y, 92, 2, C1); cv_rect(cx - 38, y - d * 2, 76, 2, C1); cv_rect(cx - 8, y - d * 5, 16, 3, C2);
+        }
+        if (hit) for (int i = 0; i < 4; i++) { cv_rect(cx - 56 - 4 * i, cy - 3 + 4 * i - 6, 8, 1, C1); cv_rect(cx + 50 + 4 * i, cy - 3 + 4 * i - 6, 8, 1, C1); }
+        break;
+    }
+    case D_CRASH:
+        disc(cx, cy, 50, C2); disc(cx, cy, 48, F);
+        ring(cx, cy, 38, 1, C2); ring(cx, cy, 26, 1, C2);
+        if (hit) { ring(cx, cy, 44, 2, C1); ring(cx, cy, 32, 2, C1); ring(cx, cy, 20, 2, C1); }
+        disc(cx, cy, 10, C1); disc(cx, cy, 4, F);
+        break;
+    case D_RIM:                                                               /* a rim shot: the stick across the hoop */
+        ring(cx, cy, 44, 5, C1); disc(cx, cy, 38, F);
+        thick(cx - 52, cy + 30, cx + 40, cy - 26, hit ? RGB(255, 235, 190) : RGB(150, 120, 90));
+        if (hit) for (int i = 0; i < 3; i++) cv_rect(cx + 40 + 5 * i, cy - 30 - 4 * i, 8, 2, C1);
+        break;
+    default:                                                                  /* the cowbell */
+        for (int y = 0; y < 46; y++) { int w = 44 + y * 7 / 10; cv_rect(cx - w / 2, cy - 26 + y, w, 1, F); cv_rect(cx - w / 2, cy - 26 + y, 3, 1, C1); cv_rect(cx + w / 2 - 3, cy - 26 + y, 3, 1, C1); }
+        cv_rect(cx - 22, cy - 28, 44, 3, C1); cv_rect(cx - 38, cy + 18, 76, 5, C2);
+        cv_rect(cx - 7, cy - 36, 14, 8, C2);
+        thick(cx + 62, cy - 44, cx + 24, cy - 8, hit ? RGB(255, 235, 190) : RGB(150, 120, 90));
+        break;
+    }
+    cv_text(4, 94, &FONT_B, DRUMN[snd], hit ? C_WHITE : C_HI);
+    cv_blit(0, 38);
+}
+
 static uint32_t hash32(uint32_t n)
 {
     n *= 2654435761u; n ^= n >> 15; n *= 2246822519u; n ^= n >> 13;
@@ -1274,25 +1351,26 @@ static void gfx_glo(void)                               /* the four settings, a 
 
 /* ---- pages ---- */
 static void pct(int v, char *t);
-static uint8_t *home_p(int k) { if (arow == 3) return k == 0 ? &fmp.fb : k == 1 ? &fmp.vib : k == 2 ? &fmp.dl : &fmp.rv; return k == 0 ? &set.v[1][0] : k == 1 ? &set.v[1][1] : k == 2 ? &set.lf[0][1] : &set.v[3][1]; }       /* FREQ RESO LFO 1's depth, ENV's amount */
+static uint8_t *home_p(int k) { if (arow == 2) return &drm.p[drm.kit][hdrum][k]; if (arow == 3) return k == 0 ? &fmp.fb : k == 1 ? &fmp.vib : k == 2 ? &fmp.dl : &fmp.rv; return k == 0 ? &set.v[1][0] : k == 1 ? &set.v[1][1] : k == 2 ? &set.lf[0][1] : &set.v[3][1]; }       /* FREQ RESO LFO 1's depth, ENV's amount */
 static void draw_dials(void)                            /* HOME: the four dials under the wave */
 {
-    static const char *const NAME[4] = {"FREQ", "RESO", "LFO", "ENV"}, *const FNAME[4] = {"FEEDBK", "VIBRATO", "DLY SEND", "REV SEND"};
+    static const char *const NAME[4] = {"FREQ", "RESO", "LFO", "ENV"}, *const FNAME[4] = {"FEEDBK", "VIBRATO", "DLY SEND", "REV SEND"}, *const DNAME[4] = {"DECAY", "TONE", "LEVEL", "FX"};
     cv_begin(240, 90, C_BLACK);
     for (int k = 0; k < 4; k++) {
         char t[10];
         const int v = *home_p(k);
-        if (arow == 3) pct(v, t);
+        if (arow == 3 || arow == 2) pct(v, t);
         else if (k == 0) hz_txt(30.0f * fm_exp2f((float)v * 0.09f), t); else if (k == 3) sgn(v * 2 - 100, "%", t); else num(v, t);
         sun(30 + 60 * k, 30, v);
-        cv_text(arow == 3 ? 12 + 60 * k : 16 + 60 * k, 58, &FONT_XS, arow == 3 ? FNAME[k] : NAME[k], C_GRAY);
-        cv_text(arow == 3 ? 22 + 60 * k : k == 3 || k == 0 ? 14 + 60 * k : 22 + 60 * k, 74, &FONT_XS, t, C_WHITE);
+        cv_text(arow == 3 ? 12 + 60 * k : 16 + 60 * k, 58, &FONT_XS, arow == 2 ? DNAME[k] : arow == 3 ? FNAME[k] : NAME[k], C_GRAY);
+        cv_text(arow >= 2 ? 22 + 60 * k : k == 3 || k == 0 ? 14 + 60 * k : 22 + 60 * k, 74, &FONT_XS, t, C_WHITE);
     }
     cv_blit(0, 148);
 }
 
 static void draw_wave(int playing_now)
 {
+    if (arow == 2) { drum_icon(hdrum, playing_now); return; }
     float f = set.poly ? last_hz[srow] : vs[srow][0].freq;
     if (arow == 3) { f = fm_last_hz > 0.0f ? fm_last_hz : 220.0f; for (int i = 0; i < FM_NV; i++) if (fm_voice_on(&fvs[i]) && fvs[i].gate) f = fvs[i].hz; }
     float period = SR / fm_maxf(f, 20.0f);
@@ -2604,7 +2682,7 @@ static void turn(int k, int d)
         else if (k == 2) { int n = (char_idx(sv_name[sv_pos]) + (d > 0 ? 1 : -1) + NCH) % NCH; sv_name[sv_pos] = CHARS[n]; }
         else { int n = sv_tag + (d > 0 ? 1 : -1); sv_tag = n < 0 ? 0 : n >= NTAG ? NTAG - 1 : n; }
         break;
-    case PG_HOME: knob(home_p(k), d); break;
+    case PG_HOME: knob(home_p(k), d); if (arow == 2) push_row(2, 1, hdrum); break;
     case PG_FILT:
         if (k == 0) knob(&set.v[1][0], d);
         else if (k == 1) knob(&set.v[1][1], d);
@@ -2759,6 +2837,7 @@ static void input(void)
                 if (k < NDRUM) {
                     if (sq_run && sq_rec) seq_rec_hit(2, k);
                     push_row(2, 1, k);
+                    if (hdrum != k) { hdrum = k; if (page == PG_HOME) redraw = 1; }
                     if (page == PG_DRM) { grp = k; focus = -1; redraw = 1; }
                 }
                 continue;
@@ -3006,7 +3085,7 @@ static void frame_inner(void)
             {
                 char nm[17], info[16];
                 int n = 0;
-                for (int i = 0; i < 16; i++) nm[n++] = arow == 3 ? (i < 8 ? fmp.name[i] : ' ') : APRE(ACUR).name[i];
+                for (int i = 0; i < 16; i++) nm[n++] = arow == 2 ? (i < 8 ? KITN[drm.kit][i] : ' ') : arow == 3 ? (i < 8 ? fmp.name[i] : ' ') : APRE(ACUR).name[i];
                 while (n && nm[n - 1] == ' ') n--;
                 nm[n] = 0;
                 cv_text(10, 2, &FONT_B, nm, C_WHITE);               /* the preset's name */
@@ -3014,7 +3093,7 @@ static void frame_inner(void)
                 info[2] = (char)('0' + (ACUR + 1) / 100); info[3] = (char)('0' + (ACUR + 1) / 10 % 10); info[4] = (char)('0' + (ACUR + 1) % 10);
                 info[5] = ' '; info[6] = 0;
                 cat(info, TAGS[APRE(ACUR).tag]);
-                if (arow == 2) { info[0] = 0; cat(info, "DRUMS "); cat(info, KITN[drm.kit]); }
+                if (arow == 2) { info[0] = 'C'; info[1] = ' '; info[2] = 0; cat(info, "DRUMS "); cat(info, DRUMN[hdrum]); }
                 if (arow == 3) {
                     info[0] = 'B'; info[1] = ' '; info[2] = (char)('0' + (fmst.cur + 1) / 10); info[3] = (char)('0' + (fmst.cur + 1) % 10); info[4] = ' '; info[5] = 0;
                     cat(info, "FM ALGO "); { char a[2] = {(char)('1' + (fmp.algo & 7)), 0}; cat(info, a); }
@@ -3022,7 +3101,7 @@ static void frame_inner(void)
                 cv_text(10, 22, &FONT_XS, info, C_HI);
                 cv_text(96, 22, &FONT_XS, message, C_GRAY);
             }
-            for (int r = 0; r < 6; r++)                 /* the range, set by OCT- and OCT+ */
+            if (arow != 2) for (int r = 0; r < 6; r++)   /* the range, set by OCT- and OCT+ (the drums have none) */
                 cv_text(128 + 26 * (r % 3), 2 + 16 * (r / 3), &FONT_XS, RANGEN[r], r == set.octave + 3 ? C_HI : C_DIM);
             cv_blit(0, 0);
             draw_dials();
