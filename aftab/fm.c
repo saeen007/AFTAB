@@ -4,7 +4,8 @@
 #define FM_NV 4
 #define FM_TAB 512
 #define FM_NR 21                                         /* frequency ratios to choose from */
-#define FM_NSLOT 16
+#define FM_NSLOT 32
+#define FM_NSLOT_OLD 16                                  /* the library before: its saved copy is carried over */
 #define FM_NFAC 16
 #define FM_MAGIC 0x464D5031u
 #define ROW_FM 3
@@ -126,21 +127,23 @@ static const FmPatch FM_FAC[FM_NFAC] = {
     {"WARMHUM", 0, 10, 8, 30, 15, {FO(3, 50, 80, 30, 50, 85, 40), FO(3, 50, 35, 30, 50, 85, 40), FO(6, 50, 20, 30, 50, 85, 40), FO(3, 50, 10, 30, 50, 85, 40)}},
     {"ZAPLOW", 0, 50, 0, 0, 10, {FO(1, 50, 95, 0, 14, 0, 8), FO(3, 50, 70, 0, 5, 0, 5), FO(3, 50, 40, 0, 4, 0, 4), FO(3, 50, 30, 0, 3, 0, 3)}}
 };
+static void fm_init_slot(int i)                          /* a free slot: a plain sine, ready to be built on */
+{
+    FmPatch *p = &fmst.p[i];
+    const char *nm = "INIT ";
+    int n = 0, v = i + 1;
+    for (int j = 0; j < 8; j++) p->name[j] = 0;
+    while (*nm) p->name[n++] = *nm++;
+    if (v >= 10) p->name[n++] = (char)('0' + v / 10);
+    p->name[n++] = (char)('0' + v % 10);
+    p->algo = 0; p->fb = p->vib = p->rv = p->dl = 0;
+    for (int o = 0; o < 4; o++) { FmOp q = {3, 50, (uint8_t)(o ? 0 : 90), 0, 30, (uint8_t)(o ? 70 : 80), 20}; p->op[o] = q; }
+}
 static void fm_defaults(void)
 {
     fmst.magic = FM_MAGIC; fmst.cur = 0; fmst.lvl = 80;
     for (int i = 0; i < FM_NFAC; i++) fmst.p[i] = FM_FAC[i];
-    for (int i = FM_NFAC; i < FM_NSLOT; i++) {          /* the rest start as a plain sine, ready to be built on */
-        FmPatch *p = &fmst.p[i];
-        const char *nm = "INIT ";
-        int n = 0, v = i + 1;
-        for (int j = 0; j < 8; j++) p->name[j] = 0;
-        while (*nm) p->name[n++] = *nm++;
-        if (v >= 10) p->name[n++] = (char)('0' + v / 10);
-        p->name[n++] = (char)('0' + v % 10);
-        p->algo = 0; p->fb = p->vib = p->rv = p->dl = 0;
-        for (int o = 0; o < 4; o++) { FmOp q = {3, 50, (uint8_t)(o ? 0 : 90), 0, 30, (uint8_t)(o ? 70 : 80), 20}; p->op[o] = q; }
-    }
+    for (int i = FM_NFAC; i < FM_NSLOT; i++) fm_init_slot(i);
 }
 static int fm_patch_ok(const FmPatch *p)
 {

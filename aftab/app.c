@@ -750,7 +750,16 @@ void app_init(void)
     rowset[1] = APRE(banks[0].cur1).s;
     seq_load();
     fm_init();
-    if (plat_store_load(OBJ_FM, &fmst, sizeof fmst) != (int)sizeof fmst || !fm_ok(&fmst)) fm_defaults();
+    {
+        const int fn = plat_store_load(OBJ_FM, &fmst, sizeof fmst), fold = (int)sizeof fmst - (FM_NSLOT - FM_NSLOT_OLD) * (int)sizeof(FmPatch);
+        int ok = fn == (int)sizeof fmst && fm_ok(&fmst);
+        if (!ok && fn == fold && fmst.magic == FM_MAGIC && fmst.cur < FM_NSLOT_OLD && fmst.lvl <= 100) {      /* the library as it was (16 sounds): kept, with the new slots free */
+            ok = 1;
+            for (int i = 0; i < FM_NSLOT_OLD; i++) if (!fm_patch_ok(&fmst.p[i])) ok = 0;
+            if (ok) for (int i = FM_NSLOT_OLD; i < FM_NSLOT; i++) fm_init_slot(i);
+        }
+        if (!ok) fm_defaults();
+    }
     for (int i = 8; i < FM_NFAC; i++)                    /* the minimal sounds: in slots that are still a plain INIT */
         if (fmst.p[i].name[0] == 'I' && fmst.p[i].name[1] == 'N' && fmst.p[i].name[2] == 'I' && fmst.p[i].name[3] == 'T') fmst.p[i] = FM_FAC[i];
     fm_voice_unpack(&fmi[0]);
