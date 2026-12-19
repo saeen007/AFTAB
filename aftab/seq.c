@@ -195,7 +195,7 @@ static void seq_cmd(int c)
 {
     if (c == 1) seq_start();
     else if (c == 2) { seq_stop(); ci_stop(); }
-    else if (c == 3) { ci_on = 1; ci_idx = 0; ci_tk = 0; ci_acc = SR * 60.0f / bpm_now(); ci_beat(0); }
+    else if (c == 3) { if (sq_run) seq_stop(); sq_pos = 0; sq_acc = 0.0f; sq_tick = 0; ci_on = 1; ci_idx = 0; ci_tk = 0; ci_acc = SR * 60.0f / bpm_now(); ci_beat(0); }
     else if (c == 4) { ci_stop(); sq_rec = 0; }
 }
 static void ci_block(int n)

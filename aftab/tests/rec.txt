@@ -1,18 +1,24 @@
 wait 4500
 tap SEQ
 wait 100
+tap PLAY
+wait 1300
 tap REC
-wait 50
-key 0 down
 wait 300
+shot rec_cnt.png
+wait 2300
+shot rec_on.png
+wait 100
+key 0 down
+wait 900
 key 0 up
-wait 400
+wait 500
 key 4 down
 wait 60
 key 4 up
 wait 300
 key 7 down
-wait 900
+wait 1400
 key 7 up
 wait 1500
 tap REC

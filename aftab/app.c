@@ -2018,9 +2018,8 @@ static void seq_title(void)
     cv_text(10, 2, &FONT_B, t, C_WHITE);
     if (ci_on) { char c[8] = "COUNT "; c[6] = (char)('0' + ci_idx); c[7] = 0; cv_text(80, 2, &FONT_B, c, RGB(255, 60, 60)); }
     else cv_text(84, 2, &FONT_B, sq_run ? "PLAY" : "STOP", sq_run ? C_HI : C_DIM);
-    cv_text(130, 2, &FONT_B, sq_rec ? "REC" : "", RGB(255, 60, 60));
-    cv_text(160, 2, &FONT_B, sq_mute[arow] ? "MUTE" : "", C_GRAY);
-    cv_text(208, 2, &FONT_B, b, C_WHITE);
+    cv_text(130, 2, &FONT_B, sq_mute[arow] ? "MUTE" : "", C_GRAY);
+    cv_text(172, 2, &FONT_B, b, C_WHITE);
     cv_blit(0, 0);
 }
 static void seq_cells(void)
@@ -2251,8 +2250,10 @@ static void gfx_arp(void)
     cv_blit(0, 26);
 }
 
+static int top_painted;                                   /* a page just repainted the top of the screen */
 static void draw_page(void)
 {
+    top_painted = 1;
     static const uint8_t HP[4] = {1, 1, 3, 1}, HK[4] = {0, 1, 1, 2};
     static const char *const SRCN[3] = {"LFO", "NONE", "ENV"}, *const SUBS[3] = {"-1", "-2", "-2P"};
     char t[4][8], title[24];
@@ -2642,6 +2643,56 @@ static void turn(int k, int d)
     }
 }
 
+
+/* REC: a tap arms recording; a long press counts 3 2 1 and clears the lane being edited */
+static uint32_t rec_t0;
+static int rec_hold;                                    /* 0 idle, 1 down, 2 counting to clear, 3 cleared */
+#define REC_LONG_MS 500u
+#define REC_STEP_MS 700u
+static void seq_clear_lane(int r)                       /* the pattern being edited on a lane: every note and gate, its length stays */
+{
+    if (r == 2) {
+        SqD *d = sqdp();
+        for (int i = 0; i < NDRUM; i++) d->d[i][0] = d->d[i][1] = d->da[i][0] = d->da[i][1] = 0;
+    } else {
+        SqM *m = sqm(r);
+        for (int st = 0; st < SQ_STEPS; st++) { m->f[st] = 0; for (int j = 0; j < SQ_POLY; j++) m->n[st][j] = 0; }
+    }
+}
+static int rec_count(void)                              /* 3, 2, 1 while REC is held long enough; 0 before that */
+{
+    uint32_t h = plat_ms() - rec_t0;
+    if (rec_hold != 2 || h < REC_LONG_MS) return 0;
+    h -= REC_LONG_MS;
+    return h >= 3u * REC_STEP_MS ? 1 : 3 - (int)(h / REC_STEP_MS);
+}
+static void big_digit(int x, int y, int d, uint16_t c)  /* a seven-segment digit 36 x 64 */
+{
+    static const uint8_t SEG[10] = {0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6F};   /* a b c d e f g */
+    const int w = 36, h = 64, t = 8;
+    uint8_t m = SEG[d % 10];
+    if (m & 1) cv_rect(x + t / 2, y, w - t, t, c);
+    if (m & 2) cv_rect(x + w - t, y + t / 2, t, h / 2 - t / 2, c);
+    if (m & 4) cv_rect(x + w - t, y + h / 2, t, h / 2 - t / 2, c);
+    if (m & 8) cv_rect(x + t / 2, y + h - t, w - t, t, c);
+    if (m & 16) cv_rect(x, y + h / 2, t, h / 2 - t / 2, c);
+    if (m & 32) cv_rect(x, y + t / 2, t, h / 2 - t / 2, c);
+    if (m & 64) cv_rect(x + t / 2, y + h / 2 - t / 2, w - t, t, c);
+}
+static void gfx_clear_count(int n)
+{
+    char t[20] = "CLEAR LANE ";
+    t[11] = row_letter(arow); t[12] = 0;
+    cv_begin(160, 130, RGB(30, 0, 0));
+    cv_rect(0, 0, 160, 2, RGB(255, 60, 60)); cv_rect(0, 128, 160, 2, RGB(255, 60, 60));
+    cv_rect(0, 0, 2, 130, RGB(255, 60, 60)); cv_rect(158, 0, 2, 130, RGB(255, 60, 60));
+    cv_text(38, 8, &FONT_B, t, C_WHITE);
+    big_digit(62, 30, n, RGB(255, 60, 60));
+    for (int i = 0; i < 3; i++) cv_rect(50 + 22 * i, 100, 16, 4, i < 4 - n ? RGB(255, 60, 60) : RGB(80, 20, 20));
+    cv_text(26, 112, &FONT_XS, "LET GO TO CANCEL", C_GRAY);
+    cv_blit(40, 60);
+}
+
 static void input(void)
 {
     uint32_t keys = plat_keys(), btn = plat_buttons(), down = btn & ~old_btn;
@@ -2649,7 +2700,7 @@ static void input(void)
     for (int k = 0; k < NKEYS; k++) {
         uint32_t bit = 1u << k;
         if ((keys & bit) && !(old_keys & bit)) {
-            if (page == PG_SEQ && arow == 2 && !(sq_run && sq_rec)) {          /* the drum grid: keys 1..16 are the steps of the sound being edited */
+            if (page == PG_SEQ && arow == 2 && !(sq_run && sq_rec) && !ci_on) {          /* the drum grid: keys 1..16 are the steps of the sound being edited */
                 int st = wstep(k);                      /* white keys only: black keys do nothing here */
                 if (st >= 0 && st < 16) {
                     st += sq_curs / 16 * 16;                 /* the keys are the steps of the bar on the screen */
@@ -2675,7 +2726,7 @@ static void input(void)
             prow[k] = (uint8_t)kr;
             notes[0] = base;
             if (kr != 3 && set.poly && set.chord) n = chord_notes(base, notes);
-            if (page == PG_SEQ && !(sq_run && sq_rec)) {   /* the piano writes the step being edited: keys held together make a chord */
+            if (page == PG_SEQ && !(sq_run && sq_rec) && !ci_on) {   /* the piano writes the step being edited: keys held together make a chord */
                 if (sq_fresh) { sq_clear_step(kr, sq_curs); sq_fresh = 0; }
                 for (int j = 0; j < n; j++) if (notes[j] > 0 && notes[j] < 128) { sq_add(kr, sq_curs, notes[j]); sq_last = notes[j]; }
                 redraw = 1;
@@ -2731,10 +2782,21 @@ static void input(void)
     if (down & (1u << B_ARP)) { page = page == PG_ARP ? PG_ROWS : PG_ARP; if (arow >= 2) set_arow(srow); redraw = 1; }
     if (down & (1u << B_SEQ)) { if (page == PG_SEQ) step_row(1, 1); page = PG_SEQ; redraw = 1; }
     if (down & (1u << B_PLAY)) push((unsigned)(7 << 10) | (sq_run ? 2u : 1u));
-    if (down & (1u << B_REC)) {                         /* REC: record what is played, as it is played; it starts the sequencer if it is stopped */
-        redraw = 1;
-        if (sq_rec || ci_on) push((unsigned)(7 << 10) | 4u);     /* off, or stop counting */
-        else push((unsigned)(7 << 10) | 3u);                      /* four beats of clicks, then it records */
+    if (down & (1u << B_REC)) { rec_t0 = plat_ms(); rec_hold = 1; }
+    if (rec_hold && (btn & (1u << B_REC))) {            /* held: after a moment it counts 3 2 1 and clears the lane */
+        uint32_t held = plat_ms() - rec_t0;
+        if (rec_hold == 1 && held >= REC_LONG_MS) rec_hold = 2;
+        if (rec_hold == 2 && held >= REC_LONG_MS + 3u * REC_STEP_MS) {
+            seq_clear_lane(arow); rec_hold = 3; message = "LANE CLEARED"; shown = 99; redraw = 1;
+        }
+    }
+    if (rec_hold && !(btn & (1u << B_REC))) {           /* let go */
+        if (rec_hold == 1) {                            /* a tap: record what is played, from step 1; it starts the sequencer */
+            redraw = 1;
+            if (sq_rec || ci_on) push((unsigned)(7 << 10) | 4u);     /* off, or stop counting */
+            else { sq_curs = 0; push((unsigned)(7 << 10) | 3u); }     /* the cursor goes to step 1; four beats of clicks, then it records */
+        } else if (rec_hold == 2) { shown = 99; redraw = 1; }        /* let go early: nothing is cleared */
+        rec_hold = 0;
     }
     if (down & (1u << B_SEL)) page = page == PG_KEY ? PG_ROWS : PG_KEY;
     if (down & (1u << B_GLO)) page = page == PG_GLO ? PG_ROWS : PG_GLO;
@@ -2839,7 +2901,7 @@ void app_ui_init(void)
     if (!started) { started = 1; intro_on = 1; intro_t0 = plat_ms(); }   /* only the first time: not on every screen restore */
 }
 
-void app_frame(void)
+static void frame_inner(void)
 {
     static int moving;
     input();
@@ -2892,6 +2954,7 @@ void app_frame(void)
     if (page == PG_HOME) {
         int now = any_active();
         if (redraw) {
+            top_painted = 1;
             cv_begin(240, 36, C_BLACK);
             {
                 char nm[17], info[16];
@@ -2910,7 +2973,7 @@ void app_frame(void)
                 cv_text(96, 22, &FONT_XS, message, C_GRAY);
             }
             for (int r = 0; r < 6; r++)                 /* the range, set by OCT- and OCT+ */
-                cv_text(150 + 28 * (r % 3), 2 + 16 * (r / 3), &FONT_XS, RANGEN[r], r == set.octave + 3 ? C_HI : C_DIM);
+                cv_text(128 + 26 * (r % 3), 2 + 16 * (r / 3), &FONT_XS, RANGEN[r], r == set.octave + 3 ? C_HI : C_DIM);
             cv_blit(0, 0);
             draw_dials();
         }
@@ -2928,4 +2991,32 @@ void app_frame(void)
     if (!redraw) return;
     redraw = 0;
     draw_page();
+}
+
+#define BADGE_X 196
+#define BADGE_Y 0
+static void gfx_rec_badge(int on)                       /* a blinking red REC in the corner of every page while recording is armed */
+{
+    uint16_t c = on ? RGB(255, 50, 50) : RGB(110, 20, 20);
+    cv_begin(44, 14, C_BLACK);
+    disc(6, 7, 4, c);
+    cv_text(15, 1, &FONT_XS, ci_on ? "CNT" : "REC", c);
+    cv_blit(BADGE_X, BADGE_Y);
+}
+void app_frame(void)
+{
+    static int last_n, was_on, last_ph = -1;
+    if (rec_hold == 2) {                                /* the clear countdown owns the screen */
+        input();
+        if (rec_hold == 2) { int n = rec_count(); if (n != last_n) { gfx_clear_count(n); last_n = n; } return; }
+    }
+    last_n = 0;
+    top_painted = 0;
+    frame_inner();
+    int armed = (sq_rec || ci_on) && !intro_on && page != PG_SUN;
+    if (armed) {
+        int ph = (int)((plat_ms() / 350u) & 1u);
+        if (top_painted || ph != last_ph || !was_on) { gfx_rec_badge(ph); last_ph = ph; }
+    } else if (was_on) redraw = 1;                      /* it went off: repaint the strip it covered */
+    was_on = armed;
 }
