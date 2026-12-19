@@ -3018,7 +3018,7 @@ static void input(void)
         }
     }
     if (rec_hold && !(btn & (1u << hold_btn))) {        /* let go */
-        if (rec_hold == 1 && hold_btn == B_PLAY) push((unsigned)(7 << 10) | (sq_run || ci_on ? 2u : 1u));      /* a tap: play or stop */
+        if (rec_hold == 1 && hold_btn == B_PLAY) { if (sq_run || ci_on) { dn_on = 0; redraw = 1; } push((unsigned)(7 << 10) | (sq_run || ci_on ? 2u : 1u)); }      /* a tap: play or stop */
         else if (rec_hold == 1) {                       /* a tap on REC: record what is played, from step 1; it starts the sequencer */
             redraw = 1;
             if (sq_rec || ci_on) push((unsigned)(7 << 10) | 4u);     /* off, or stop counting */

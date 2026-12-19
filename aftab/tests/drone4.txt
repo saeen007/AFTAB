@@ -1,0 +1,21 @@
+wait 300
+tap HOME
+wait 100
+tap HOME
+wait 100
+spin SELECT 1
+wait 50
+spin SELECT 1
+wait 100
+tap HOME
+wait 100
+wav st.wav
+key 3 down
+wait 100
+key 3 up
+wait 1200
+tap PLAY
+wait 500
+tap PLAY
+wait 3000
+wavstop
