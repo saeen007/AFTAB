@@ -5,8 +5,8 @@
 #define DN_TAB 512
 enum { DN_TILT, DN_ODD, DN_PARTS, DN_INT, DN_SPREAD, DN_DRIFT, DN_TONE, DN_LVL, DN_RV, DN_DL, DN_ROOT, DN_N };
 static const uint8_t DN_DEF[DN_N] = {40, 50, 55, 1, 30, 40, 70, 70, 30, 0, 41};
-static const float DN_RATIO[6] = {0.0f, 1.5f, 1.33333f, 2.0f, 1.18921f, 1.25992f};          /* none, fifth, fourth, octave, minor third, major third */
-static const char *const DN_INTN[6] = {"NONE", "5TH", "4TH", "OCTAVE", "MIN 3RD", "MAJ 3RD"};
+static const float DN_RATIO[14] = {0.0f, 1.5f, 1.33333f, 2.0f, 1.18921f, 1.25992f, 0.5f, 1.41421f, 1.58740f, 1.68179f, 1.78180f, 1.88775f, 3.0f, 4.0f};
+static const char *const DN_INTN[14] = {"NONE", "5TH", "4TH", "OCTAVE", "MIN 3RD", "MAJ 3RD", "SUB OCT", "TRITONE", "MIN 6TH", "MAJ 6TH", "MIN 7TH", "MAJ 7TH", "OCT+5TH", "2 OCT"};
 static uint8_t dn_p[16];                                /* the settings (saved with the other settings) */
 static volatile uint8_t dn_on;                          /* sounding: a key started it, the switch ends it */
 static volatile uint8_t dn_snap;                        /* it has just started: the pitch jumps instead of sliding in */
@@ -71,7 +71,7 @@ static void dn_render(float *out, int n)
     const float s0 = fm_sinf(6.2831853f * dn_lfo[0]), s1 = fm_sinf(6.2831853f * dn_lfo[1]), dep = (float)dn_p[DN_DRIFT] * 0.01f;
     const float sp = (float)dn_p[DN_SPREAD] * 0.00012f, drf = dep * 0.004f;
     const float f0 = dn_fq * (1.0f + sp + drf * s0), f1 = dn_fq * (1.0f - 0.8f * sp + drf * s1);
-    const float r = DN_RATIO[dn_p[DN_INT] > 5 ? 5 : dn_p[DN_INT]], l2 = r > 0.0f ? 0.7f : 0.0f;
+    const float r = DN_RATIO[dn_p[DN_INT] > 13 ? 13 : dn_p[DN_INT]], l2 = r > 0.0f ? 0.7f : 0.0f;
     const float inc[4] = {f0 / SR, f1 / SR, f0 * r / SR, f1 * r / SR};
     const float g[4] = {1.0f + 0.5f * dep * s1, 1.0f - 0.5f * dep * s0, l2 * (1.0f - 0.5f * dep * s1), l2 * (1.0f + 0.5f * dep * s0)};
     const float a = 1.0f - fm_exp2f(-9.0647f * 80.0f * fm_exp2f((float)dn_p[DN_TONE] * 0.07f) / SR);      /* the low-pass, 80 Hz to about 13 kHz */

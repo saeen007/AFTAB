@@ -681,7 +681,7 @@ static void cfg_load(void)
     if (plat_store_load(OBJ_CFG, &acfg, sizeof acfg) != (int)sizeof acfg || acfg.magic != CFG_MAGIC || acfg.ble_off > 1 || acfg.tune < -50 || acfg.tune > 50) { acfg.magic = CFG_MAGIC; acfg.ble_off = 0; acfg.tune = 0; acfg.pad[0] = acfg.pad[1] = 0; for (int i = 0; i < 16; i++) acfg.dr[i] = i < DN_N ? DN_DEF[i] : 0; }
     for (int i = 0; i < DN_N; i++) if (acfg.dr[i] > 100) acfg.dr[i] = DN_DEF[i];
     for (int i = 0; i < 16; i++) dn_p[i] = acfg.dr[i];
-    if (dn_p[DN_INT] > 5) dn_p[DN_INT] = 1;
+    if (dn_p[DN_INT] > 13) dn_p[DN_INT] = 1;
     if (dn_p[DN_ROOT] < 24 || dn_p[DN_ROOT] > 96) dn_p[DN_ROOT] = DN_DEF[DN_ROOT];
     dn_change(); while (dn_bi < DN_TAB) dn_build_step();
     voice_tune = fm_exp2f((float)acfg.tune / 1200.0f);
@@ -2427,7 +2427,7 @@ static void drone_pic(int on)
     dn_bars(78, 92, dn_on);
     note_name(dn_p[DN_ROOT], t);
     cv_text(8, 96, &FONT_XS, "ROOT", C_GRAY); cv_text(40, 96, &FONT_XS, t, C_WHITE);
-    cv_text(110, 96, &FONT_XS, DN_INTN[dn_p[DN_INT] > 5 ? 5 : dn_p[DN_INT]], C_GRAY);
+    cv_text(110, 96, &FONT_XS, DN_INTN[dn_p[DN_INT] > 13 ? 13 : dn_p[DN_INT]], C_GRAY);
     cv_text(176, 96, &FONT_XS, dn_on ? "SOUNDING" : "OFF", dn_on ? C_HI : C_DIM);
     (void)on;
     cv_blit(0, 38);
@@ -2446,7 +2446,7 @@ static void draw_drn(void)
     if (grp == 0) {
         pct(dn_p[DN_TILT], t[0]); sgn(dn_p[DN_ODD] * 2 - 100, "", t[1]); num(2 + dn_p[DN_PARTS] * 14 / 100, t[2]);
         cell(0, "TILT", dn_p[DN_TILT], t[0]); cell(1, "ODD/EVEN", dn_p[DN_ODD], t[1]); cell(2, "PARTIALS", dn_p[DN_PARTS], t[2]);
-        pick_cell(3, "INTERVAL", dn_p[DN_INT], 5, DN_INTN[dn_p[DN_INT] > 5 ? 5 : dn_p[DN_INT]]);
+        pick_cell(3, "INTERVAL", dn_p[DN_INT], 13, DN_INTN[dn_p[DN_INT] > 13 ? 13 : dn_p[DN_INT]]);
     } else {
         pct(dn_p[DN_SPREAD], t[0]); pct(dn_p[DN_DRIFT], t[1]); pct(dn_p[DN_TONE], t[2]);
         cell(0, "SPREAD", dn_p[DN_SPREAD], t[0]); cell(1, "DRIFT", dn_p[DN_DRIFT], t[1]); cell(2, "TONE", dn_p[DN_TONE], t[2]);
@@ -2758,7 +2758,7 @@ static void turn(int k, int d)
         break;
     case PG_SEQ: seq_turn(k, d); break;
     case PG_DRN:
-        if (grp == 0) { if (k == 0) knob(&dn_p[DN_TILT], d); else if (k == 1) knob(&dn_p[DN_ODD], d); else if (k == 2) knob(&dn_p[DN_PARTS], d); else pick(&dn_p[DN_INT], d, 5); }
+        if (grp == 0) { if (k == 0) knob(&dn_p[DN_TILT], d); else if (k == 1) knob(&dn_p[DN_ODD], d); else if (k == 2) knob(&dn_p[DN_PARTS], d); else pick(&dn_p[DN_INT], d, 13); }
         else { if (k == 0) knob(&dn_p[DN_SPREAD], d); else if (k == 1) knob(&dn_p[DN_DRIFT], d); else if (k == 2) knob(&dn_p[DN_TONE], d); else dn_on = d > 0; }
         break;
     case PG_FM:
