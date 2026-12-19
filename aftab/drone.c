@@ -4,7 +4,7 @@
  * soft low-pass (TONE). A key sets the root and starts it; it sounds until it is switched off. Four table lookups a sample. */
 #define DN_TAB 512
 enum { DN_TILT, DN_ODD, DN_PARTS, DN_INT, DN_SPREAD, DN_DRIFT, DN_TONE, DN_LVL, DN_RV, DN_DL, DN_ROOT, DN_N };
-static const uint8_t DN_DEF[DN_N] = {40, 50, 55, 1, 30, 25, 70, 70, 30, 0, 41};
+static const uint8_t DN_DEF[DN_N] = {40, 50, 55, 1, 30, 40, 70, 70, 30, 0, 41};
 static const float DN_RATIO[6] = {0.0f, 1.5f, 1.33333f, 2.0f, 1.18921f, 1.25992f};          /* none, fifth, fourth, octave, minor third, major third */
 static const char *const DN_INTN[6] = {"NONE", "5TH", "4TH", "OCTAVE", "MIN 3RD", "MAJ 3RD"};
 static uint8_t dn_p[16];                                /* the settings (saved with the other settings) */
@@ -65,15 +65,15 @@ static void dn_render(float *out, int n)
     const float *T = dn_tab[dn_cur], sc = dn_sc[dn_cur];
     const float target = 440.0f * voice_tune * fm_exp2f(((float)dn_p[DN_ROOT] - 69.0f) / 12.0f);
     if (dn_snap) { dn_fq = target; dn_snap = 0; } else dn_fq += (target - dn_fq) * 0.03f;               /* a new root slides in, about a third of a second */
-    dn_lfo[0] += (float)n * (0.07f / SR); dn_lfo[1] += (float)n * (0.113f / SR);
+    dn_lfo[0] += (float)n * (0.1f / SR); dn_lfo[1] += (float)n * (0.16f / SR);
     if (dn_lfo[0] > 1.0f) dn_lfo[0] -= 1.0f;
     if (dn_lfo[1] > 1.0f) dn_lfo[1] -= 1.0f;
     const float s0 = fm_sinf(6.2831853f * dn_lfo[0]), s1 = fm_sinf(6.2831853f * dn_lfo[1]), dep = (float)dn_p[DN_DRIFT] * 0.01f;
-    const float sp = (float)dn_p[DN_SPREAD] * 0.00012f, drf = dep * 0.0006f;
+    const float sp = (float)dn_p[DN_SPREAD] * 0.00012f, drf = dep * 0.004f;
     const float f0 = dn_fq * (1.0f + sp + drf * s0), f1 = dn_fq * (1.0f - 0.8f * sp + drf * s1);
     const float r = DN_RATIO[dn_p[DN_INT] > 5 ? 5 : dn_p[DN_INT]], l2 = r > 0.0f ? 0.7f : 0.0f;
     const float inc[4] = {f0 / SR, f1 / SR, f0 * r / SR, f1 * r / SR};
-    const float g[4] = {1.0f + 0.12f * dep * s1, 1.0f - 0.12f * dep * s0, l2 * (1.0f - 0.12f * dep * s1), l2 * (1.0f + 0.12f * dep * s0)};
+    const float g[4] = {1.0f + 0.5f * dep * s1, 1.0f - 0.5f * dep * s0, l2 * (1.0f - 0.5f * dep * s1), l2 * (1.0f + 0.5f * dep * s0)};
     const float a = 1.0f - fm_exp2f(-9.0647f * 80.0f * fm_exp2f((float)dn_p[DN_TONE] * 0.07f) / SR);      /* the low-pass, 80 Hz to about 13 kHz */
     const float gt = dn_on ? 1.0f : 0.0f, kg = 7.0e-5f, gain = 0.3f * sc;
     for (int i = 0; i < n; i++) {

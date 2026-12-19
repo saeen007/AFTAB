@@ -1,0 +1,24 @@
+wait 300
+tap HOME
+wait 100
+tap HOME
+wait 100
+spin SELECT 1
+wait 50
+spin SELECT 1
+wait 100
+tap EDIT
+wait 100
+spin SELECT 1
+wait 100
+spin K1 -300
+spin K2 300
+wait 100
+tap HOME
+key 3 down
+wait 100
+key 3 up
+wait 1500
+wav dd.wav
+wait 8000
+wavstop
