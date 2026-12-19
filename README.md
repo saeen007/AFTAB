@@ -1,7 +1,7 @@
 # AFTAB
 
 Custom firmware for the M-VAVE FM-1: a Roland S-1 / SH-101 style groovebox (4-voice synth, FM lane, drum lane,
-sequencer, arpeggiator, FX, 30 factory sounds). *Aftab* means "sun". In loving memory of Baba Saeen.
+sequencer, arpeggiator, FX, 30 factory sounds). *Aftab* means "sun".
 
 ## Project page
 Live emulator, screenshots and manual: https://saeen007.github.io/AFTAB/ (docs in `docs/`, manual in `docs/MANUAL.md`).

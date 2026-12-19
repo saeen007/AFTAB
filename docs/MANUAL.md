@@ -54,4 +54,4 @@ Shared reverb (size, pre-delay, width, send) and delay.
 - The browser emulator uses the same firmware code but not the real chip, so timing on the unit may differ.
 
 ## Credits
-Based on [fm1-base](https://github.com/charlesvestal/fm1-base) by Charles Vestal (MPL-2.0). GPL-3.0 as a larger work. In memory of Baba Saeen.
+Based on [fm1-base](https://github.com/charlesvestal/fm1-base) by Charles Vestal (MPL-2.0). GPL-3.0 as a larger work.
