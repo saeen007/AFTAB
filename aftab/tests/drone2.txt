@@ -1,0 +1,27 @@
+wait 300
+tap HOME
+wait 100
+tap HOME
+wait 100
+spin SELECT 1
+wait 50
+spin SELECT 1
+wait 100
+tap HOME
+wait 100
+key 3 down
+wait 100
+key 3 up
+wait 800
+tap EDIT
+wait 100
+spin SELECT 1
+wait 100
+spin K4 -1
+wait 100
+wav off.wav
+wait 2500
+shot off.png
+wait 100
+shot off.png
+wavstop

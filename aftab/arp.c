@@ -109,6 +109,7 @@ static void arp_note(int r, int note, int on)
 static void note_in(int r, int note, int on)
 {
     if (r == ROW_FM) { fm_note(note, on); return; }
+    if (r == 1) { if (on) dn_key(note - 12); return; }                  /* the drone: a key sets its root */
     const int arp = r < 2 && rowset[r].ar[0];
     if (arp) arp_note(r, note, on);
     if (on) { if (!arp) note_on(r, note); }
