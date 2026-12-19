@@ -175,7 +175,7 @@ static void seq_fire(void)                             /* a new step begins */
     }
 }
 static void seq_start(void) { sq_pos = 0; sq_acc = 0.0f; sq_tick = 0; sq_run = 1; seq_fire(); }
-static void seq_stop(void) { sq_run = 0; seq_release(0); seq_release(1); seq_release(3); }
+static void seq_stop(void) { sq_run = 0; sq_rec = 0; seq_release(0); seq_release(1); seq_release(3); }
 /* the count-in: REC clicks four beats, then recording starts (the sequencer too, if it was stopped) */
 static volatile int ci_on, ci_idx;                     /* counting; the beat it is on (1..4) */
 static float ci_acc;                                   /* samples to the next beat */

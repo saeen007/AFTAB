@@ -2152,7 +2152,7 @@ static void seq_turn(int k, int d)
     sq_clamp();
     const int L = SQLEN(arow);
     if (grp == 0) {
-        if (k == 0) sq_curs = ((sq_curs + d) % L + L) % L;
+        if (k == 0) sq_curs = sq_curs + d < 0 ? 0 : sq_curs + d >= L ? L - 1 : sq_curs + d;
         else if (k == 1) {
             if (arow == 2) { int l = sq_lane + s; sq_lane = l < 0 ? 0 : l >= NDRUM ? NDRUM - 1 : l; push_row(2, 1, sq_lane); }
             else {
@@ -2178,7 +2178,7 @@ static void seq_turn(int k, int d)
             }
         } else { int p = SQCUR(arow) + s; SQCUR(arow) = (uint8_t)(p < 0 ? 0 : p >= SQ_NPAT ? SQ_NPAT - 1 : p); sq_clamp(); }
     } else if (grp == 3) {
-        if (k == 0) sq_curs = ((sq_curs + d) % L + L) % L;
+        if (k == 0) sq_curs = sq_curs + d < 0 ? 0 : sq_curs + d >= L ? L - 1 : sq_curs + d;
         else if (k == 1 && arow != 2) {
             int g = (sqm(arow)->f[sq_curs] >> 2) + s;
             g = g < 0 ? 0 : g > 63 ? 63 : g;
