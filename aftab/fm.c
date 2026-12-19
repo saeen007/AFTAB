@@ -28,12 +28,15 @@ typedef struct { uint32_t magic; uint8_t cur, lvl, pad[2]; FmPatch p[FM_NSLOT]; 
 static FmStore fmst;
 static FmPatch fmp;                                      /* the sound being played and edited */
 
-typedef struct { float ph[4], env[4], z; uint8_t st[4]; int note, gate; uint32_t age; float hz; } FmV;
+typedef struct { float ph[4], env[4], z; uint8_t st[4]; int note, gate; uint32_t age; float hz, ghz; } FmV;       /* hz: where the pitch is going; ghz: where it is (glide) */
 static FmV fvs[FM_NV];
 static uint32_t fm_age;
 static float fm_tab[FM_TAB + 1], fm_lfo_ph;
 static float fm_amp[4], fm_rf[4], fm_ar[4], fm_dc[4], fm_sus[4], fm_rc[4], fm_fbc, fm_vib, fm_cg;
 static int fm_algo;
+static uint8_t fm_hn[8];                                 /* notes held, in order (MONO and UNISON go back to the one before) */
+static int fm_nh;
+static float fm_last_hz;                                 /* the last note's pitch: glide starts from there */
 
 static float fm_ta(int v) { float x = (float)v / 100.0f; return 0.001f + x * x * x * 4.0f; }
 static float fm_td(int v) { float x = (float)v / 100.0f; return 0.01f + x * x * 6.0f; }
@@ -113,28 +116,58 @@ static void fm_load_slot(int n) { fmst.cur = (uint8_t)n; fmp = fmst.p[n]; fm_app
 static void fm_voices_off(void)
 {
     for (int i = 0; i < FM_NV; i++) { for (int o = 0; o < 4; o++) { fvs[i].st[o] = 0; fvs[i].env[o] = 0.0f; } fvs[i].note = -1; fvs[i].gate = 0; fvs[i].z = 0.0f; }
+    fm_nh = 0; fm_last_hz = 0.0f;
 }
 static int fm_voice_on(const FmV *v) { for (int o = 0; o < 4; o++) if (v->st[o] && ((FM_CAR[fm_algo] >> o) & 1)) return 1; return 0; }
 
+static float fm_hz_of(int note) { return 440.0f * voice_tune * fm_exp2f((float)(note - 69) / 12.0f); }
+static void fm_release_v(FmV *v) { v->gate = 0; for (int o = 0; o < 4; o++) if (v->st[o]) v->st[o] = 4; }
+static void fm_start_v(FmV *v, int note, float hz, float start, int uni)   /* a voice begins: the envelopes run again, the pitch slides in from start */
+{
+    v->note = note; v->gate = 1; v->age = ++fm_age;
+    v->hz = hz; v->ghz = start;
+    for (int o = 0; o < 4; o++) { v->st[o] = 1; v->ph[o] = uni ? 0.25f * (float)uni : 0.0f; }
+    v->z = 0.0f;
+}
+static void fm_mono_note(int note, int keep)            /* MONO: voice 1; UNISON: all four, a little apart. keep: the same notes carry on (LEGATO) */
+{
+    static const float DET[4] = {1.0f, 1.0069f, 0.9931f, 1.0138f};    /* cents: 0, +12, -12, +24 */
+    const int uni = set.poly == 2, nv = uni ? FM_NV : 1;
+    const float hz = fm_hz_of(note), from = set.glide && fm_last_hz > 0.0f ? fm_last_hz : hz;
+    for (int i = 0; i < nv; i++) {
+        FmV *v = &fvs[i];
+        const float h = uni ? hz * DET[i] : hz;
+        if (keep && v->gate) { v->note = note; v->hz = h; if (!set.glide) v->ghz = h; }
+        else fm_start_v(v, note, h, uni ? from * DET[i] : from, uni ? i : 0);
+    }
+    for (int i = nv; i < FM_NV; i++) if (fvs[i].gate) fm_release_v(&fvs[i]);
+    fm_last_hz = hz;
+}
 static void fm_note(int note, int on)
 {
+    if (set.poly == 0 || set.poly == 2) {               /* MONO and UNISON: one note at a time, the last one pressed */
+        for (int i = 0; i < fm_nh; i++) if (fm_hn[i] == note) { for (int j = i + 1; j < fm_nh; j++) fm_hn[j - 1] = fm_hn[j]; fm_nh--; break; }
+        if (on) {
+            if (fm_nh == 8) { for (int j = 1; j < fm_nh; j++) fm_hn[j - 1] = fm_hn[j]; fm_nh--; }
+            int was = fm_nh > 0;
+            fm_hn[fm_nh++] = (uint8_t)note;
+            fm_mono_note(note, set.legato && was);
+        } else if (fm_nh) fm_mono_note(fm_hn[fm_nh - 1], set.legato);          /* back to the note still held */
+        else for (int i = 0; i < FM_NV; i++) if (fvs[i].gate) fm_release_v(&fvs[i]);
+        return;
+    }
     if (!on) {
         for (int i = 0; i < FM_NV; i++)
-            if (fvs[i].gate && fvs[i].note == note) {
-                fvs[i].gate = 0;
-                for (int o = 0; o < 4; o++) if (fvs[i].st[o]) fvs[i].st[o] = 4;
-            }
+            if (fvs[i].gate && fvs[i].note == note) fm_release_v(&fvs[i]);
         return;
     }
     int v = -1;
     for (int i = 0; i < FM_NV; i++) if (fvs[i].note == note && fm_voice_on(&fvs[i])) { v = i; break; }
     if (v < 0) for (int i = 0; i < FM_NV; i++) if (!fm_voice_on(&fvs[i])) { v = i; break; }
     if (v < 0) { v = 0; for (int i = 1; i < FM_NV; i++) if (fvs[i].age < fvs[v].age) v = i; }
-    FmV *a = &fvs[v];
-    a->note = note; a->gate = 1; a->age = ++fm_age;
-    a->hz = 440.0f * voice_tune * fm_exp2f((float)(note - 69) / 12.0f);
-    for (int o = 0; o < 4; o++) { a->st[o] = 1; a->ph[o] = 0.0f; }
-    a->z = 0.0f;
+    const float hz = fm_hz_of(note);
+    fm_start_v(&fvs[v], note, hz, set.glide && fm_last_hz > 0.0f ? fm_last_hz : hz, 0);
+    fm_last_hz = hz;
 }
 
 static inline float fm_wave(float x)                     /* x in turns, any value */
@@ -154,6 +187,8 @@ static void fm_render(float *out, int n)
     if (fm_lfo_ph >= 1.0f) fm_lfo_ph -= 1.0f;
     const uint8_t *md = FM_MOD[fm_algo];
     const uint8_t car = FM_CAR[fm_algo];
+    const float gs = glide_sec(srow), gk = gs > 0.0f ? 1.0f - fm_exp2f(-1.4427f * 64.0f * 3.0f / (SR * gs)) : 1.0f;
+    const float ug = set.poly == 2 ? 0.5f : 1.0f;                  /* UNISON: four voices on one note */
     for (int vi = 0; vi < FM_NV; vi++) {
         FmV *v = &fvs[vi];
         if (!fm_voice_on(v)) continue;
@@ -161,7 +196,8 @@ static void fm_render(float *out, int n)
             int m = n - base < 64 ? n - base : 64;
             float vf = 1.0f + fm_vib * fm_sinf(6.2831853f * (fm_lfo_ph + (float)base / SR * 5.5f));
             float inc[4];
-            for (int o = 0; o < 4; o++) { inc[o] = v->hz * fm_rf[o] * vf / SR; if (inc[o] > 0.45f) inc[o] = 0.45f; }
+            v->ghz += (v->hz - v->ghz) * gk;
+            for (int o = 0; o < 4; o++) { inc[o] = v->ghz * fm_rf[o] * vf / SR; if (inc[o] > 0.45f) inc[o] = 0.45f; }
             for (int i = 0; i < m; i++) {
                 float y[4] = {0, 0, 0, 0}, sum = 0.0f;
                 for (int o = 0; o < 4; o++) {                 /* the envelopes */
@@ -185,7 +221,7 @@ static void fm_render(float *out, int n)
                     v->ph[o] += inc[o]; if (v->ph[o] >= 1.0f) v->ph[o] -= 1.0f;
                 }
                 v->z = 0.5f * (v->z + y[3]);
-                out[base + i] += sum * fm_cg;
+                out[base + i] += sum * fm_cg * ug;
             }
         }
     }

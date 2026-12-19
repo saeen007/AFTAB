@@ -345,6 +345,7 @@ static void row_render(int r, float *out, float *tmp, int n)
     }
 }
 
+static uint8_t ncount[4][128];                             /* keys holding each note: a shared chord note lives until the last lets go */
 #include "fm.c"
 #include "arp.c"
 #include "seq.c"
@@ -484,7 +485,6 @@ static int wstep(int k)                                 /* the step a key is: th
     return w < 0 ? -1 : 7 * (k / 12) + w;
 }
 static int step_key(int s) { for (int k = 0; k < NKEYS; k++) if (wstep(k) == s) return k; return -1; }
-static uint8_t ncount[4][128];                             /* keys holding each note: a shared chord note lives until the last lets go */
 void app_panic(void) { push(0x200); for (int r = 0; r < 4; r++) for (int i = 0; i < 128; i++) ncount[r][i] = 0; }
 
 static void xs_defaults(uint8_t *x)
@@ -2725,7 +2725,7 @@ static void input(void)
             int base = 53 + k + (kr == 3 ? 0 : 12 * set.octave), notes[5], n = 1;     /* key 0 is F3 */
             prow[k] = (uint8_t)kr;
             notes[0] = base;
-            if (kr != 3 && set.poly && set.chord) n = chord_notes(base, notes);
+            if (set.chord && (kr == 3 ? set.poly == 1 : set.poly)) n = chord_notes(base, notes);
             if (page == PG_SEQ && !(sq_run && sq_rec) && !ci_on) {   /* the piano writes the step being edited: keys held together make a chord */
                 if (sq_fresh) { sq_clear_step(kr, sq_curs); sq_fresh = 0; }
                 for (int j = 0; j < n; j++) if (notes[j] > 0 && notes[j] < 128) { sq_add(kr, sq_curs, notes[j]); sq_last = notes[j]; }
