@@ -121,6 +121,7 @@ static void fm_voices_off(void)
 static int fm_voice_on(const FmV *v) { for (int o = 0; o < 4; o++) if (v->st[o] && ((FM_CAR[fm_algo] >> o) & 1)) return 1; return 0; }
 
 static float fm_hz_of(int note) { return 440.0f * voice_tune * fm_exp2f((float)(note - 69) / 12.0f); }
+static int fm_sounding(void) { for (int i = 0; i < FM_NV; i++) if (fm_voice_on(&fvs[i])) return 1; return 0; }
 static void fm_release_v(FmV *v) { v->gate = 0; for (int o = 0; o < 4; o++) if (v->st[o]) v->st[o] = 4; }
 static void fm_start_v(FmV *v, int note, float hz, float start, int uni)   /* a voice begins: the envelopes run again, the pitch slides in from start */
 {

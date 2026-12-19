@@ -228,8 +228,10 @@ static void apply_row(int r)
 }
 static void apply(void) { apply_row(srow); }            /* the screens edit row srow */
 
+static int fm_sounding(void);
 static int any_active(void)                             /* a voice of the row being edited is sounding */
 {
+    if (arow == 3) return fm_sounding();
     for (int i = 0; i < NVOICE; i++)
         if (vs[srow][i].stage) return 1;
     return 0;
@@ -1251,25 +1253,29 @@ static void gfx_glo(void)                               /* the four settings, a 
 }
 
 /* ---- pages ---- */
-static uint8_t *home_p(int k) { return k == 0 ? &set.v[1][0] : k == 1 ? &set.v[1][1] : k == 2 ? &set.lf[0][1] : &set.v[3][1]; }       /* FREQ RESO LFO 1's depth, ENV's amount */
+static void pct(int v, char *t);
+static uint8_t *home_p(int k) { if (arow == 3) return k == 0 ? &fmp.fb : k == 1 ? &fmp.vib : k == 2 ? &fmp.dl : &fmp.rv; return k == 0 ? &set.v[1][0] : k == 1 ? &set.v[1][1] : k == 2 ? &set.lf[0][1] : &set.v[3][1]; }       /* FREQ RESO LFO 1's depth, ENV's amount */
 static void draw_dials(void)                            /* HOME: the four dials under the wave */
 {
-    static const char *const NAME[4] = {"FREQ", "RESO", "LFO", "ENV"};
+    static const char *const NAME[4] = {"FREQ", "RESO", "LFO", "ENV"}, *const FNAME[4] = {"FEEDBK", "VIBRATO", "DLY SEND", "REV SEND"};
     cv_begin(240, 90, C_BLACK);
     for (int k = 0; k < 4; k++) {
         char t[10];
         const int v = *home_p(k);
-        if (k == 0) hz_txt(30.0f * fm_exp2f((float)v * 0.09f), t); else if (k == 3) sgn(v * 2 - 100, "%", t); else num(v, t);
+        if (arow == 3) pct(v, t);
+        else if (k == 0) hz_txt(30.0f * fm_exp2f((float)v * 0.09f), t); else if (k == 3) sgn(v * 2 - 100, "%", t); else num(v, t);
         sun(30 + 60 * k, 30, v);
-        cv_text(16 + 60 * k, 58, &FONT_XS, NAME[k], C_GRAY);
-        cv_text(k == 3 || k == 0 ? 14 + 60 * k : 22 + 60 * k, 74, &FONT_XS, t, C_WHITE);
+        cv_text(arow == 3 ? 12 + 60 * k : 16 + 60 * k, 58, &FONT_XS, arow == 3 ? FNAME[k] : NAME[k], C_GRAY);
+        cv_text(arow == 3 ? 22 + 60 * k : k == 3 || k == 0 ? 14 + 60 * k : 22 + 60 * k, 74, &FONT_XS, t, C_WHITE);
     }
     cv_blit(0, 148);
 }
 
 static void draw_wave(int playing_now)
 {
-    float f = set.poly ? last_hz[srow] : vs[srow][0].freq, period = SR / fm_maxf(f, 20.0f);
+    float f = set.poly ? last_hz[srow] : vs[srow][0].freq;
+    if (arow == 3) { f = fm_last_hz > 0.0f ? fm_last_hz : 220.0f; for (int i = 0; i < FM_NV; i++) if (fm_voice_on(&fvs[i]) && fvs[i].gate) f = fvs[i].hz; }
+    float period = SR / fm_maxf(f, 20.0f);
     float span = fm_clampf(3.0f * period, 240.0f, 3000.0f);
     uint32_t start = scope_w - (uint32_t)span - 1u;
     for (uint32_t i = 0; i < 1000u && i < (uint32_t)period + 1u; i++, start--)   /* hold the wave still */
@@ -1284,7 +1290,8 @@ static void draw_wave(int playing_now)
         } else {                         /* at rest: a still picture of the oscillator mix */
             float ph = (float)(x % 80) / 80.0f, sq = ph < 0.5f ? 1.0f : -1.0f;
             float sb = x % 160 < 80 ? 1.0f : -1.0f;
-            y = (vs[srow][0].p.saw * (2.0f * ph - 1.0f) + vs[srow][0].p.square * sq + vs[srow][0].p.sub * sb) * 20.0f;
+            if (arow == 3) y = fm_wave((float)x / 80.0f + 0.4f * fm_wave((float)x / 80.0f * (float)(1 + (fmp.algo & 3)) )) * 20.0f;      /* a still picture of an FM tone */
+            else y = (vs[srow][0].p.saw * (2.0f * ph - 1.0f) + vs[srow][0].p.square * sq + vs[srow][0].p.sub * sb) * 20.0f;
         }
         int py = 54 - (int)fm_clampf(y, -52.0f, 52.0f);
         if (x) {
@@ -2238,7 +2245,8 @@ static void seq_rec_end(int k)                         /* the key came up: how l
     rec_on[k] = 0;
     if (!sq_run) return;
     int g = (int)(seq_now_q() - rec_q0[k] + 0.5f), r = rec_row[k], s = rec_step[k];
-    g = g < 1 ? 1 : g > 63 ? 63 : g;
+    g = (g + 2) / 4;                                    /* quantised: a whole number of steps (a quick tap keeps the usual short gate) */
+    g = g < 1 ? 0 : g > 15 ? 63 : 4 * g - 1;
     int old = sqm(r)->f[s] >> 2;
     if (!rec_fresh[k] && old > g) g = old;              /* a chord keeps its longest note */
     sqm(r)->f[s] = (uint8_t)((sqm(r)->f[s] & 3) | (g << 2));
@@ -2807,7 +2815,7 @@ static void input(void)
         if (home_down && (btn & (1u << B_HOME)) && !home_long && plat_ms() - home_t0 >= 1000u) { home_long = 1; page = PG_SUN; }
         if (home_down && !(btn & (1u << B_HOME))) {
             if (!home_long) {                           /* from anywhere: the lanes; from the lanes: the detail of the lane */
-                if (page == PG_ROWS) { page = arow == 3 ? PG_FM : PG_HOME; grp = 0; }
+                if (page == PG_ROWS) { page = PG_HOME; grp = 0; }
                 else page = PG_ROWS;
             }
             home_down = 0;
@@ -2996,7 +3004,7 @@ static void frame_inner(void)
             {
                 char nm[17], info[16];
                 int n = 0;
-                for (int i = 0; i < 16; i++) nm[n++] = APRE(ACUR).name[i];
+                for (int i = 0; i < 16; i++) nm[n++] = arow == 3 ? (i < 8 ? fmp.name[i] : ' ') : APRE(ACUR).name[i];
                 while (n && nm[n - 1] == ' ') n--;
                 nm[n] = 0;
                 cv_text(10, 2, &FONT_B, nm, C_WHITE);               /* the preset's name */
@@ -3005,7 +3013,10 @@ static void frame_inner(void)
                 info[5] = ' '; info[6] = 0;
                 cat(info, TAGS[APRE(ACUR).tag]);
                 if (arow == 2) { info[0] = 0; cat(info, "DRUMS "); cat(info, KITN[drm.kit]); }
-                if (arow == 3) { info[0] = 0; cat(info, "FM "); cat(info, fmp.name); }
+                if (arow == 3) {
+                    info[0] = 'B'; info[1] = ' '; info[2] = (char)('0' + (fmst.cur + 1) / 10); info[3] = (char)('0' + (fmst.cur + 1) % 10); info[4] = ' '; info[5] = 0;
+                    cat(info, "FM ALGO "); { char a[2] = {(char)('1' + (fmp.algo & 7)), 0}; cat(info, a); }
+                }
                 cv_text(10, 22, &FONT_XS, info, C_HI);
                 cv_text(96, 22, &FONT_XS, message, C_GRAY);
             }
