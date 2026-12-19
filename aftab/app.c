@@ -349,6 +349,9 @@ static void row_render(int r, float *out, float *tmp, int n)
     }
 }
 
+#define V_POLY (*(arow == 3 ? &fm_poly : &set.poly))        /* the voice settings of the lane being edited */
+#define V_LEGATO (*(arow == 3 ? &fm_legato : &set.legato))
+#define V_GLIDE (*(arow == 3 ? &fm_glide : &set.glide))
 static uint8_t ncount[4][128];                             /* keys holding each note: a shared chord note lives until the last lets go */
 #include "fm.c"
 #include "arp.c"
@@ -702,6 +705,7 @@ void app_init(void)
     seq_load();
     fm_init();
     if (plat_store_load(OBJ_FM, &fmst, sizeof fmst) != (int)sizeof fmst || !fm_ok(&fmst)) fm_defaults();
+    fm_voice_unpack();
     fm_load_slot(fmst.cur);
     fx_init();
     two_cores = plat_cpu2_set(1) == 0;                  /* the second core, when the chip lets us */
@@ -1284,7 +1288,7 @@ static void gfx_key(void)                               /* two octaves of piano:
         if (wi >= 0) disc(1 + (o * 7 + wi) * 17 + 8, 78, 4, RGB(20, 20, 24));
         else disc(1 + (o * 7 + BW[bi]) * 17 + 16, 40, 4, C_WHITE);
     }
-    if (!set.poly && set.chord) cv_text(10, 98, &FONT_XS, "CHORDS NEED POLY (GLO)", C_GRAY);
+    if (!V_POLY && set.chord) cv_text(10, 98, &FONT_XS, "CHORDS NEED POLY (GLO)", C_GRAY);
     cv_blit(0, 28);
 }
 
@@ -1296,7 +1300,7 @@ static void polyl(const int16_t *p, int n, uint16_t c)
 static void gfx_glo(void)                               /* the four settings, a picture each: MODE, LEGATO, GLIDE, TEMPO (the one being turned is outlined) */
 {
     const uint16_t dim = RGB(110, 70, 20);
-    const int uni = set.poly == 2, poly = set.poly == 1;
+    const int uni = V_POLY == 2, poly = V_POLY == 1;
     cv_begin(240, 120, C_BLACK);
     for (int q = 0; q < 4; q++) {                       /* four boxes of 116 x 56 */
         const int ox = 2 + 120 * (q & 1), oy = 2 + 60 * (q >> 1);
@@ -1322,8 +1326,8 @@ static void gfx_glo(void)                               /* the four settings, a 
         const int16_t J[] = {ox + 8, b, ox + 16, oy + 22, ox + 30, oy + 28, ox + 106, oy + 28, ox + 110, b};
         const int16_t S[] = {ox + 8, b, ox + 16, oy + 22, ox + 30, oy + 28, ox + 56, oy + 28, ox + 60, b};
         const int16_t S2[] = {ox + 60, b, ox + 68, oy + 22, ox + 82, oy + 28, ox + 106, oy + 28, ox + 110, b};
-        if (set.legato) polyl(J, 5, ORG); else { polyl(S, 5, ORG); polyl(S2, 5, ORG); }
-        cv_text(ox + 4, oy + 2, &FONT_XS, set.legato ? "ONE ATTACK" : "EACH NOTE", C_GRAY);
+        if (V_LEGATO) polyl(J, 5, ORG); else { polyl(S, 5, ORG); polyl(S2, 5, ORG); }
+        cv_text(ox + 4, oy + 2, &FONT_XS, V_LEGATO ? "ONE ATTACK" : "EACH NOTE", C_GRAY);
     }
     /* GLIDE: the pitch from one note to the next */
     {
@@ -1332,10 +1336,10 @@ static void gfx_glo(void)                               /* the four settings, a 
         int last = lo;
         for (int x = 8; x < 108; x++) {
             int y = x < 40 ? lo : gl <= 0.0f ? hi : hi + (int)((float)(lo - hi) * fm_expf(-4.0f * (float)(x - 40) / 40.0f / gl));
-            if (x > 8) thick(ox + x - 1, last, ox + x, oy + (y - oy), set.glide ? ORG : dim);
+            if (x > 8) thick(ox + x - 1, last, ox + x, oy + (y - oy), V_GLIDE ? ORG : dim);
             last = y;
         }
-        cv_text(ox + 4, oy + 2, &FONT_XS, set.glide ? "SLIDE" : "OFF", C_GRAY);
+        cv_text(ox + 4, oy + 2, &FONT_XS, V_GLIDE ? "SLIDE" : "OFF", C_GRAY);
     }
     /* TEMPO: the beats, further apart the slower it goes */
     {
@@ -2462,12 +2466,12 @@ static void draw_page(void)
             cells_end();
             break;
         }
-        if (set.glide) fmt_time(glide_sec(srow), t[0]);
+        if (V_GLIDE) fmt_time(arow == 3 ? fm_glide_sec() : glide_sec(srow), t[0]);
         else { t[0][0] = 'O'; t[0][1] = 'F'; t[0][2] = 'F'; t[0][3] = 0; }
-        strip("VOICE"); gfx_glo(); cells_begin();
-        pick_cell(0, "MODE", set.poly, 2, set.poly == 2 ? "UNISON" : set.poly ? "POLY 4" : "MONO");
-        switch_cell(1, "LEGATO", set.legato, set.legato ? "ON" : "OFF");
-        cell(2, "GLIDE", set.glide, t[0]);
+        strip(arow == 3 ? "VOICE B" : arow == 2 ? "VOICE A" : "VOICE A"); gfx_glo(); cells_begin();
+        pick_cell(0, "MODE", V_POLY, 2, V_POLY == 2 ? "UNISON" : V_POLY ? "POLY 4" : "MONO");
+        switch_cell(1, "LEGATO", V_LEGATO, V_LEGATO ? "ON" : "OFF");
+        cell(2, "GLIDE", V_GLIDE, t[0]);
         {
             int bpm = (int)(bpm_now() + 0.5f);
             t[1][0] = 0;
@@ -2735,11 +2739,11 @@ static void turn(int k, int d)
         }
         if (grp == 2) { cpu_pk = 0; xr0 = plat_xruns(); break; }      /* any dial: start the peak and the xruns again */
         if (k == 0) {
-            uint8_t was = set.poly;
-            pick(&set.poly, d, 2);
-            if (set.poly != was) push(0x200);            /* a clean start in the new mode */
-        } else if (k == 1) pick(&set.legato, d, 1);
-        else if (k == 2) knob(&set.glide, d);
+            uint8_t was = V_POLY;
+            pick(&V_POLY, d, 2);
+            if (V_POLY != was) push(0x200);            /* a clean start in the new mode */
+        } else if (k == 1) pick(&V_LEGATO, d, 1);
+        else if (k == 2) knob(&V_GLIDE, d);
         else {                                           /* TEMPO, for LFO sync (a MIDI clock overrides it) */
             int b = (int)rowset[0].bpm + d;
             rowset[0].bpm = (uint8_t)(b < 40 ? 40 : b > 240 ? 240 : b);      /* one tempo for both rows */
@@ -2834,7 +2838,7 @@ static void input(void)
             int base = 53 + k + 12 * set.octave, notes[5], n = 1;     /* key 0 is F3 */
             prow[k] = (uint8_t)kr;
             notes[0] = base;
-            if (set.chord && (kr == 3 ? set.poly == 1 : set.poly)) n = chord_notes(base, notes);
+            if (set.chord && (kr == 3 ? fm_poly == 1 : set.poly)) n = chord_notes(base, notes);
             if (page == PG_SEQ && !(sq_run && sq_rec) && !ci_on) {   /* the piano writes the step being edited: keys held together make a chord */
                 if (sq_fresh) { sq_clear_step(kr, sq_curs); sq_fresh = 0; }
                 for (int j = 0; j < n; j++) if (notes[j] > 0 && notes[j] < 128) { sq_add(kr, sq_curs, notes[j]); sq_last = notes[j]; }
@@ -2939,7 +2943,7 @@ static void input(void)
     if (down & (1u << B_SAVE)) {                        /* SAVE: name it and pick a slot; SAVE again stores it */
         if (page == PG_SAVE) save_commit();
         else if (page == PG_SEQ) message = seq_save() == 0 ? "PATTERNS SAVED" : "SAVE FAILED";
-        else if (arow == 3) { fmst.p[fmst.cur] = fmp; message = plat_store_save(OBJ_FM, &fmst, sizeof fmst) == 0 ? "FM SAVED" : "SAVE FAILED"; }
+        else if (arow == 3) { fmst.p[fmst.cur] = fmp; fm_voice_pack(); message = plat_store_save(OBJ_FM, &fmst, sizeof fmst) == 0 ? "FM SAVED" : "SAVE FAILED"; }
         else if (arow == 2) save_drums();
         else save_begin();
         redraw = 1;
