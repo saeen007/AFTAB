@@ -17,7 +17,9 @@
 #define NBANK 4                                    /* one store object each */
 #define PER 32                                     /* presets in a bank */
 #define NPRE (NBANK * PER)                         /* 128 slots */
-#define NVOICE 4                                   /* voices in POLY mode */
+#define NVOICE 7                                   /* the most voices a row holds (UNISON uses 2 to 7) */
+#define NPOLY 4                                    /* voices in POLY mode */
+#define UNV(p) ((p)->xs[XS_UN] >= 2 && (p)->xs[XS_UN] <= NVOICE ? (int)(p)->xs[XS_UN] : 4)   /* UNISON voices: 0 (an older sound) means four */
 #define NROW 1                                     /* synth rows (only A: lane B is the FM, lane C the second FM or the drone, lane D the drums) */
 enum { PG_OSC, PG_FILT, PG_ENV, PG_LFO, PG_HOME, PG_PW, PG_KEY, PG_GLO, PG_REV, PG_DLY, PG_CHO, PG_DIS, PG_EQ, PG_SAVE, PG_SUN, PG_ROWS, PG_DRM, PG_SEQ, PG_ARP, PG_FM, PG_DRN, PG_UNI };
 
@@ -269,28 +271,29 @@ static int alloc_voice(int r, int note)                 /* the same note, a free
 {
     int i, best = -1;
     const int mode = 0;
-    for (i = 0; i < NVOICE; i++)
+    for (i = 0; i < NPOLY; i++)
         if (vnote[r][i] == note) return i;
-    for (i = 0; i < NVOICE; i++)
+    for (i = 0; i < NPOLY; i++)
         if (!vs[r][i].stage) return i;
-    for (i = 0; i < NVOICE; i++)
+    for (i = 0; i < NPOLY; i++)
         if (vs[r][i].stage == 3 && (best < 0 || vage[r][i] < vage[r][best])) best = i;
     if (best >= 0) return best;
     if (mode == 3) return -1;
-    for (best = 0, i = 1; i < NVOICE; i++)
+    for (best = 0, i = 1; i < NPOLY; i++)
         if (mode == 0 ? vage[r][i] < vage[r][best] : mode == 1 ? vnote[r][i] < vnote[r][best] : vnote[r][i] > vnote[r][best]) best = i;
     return best;
 }
 
 static float note_vel = 1.0f;                           /* the velocity of the note being played (the keys: full; a MIDI keyboard: its own) */
 static float bend_v[NROW], mod_v[NROW];                 /* the pitch bend -1..1 and the mod wheel 0..1 each row last heard */
-static const float UOFF4[NVOICE] = {1.0f, -1.0f, 0.4f, -0.4f};     /* UNISON: where each of the four voices sits in the spread */
+static float uoff(int i, int n) { return n < 2 ? 0.0f : -1.0f + 2.0f * (float)i / (float)(n - 1); }   /* UNISON: where voice i of n sits in the spread (-1 .. 1) */
 static void note_on(int r, int note)
 {
     if (r == 1) return;                                 /* there is no second synth */
     if (rowset[r].poly == 2) {                          /* UNISON: all four voices play the note, spread in pitch */
         last_hz[r] = hz(note);
-        for (int i = 0; i < NVOICE; i++) { vs[r][i].vel = note_vel; vs[r][i].uo = UOFF4[i]; voice_note_on(&vs[r][i], note); }
+        const int un = UNV(&rowset[r]);
+        for (int i = 0; i < un; i++) { vs[r][i].vel = note_vel; vs[r][i].uo = uoff(i, un); voice_note_on(&vs[r][i], note); }
         return;
     }
     if (!rowset[r].poly) {
@@ -343,10 +346,10 @@ static void row_render(int r, float *out, float *tmp, int n)
             voice_render(&vs[r][v], tmp, n);
             for (int i = 0; i < n; i++) out[i] += tmp[i];
         }
-        for (int i = 0; i < n; i++) out[i] *= 0.5f;
+        { const int un = UNV(&rowset[r]); const float g = un == 4 ? 0.5f : 1.0f / fm_sqrtf((float)un); for (int i = 0; i < n; i++) out[i] *= g; }
     } else {
         for (int i = 0; i < n; i++) out[i] = 0.0f;
-        for (int v = 0; v < NVOICE; v++) {
+        for (int v = 0; v < NPOLY; v++) {
             if (!vs[r][v].stage) continue;
             voice_render(&vs[r][v], tmp, n);
             for (int i = 0; i < n; i++) out[i] += tmp[i];
@@ -554,7 +557,7 @@ static int set_ok(const Set *p)
     for (int i = 5; i < 7; i++) if (p->ds[i] > 100) return 0;
     for (int i = 1; i < 9; i++) if (p->eq[i] > 100) return 0;
     for (int i = 3; i < 5; i++) if (p->dl[i] > 100) return 0;
-    if (p->xs[XS_KT] > 100 || p->xs[XS_VA] > 100 || p->xs[XS_VF] > 100 || p->xs[XS_UN] > 6 || p->xs[XS_DT] > 100 || p->xs[XS_BR] > 12 || p->xs[XS_NC] > 1 || p->xs[XS_ST] > 3 || p->xs[XS_AG] > 1 || p->xs[XS_RT] > 3) return 0;
+    if (p->xs[XS_KT] > 100 || p->xs[XS_VA] > 100 || p->xs[XS_VF] > 100 || p->xs[XS_UN] > NVOICE || p->xs[XS_DT] > 100 || p->xs[XS_BR] > 12 || p->xs[XS_NC] > 1 || p->xs[XS_ST] > 3 || p->xs[XS_AG] > 1 || p->xs[XS_RT] > 3) return 0;
     if (p->xs[XS_SO] > 4 || p->xs[XS_SS] > 24 || p->xs[XS_SF] > 100 || p->xs[XS_QO] > 4 || p->xs[XS_QS] > 24 || p->xs[XS_QF] > 100) return 0;
     if (p->v[3][0] >= MT_N || p->v[3][1] > 100) return 0;
     for (int j = 0; j < 3; j++)
@@ -1120,21 +1123,20 @@ static void gfx_osc(void)                               /* the oscillators mixed
 
 static void gfx_uni(void)                               /* UNISON: the four voices' saws faint, their sum bright, and where each sits in pitch below */
 {
-    static const float UO[4] = {1.0f, -1.0f, 0.4f, -0.4f};
-    const int n = set.poly == 2 ? 4 : 1;
-    const float d = (float)set.xs[XS_DT] / 100.0f, gn = n == 4 ? 0.5f : 1.0f;
+    const int n = set.poly == 2 ? UNV(&set) : 1;
+    const float d = (float)set.xs[XS_DT] / 100.0f, gn = n > 1 ? 2.0f / (float)n : 1.0f;
     float sum[240];
     for (int x = 0; x < 240; x++) sum[x] = 0.0f;
     cv_begin(240, 120, C_BLACK);
     cv_rect(0, 44, 240, 1, C_LINE);
     for (int u = 0; u < n; u++) {
-        const float ratio = 1.0f + (n == 4 ? UO[u] : 0.0f) * d * 0.09f, ph0 = 0.137f * (float)u;
+        const float ratio = 1.0f + (n > 1 ? uoff(u, n) : 0.0f) * d * 0.09f, ph0 = 0.137f * (float)u;
         int last = 44;
         for (int x = 0; x < 240; x++) {
             float ph = (float)x / 60.0f * ratio + ph0; ph -= (float)(int)ph;
             float s = 2.0f * ph - 1.0f;
             sum[x] += s;
-            int y = 44 - (int)(s * 38.0f * (n == 4 ? 0.5f : 1.0f));
+            int y = 44 - (int)(s * 38.0f * (n > 1 ? 2.0f / (float)n : 1.0f));
             if (n > 1 && x) cv_line(x - 1, last, x, y, RGB(70, 48, 24));
             last = y;
         }
@@ -1148,10 +1150,10 @@ static void gfx_uni(void)                               /* UNISON: the four voic
     }
     cv_rect(0, 96, 240, 1, C_LINE);                     /* the pitch spread: a bar for each voice */
     for (int u = 0; u < n; u++) {
-        int x = 120 + (n == 4 ? (int)(UO[u] * d * 100.0f) : 0);
+        int x = 120 + (n > 1 ? (int)(uoff(u, n) * d * 100.0f) : 0);
         cv_rect(x - 1, 104, 3, 14, u == 0 ? C_WHITE : ORG);
     }
-    if (n == 1) cv_text(2, 0, &FONT_XS, "MODE UNISON STACKS FOUR VOICES", C_GRAY);
+    if (n == 1) cv_text(2, 0, &FONT_XS, "SET MODE TO UNISON", C_GRAY);
     cv_blit(0, 26);
 }
 
@@ -2573,7 +2575,8 @@ static void draw_page(void)
     case PG_UNI:
         strip(0); gfx_uni(); cells_begin();
         pick_cell(0, "MODE", set.poly, 2, set.poly == 2 ? "UNISON" : set.poly ? "POLY 4" : "MONO");
-        knob_cell(1, "DETUNE", set.xs[XS_DT]);
+        { char vt[4]; num(UNV(&set), vt); pick_cell(1, "VOICES", UNV(&set) - 2, 5, vt); }
+        knob_cell(2, "DETUNE", set.xs[XS_DT]);
         cells_end();
         break;
     case PG_ENV: {
@@ -2877,7 +2880,8 @@ static void turn(int k, int d)
         break;
     case PG_UNI:
         if (k == 0) { uint8_t was = set.poly; pick(&set.poly, d, 2); if (set.poly != was) push(0x200); }
-        else if (k == 1) knob(&set.xs[XS_DT], d);
+        else if (k == 1) { uint8_t u = (uint8_t)(UNV(&set) - 2); pick(&u, d, 5); set.xs[XS_UN] = (uint8_t)(u + 2); if (set.poly == 2) push(0x200); }
+        else if (k == 2) knob(&set.xs[XS_DT], d);
         break;
     case PG_PW:
         if (k == 0) knob(&set.pwm, d);
