@@ -7,6 +7,7 @@
     "synth"
   ],
   "image": "docs/card.png",
+  "editor": "https://saeen007.github.io/AFTAB/emu/index.html",
   "color": "#FFB020",
   "sounds": "none",
   "verify": "hub-0f0fb729"
