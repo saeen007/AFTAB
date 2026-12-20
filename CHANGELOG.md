@@ -5,6 +5,9 @@ Work in progress is listed under **Unreleased** until a version is cut.
 
 ## Unreleased
 
+### Changed
+- Package details (author, licence GPL-3.0, description, repository and install page) now describe AFTAB.
+
 ### Fixed
 - Changing the synth preset no longer resets the tempo to 120. The tempo stays as you set it.
 
@@ -15,7 +18,6 @@ Work in progress is listed under **Unreleased** until a version is cut.
 
 ### Changed
 - The RESOURCES page shows the right total for voices (it now counts the 7-voice synth).
-- Firmware name and description updated to describe the groovebox.
 
 ## 1.0.0 - 2026-12-20
 
