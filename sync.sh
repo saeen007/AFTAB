@@ -28,6 +28,8 @@ if [ "${1:-}" = "build" ]; then
       echo "uploaded: https://github.com/$REPO/releases/tag/dev-build"
     else
       mkdir -p "$HERE/builds" && cp "$OUT" "$HERE/builds/aftab-dev.fwsc"
+      git -C "$HERE" config user.name  >/dev/null || git -C "$HERE" config user.name  "saeen007"
+      git -C "$HERE" config user.email >/dev/null || git -C "$HERE" config user.email "saeen007@users.noreply.github.com"
       git -C "$HERE" add builds/aftab-dev.fwsc
       git -C "$HERE" commit -qm "Dev build $SHA" && git -C "$HERE" push -q && echo "pushed builds/aftab-dev.fwsc"
     fi

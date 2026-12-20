@@ -12,8 +12,10 @@ cp "$OUT" "$HERE/releases/aftab.fwsc"
 cp "$OUT" "$HERE/docs/aftab.fwsc"
 cp "$OUT" "/tmp/aftab-$VER.fwsc"
 awk -v v="$VER" '/^## /{p=index($0,"## " v " ")==1; next} p' "$HERE/CHANGELOG.md" > /tmp/aftab-notes.md
+git -C "$HERE" config user.name  >/dev/null || git -C "$HERE" config user.name  "saeen007"      # git needs an identity to commit
+git -C "$HERE" config user.email >/dev/null || git -C "$HERE" config user.email "saeen007@users.noreply.github.com"
 git -C "$HERE" add releases docs
-git -C "$HERE" commit -qm "Release $VER" || true
+git -C "$HERE" diff --cached --quiet || git -C "$HERE" commit -qm "Release $VER"
 git -C "$HERE" push -q
 if command -v gh >/dev/null && gh auth status >/dev/null 2>&1; then
   gh release create "v$VER" "/tmp/aftab-$VER.fwsc#aftab-$VER.fwsc" --title "AFTAB $VER" --notes-file /tmp/aftab-notes.md --target main \
