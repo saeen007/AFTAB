@@ -5,6 +5,10 @@ Work in progress is listed under **Unreleased** until a version is cut.
 
 ## Unreleased
 
+_Nothing yet._
+
+## 1.0.2 - 2026-12-20
+
 ### Changed
 - Package details (author, licence GPL-3.0, description, repository and install page) now describe AFTAB.
 
