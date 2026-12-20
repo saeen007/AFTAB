@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AFTAB cheat sheet</title>
+<style>
+@page{size:A4;margin:12mm}
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:#2b2118;font:12.5px/1.4 "Helvetica Neue",Arial,sans-serif}
+main{max-width:800px;margin:0 auto;padding:18px}
+header{display:flex;align-items:baseline;justify-content:space-between;border-bottom:3px solid #f2a31a;padding-bottom:6px;margin-bottom:10px}
+h1{margin:0;font-size:30px;letter-spacing:.08em}
+header span{color:#7a5f45}
+h2{margin:12px 0 4px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#b4521a}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:0 22px}
+table{width:100%;border-collapse:collapse}
+td{padding:2px 0;vertical-align:top;border-bottom:1px solid #f0e4d2}
+td:first-child{width:34%;font-weight:700;white-space:nowrap;padding-right:8px}
+.note{color:#7a5f45;font-size:11.5px;margin-top:8px}
+footer{margin-top:12px;border-top:1px solid #e3d2bb;padding-top:6px;color:#7a5f45;font-size:11px}
+</style></head><body><main>
+<header><h1>AFTAB</h1><span>cheat sheet &middot; custom firmware for the M-VAVE FM-1</span></header>
+<div class="cols"><div>
+<h2>Getting around</h2><table>
+<tr><td>HOME</td><td>From the lanes page: the selected lane. From any other page: back to the lanes page (ROWS).</td></tr>
+<tr><td>ROWS: SELECT</td><td>Move between lanes A, B, C, D.</td></tr>
+<tr><td>ROWS: K1 to K4</td><td>LEVEL of lane A, B, C, D.</td></tr>
+<tr><td>ROWS: ALGO</td><td>Lane C engine: FM or DRONE (shown by the small switch on lane C).</td></tr>
+<tr><td>EDIT</td><td>Next page of the lane: synth OSC, FILTER, PWM, UNISON.</td></tr>
+<tr><td>PRESET</td><td>Choose a sound. SAVE stores it.</td></tr>
+<tr><td>OCT- / OCT+</td><td>Keyboard octave.</td></tr>
+</table>
+<h2>Lanes</h2><table>
+<tr><td>A &middot; Synth</td><td>Saw, square, sub, noise. Filter, envelope, LFO. 128 sounds.</td></tr>
+<tr><td>B &middot; FM</td><td>4-operator FM. 32 sounds, slots 17 to 32 are yours.</td></tr>
+<tr><td>C &middot; FM or Drone</td><td>A second FM voice, or a harmonic drone.</td></tr>
+<tr><td>D &middot; Drums</td><td>KICK SNR CLP CH OH LT MT HT RIM COW CRSH on the first 11 keys.</td></tr>
+</table>
+<h2>Synth pages</h2><table>
+<tr><td>ENV</td><td>ATTACK, DECAY, SUSTAIN, RELEASE. Filter ENV amount is on the FILTER page (50 = none).</td></tr>
+<tr><td>LFO</td><td>Page 2: FILTER, PITCH and DETUNE depth.</td></tr>
+<tr><td>UNISON</td><td>MODE (MONO, POLY 4, UNISON), VOICES 2 to 7, DETUNE.</td></tr>
+<tr><td>GLO</td><td>MODE, LEGATO, GLIDE, TEMPO (40 to 240, kept when the sound changes).</td></tr>
+<tr><td>FX</td><td>Tap again for the next effect: reverb, delay, chorus, distortion, EQ. ALGO picks the type.</td></tr>
+<tr><td>ARP</td><td>Arpeggiator: rate, gate, octaves, chance, chords.</td></tr>
+</table>
+</div><div>
+<h2>Sequencer</h2><table>
+<tr><td>REC</td><td>Record the selected lane (count-in first). Long press clears the lane.</td></tr>
+<tr><td>PLAY</td><td>Starts and stops every lane together, and stops the drone. Long press clears all.</td></tr>
+<tr><td>SEQ page 1</td><td>STEP, NOTE, CLR NOTE, FLAG. The piano roll shows the notes.</td></tr>
+<tr><td>SEQ page 2</td><td>SWING, LENGTH (up to 64 steps), MUTE, PATTERN.</td></tr>
+<tr><td>SEQ page 3</td><td>ALL PAT, BAR, RANDOM.</td></tr>
+</table>
+<h2>Drone (lane C)</h2><table>
+<tr><td>Keys</td><td>Set the root note; the drone keeps sounding.</td></tr>
+<tr><td>PLAY or the DRONE switch</td><td>Stop it.</td></tr>
+<tr><td>SOUND</td><td>WAVE, TILT, ODD/EVEN, PARTIALS.</td></tr>
+<tr><td>STRINGS</td><td>INTERVAL, STRING 3, SPREAD, DRIFT.</td></tr>
+<tr><td>FILTER</td><td>TONE, RESO, VOWEL, FLT LFO.</td></tr>
+<tr><td>SPACE</td><td>WIDTH, GLIDE, FADE, DRONE on/off.</td></tr>
+</table>
+<h2>Quick recipes</h2><table>
+<tr><td>Supersaw pad</td><td>Synth lane, EDIT to UNISON, MODE UNISON, VOICES 5, DETUNE about 50, chorus on.</td></tr>
+<tr><td>Four-lane loop</td><td>REC each lane in turn, then PLAY. Bring lanes in and out with the ROWS level knobs.</td></tr>
+<tr><td>Swing</td><td>SEQ page 2, turn SWING, per lane.</td></tr>
+<tr><td>Check the load</td><td>RESOURCES page: CPU history, peak, XRUNS, CORE 2 status.</td></tr>
+</table>
+<p class="note">Back up your stock firmware before flashing, and flash an older unit first.</p>
+</div></div>
+<footer>AFTAB 1.0 &middot; github.com/saeen007/AFTAB &middot; built on fm1-base by Charles Vestal (MPL-2.0) &middot; GPL-3.0</footer>
+</main></body></html>
