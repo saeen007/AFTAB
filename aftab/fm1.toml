@@ -10,7 +10,8 @@ author = "Junaid Syed"
 description = "A groovebox for the FM-1: a synth with 2 to 7 voice unison, two FM lanes or FM and a harmonic drone, synthesised drums, a piano roll sequencer, arpeggiator and FX."
 repo = "https://github.com/saeen007/AFTAB"
 install = "https://saeen007.github.io/AFTAB/"
-tags = ["groove", "synth"]
+tags = ["groovebox", "synth", "fm", "sequencer"]
+screenshot = "screenshot.png"
 
 ble = true                     # Bluetooth MIDI
 ble_stack = "own"              # Optimist's own Bluetooth stack (bt/), no JieLi library
