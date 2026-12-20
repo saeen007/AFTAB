@@ -1,0 +1,99 @@
+wait 500
+tap HOME
+wait 300
+spin PRESET 1
+wait 150
+shot p00.png
+wait 80
+shot p00.png
+wait 50
+spin PRESET 1
+wait 150
+shot p01.png
+wait 80
+shot p01.png
+wait 50
+spin PRESET 1
+wait 150
+shot p02.png
+wait 80
+shot p02.png
+wait 50
+spin PRESET 1
+wait 150
+shot p03.png
+wait 80
+shot p03.png
+wait 50
+spin PRESET 1
+wait 150
+shot p04.png
+wait 80
+shot p04.png
+wait 50
+spin PRESET 1
+wait 150
+shot p05.png
+wait 80
+shot p05.png
+wait 50
+spin PRESET 1
+wait 150
+shot p06.png
+wait 80
+shot p06.png
+wait 50
+spin PRESET 1
+wait 150
+shot p07.png
+wait 80
+shot p07.png
+wait 50
+spin PRESET 1
+wait 150
+shot p08.png
+wait 80
+shot p08.png
+wait 50
+spin PRESET 1
+wait 150
+shot p09.png
+wait 80
+shot p09.png
+wait 50
+spin PRESET 1
+wait 150
+shot p10.png
+wait 80
+shot p10.png
+wait 50
+spin PRESET 1
+wait 150
+shot p11.png
+wait 80
+shot p11.png
+wait 50
+spin PRESET 1
+wait 150
+shot p12.png
+wait 80
+shot p12.png
+wait 50
+spin PRESET 1
+wait 150
+shot p13.png
+wait 80
+shot p13.png
+wait 50
+spin PRESET 1
+wait 150
+shot p14.png
+wait 80
+shot p14.png
+wait 50
+spin PRESET 1
+wait 150
+shot p15.png
+wait 80
+shot p15.png
+wait 50

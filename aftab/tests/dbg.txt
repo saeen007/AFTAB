@@ -1,11 +1,76 @@
-wait 4500
-wav dbg.wav
-key 3 down
 wait 500
+tap HOME
+wait 300
+tap EDIT
+wait 200
+tap EDIT
+wait 200
+tap EDIT
+wait 200
+tap EDIT
+wait 300
+spin K1 1
+wait 150
+spin K1 1
+wait 150
+spin K2 1
+wait 150
+spin K3 15
+wait 200
+tap HOME
+wait 300
+tap OCT-
+wait 200
+tap REC
+wait 300
+wait 2300
+key 0 down
+wait 150
+key 0 up
+wait 100
+key 0 down
+wait 150
+key 0 up
+wait 100
+key 3 down
+wait 150
 key 3 up
-wait 200
-midi 7F3C9009
-wait 600
-midi 003C8008
-wait 200
+wait 100
+key 5 down
+wait 150
+key 5 up
+wait 100
+key 0 down
+wait 150
+key 0 up
+wait 100
+key 7 down
+wait 150
+key 7 up
+wait 100
+key 10 down
+wait 150
+key 10 up
+wait 100
+key 5 down
+wait 150
+key 5 up
+wait 100
+wait 300
+tap REC
+wait 400
+tap SEQ
+wait 400
+shot d1.png
+wait 90
+shot d1.png
+wait 60
+tap PLAY
+wait 1500
+shot d2.png
+wait 90
+shot d2.png
+wait 100
+wav t.wav
+wait 3000
 wavstop

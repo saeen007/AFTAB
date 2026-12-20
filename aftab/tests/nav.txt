@@ -1,0 +1,41 @@
+wait 500
+tap HOME
+wait 300
+tap HOME
+wait 300
+shot n0.png
+wait 80
+shot n0.png
+wait 50
+tap HOME
+wait 300
+tap SEQ
+wait 300
+spin SELECT 1
+wait 300
+spin K2 48
+wait 300
+tap HOME
+wait 300
+shot n1.png
+wait 80
+shot n1.png
+wait 50
+tap HOME
+wait 300
+shot n2.png
+wait 80
+shot n2.png
+wait 50
+spin SELECT 1
+wait 300
+shot n3.png
+wait 80
+shot n3.png
+wait 50
+tap HOME
+wait 300
+shot n4.png
+wait 80
+shot n4.png
+wait 50

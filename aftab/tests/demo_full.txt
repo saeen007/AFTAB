@@ -1,0 +1,414 @@
+wait 500
+tap HOME
+wait 300
+tap EDIT
+wait 200
+tap EDIT
+wait 200
+tap EDIT
+wait 200
+tap EDIT
+wait 300
+spin K1 1
+wait 150
+spin K1 1
+wait 150
+spin K2 1
+wait 150
+spin K3 15
+wait 200
+tap HOME
+wait 300
+tap OCT-
+wait 200
+tap REC
+wait 300
+wait 2300
+key 0 down
+wait 150
+key 0 up
+wait 100
+key 0 down
+wait 150
+key 0 up
+wait 100
+key 3 down
+wait 150
+key 3 up
+wait 100
+key 5 down
+wait 150
+key 5 up
+wait 100
+key 0 down
+wait 150
+key 0 up
+wait 100
+key 7 down
+wait 150
+key 7 up
+wait 100
+key 10 down
+wait 150
+key 10 up
+wait 100
+key 5 down
+wait 150
+key 5 up
+wait 100
+wait 300
+tap REC
+wait 400
+tap HOME
+wait 300
+spin SELECT 1
+wait 250
+spin SELECT 1
+wait 250
+spin SELECT 1
+wait 250
+tap HOME
+wait 300
+tap REC
+wait 300
+wait 2300
+key 0 down
+wait 120
+key 0 up
+wait 130
+key 3 down
+wait 120
+key 3 up
+wait 130
+key 1 down
+wait 120
+key 1 up
+wait 130
+key 3 down
+wait 120
+key 3 up
+wait 130
+key 0 down
+wait 120
+key 0 up
+wait 130
+key 3 down
+wait 120
+key 3 up
+wait 130
+key 1 down
+wait 120
+key 1 up
+wait 130
+key 3 down
+wait 120
+key 3 up
+wait 130
+wait 300
+tap REC
+wait 400
+wait 200
+wav demo.wav
+wait 21000
+tap HOME
+shot f000.png
+wait 100
+shot f001.png
+wait 100
+shot f002.png
+wait 100
+tap HOME
+shot f003.png
+wait 100
+shot f004.png
+wait 100
+shot f005.png
+wait 100
+shot f006.png
+wait 100
+shot f007.png
+wait 100
+shot f008.png
+wait 100
+shot f009.png
+wait 100
+shot f010.png
+wait 100
+shot f011.png
+wait 100
+shot f012.png
+wait 100
+shot f013.png
+wait 100
+shot f014.png
+wait 100
+shot f015.png
+wait 100
+shot f016.png
+wait 100
+shot f017.png
+wait 100
+shot f018.png
+wait 100
+shot f019.png
+wait 100
+shot f020.png
+wait 100
+shot f021.png
+wait 100
+shot f022.png
+wait 100
+shot f023.png
+wait 100
+shot f024.png
+wait 100
+spin SELECT -1
+shot f025.png
+wait 100
+shot f026.png
+wait 100
+shot f027.png
+wait 100
+spin SELECT -1
+shot f028.png
+wait 100
+shot f029.png
+wait 100
+shot f030.png
+wait 100
+spin SELECT -1
+shot f031.png
+wait 100
+shot f032.png
+wait 100
+shot f033.png
+wait 100
+shot f034.png
+wait 100
+shot f035.png
+wait 100
+shot f036.png
+wait 100
+shot f037.png
+wait 100
+shot f038.png
+wait 100
+shot f039.png
+wait 100
+shot f040.png
+wait 100
+shot f041.png
+wait 100
+shot f042.png
+wait 100
+shot f043.png
+wait 100
+shot f044.png
+wait 100
+tap HOME
+shot f045.png
+wait 100
+shot f046.png
+wait 100
+shot f047.png
+wait 100
+shot f048.png
+wait 100
+shot f049.png
+wait 100
+shot f050.png
+wait 100
+shot f051.png
+wait 100
+shot f052.png
+wait 100
+shot f053.png
+wait 100
+shot f054.png
+wait 100
+tap EDIT
+shot f055.png
+wait 100
+shot f056.png
+wait 100
+shot f057.png
+wait 100
+tap EDIT
+shot f058.png
+wait 100
+shot f059.png
+wait 100
+shot f060.png
+wait 100
+tap EDIT
+shot f061.png
+wait 100
+shot f062.png
+wait 100
+shot f063.png
+wait 100
+tap EDIT
+shot f064.png
+wait 100
+shot f065.png
+wait 100
+shot f066.png
+wait 100
+shot f067.png
+wait 100
+shot f068.png
+wait 100
+shot f069.png
+wait 100
+spin K3 1
+shot f070.png
+wait 100
+shot f071.png
+wait 100
+spin K3 1
+shot f072.png
+wait 100
+shot f073.png
+wait 100
+spin K3 1
+shot f074.png
+wait 100
+shot f075.png
+wait 100
+spin K3 1
+shot f076.png
+wait 100
+shot f077.png
+wait 100
+spin K3 1
+shot f078.png
+wait 100
+shot f079.png
+wait 100
+spin K3 1
+shot f080.png
+wait 100
+shot f081.png
+wait 100
+spin K3 1
+shot f082.png
+wait 100
+shot f083.png
+wait 100
+spin K3 1
+shot f084.png
+wait 100
+shot f085.png
+wait 100
+spin K3 1
+shot f086.png
+wait 100
+shot f087.png
+wait 100
+spin K3 1
+shot f088.png
+wait 100
+shot f089.png
+wait 100
+spin K3 1
+shot f090.png
+wait 100
+shot f091.png
+wait 100
+spin K3 1
+shot f092.png
+wait 100
+shot f093.png
+wait 100
+spin K3 1
+shot f094.png
+wait 100
+shot f095.png
+wait 100
+spin K3 1
+shot f096.png
+wait 100
+shot f097.png
+wait 100
+spin K3 1
+shot f098.png
+wait 100
+shot f099.png
+wait 100
+spin K3 1
+shot f100.png
+wait 100
+shot f101.png
+wait 100
+spin K3 1
+shot f102.png
+wait 100
+shot f103.png
+wait 100
+spin K3 1
+shot f104.png
+wait 100
+shot f105.png
+wait 100
+spin K3 1
+shot f106.png
+wait 100
+shot f107.png
+wait 100
+spin K3 1
+shot f108.png
+wait 100
+shot f109.png
+wait 100
+spin K3 1
+shot f110.png
+wait 100
+shot f111.png
+wait 100
+spin K3 1
+shot f112.png
+wait 100
+shot f113.png
+wait 100
+spin K3 1
+shot f114.png
+wait 100
+shot f115.png
+wait 100
+spin K3 1
+shot f116.png
+wait 100
+shot f117.png
+wait 100
+spin K3 1
+shot f118.png
+wait 100
+shot f119.png
+wait 100
+spin K3 1
+shot f120.png
+wait 100
+shot f121.png
+wait 100
+spin K3 1
+shot f122.png
+wait 100
+shot f123.png
+wait 100
+spin K3 1
+shot f124.png
+wait 100
+shot f125.png
+wait 100
+shot f126.png
+wait 100
+shot f127.png
+wait 100
+shot f128.png
+wait 100
+shot f129.png
+wait 100
+shot f130.png
+wait 100
+wait 6000
+wavstop

@@ -5,7 +5,9 @@ Work in progress is listed under **Unreleased** until a version is cut.
 
 ## Unreleased
 
-_Nothing yet._
+### Changed
+- Both FM lanes now render on the chip's second core, which has been mostly idle since the second synth row was removed. This moves work off the main core to ease CPU spikes with poly chords, FM and drums together. The sound is unchanged.
+
 
 ## 1.0.0 - 2026-12-20
 

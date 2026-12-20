@@ -1,0 +1,451 @@
+wait 500
+tap HOME
+wait 400
+shot dbg00.png
+wait 60
+shot dbg00.png
+wait 40
+spin PRESET 1
+wait 250
+spin PRESET 1
+wait 250
+spin PRESET 1
+wait 250
+spin PRESET 1
+wait 250
+spin PRESET 1
+wait 250
+spin PRESET 1
+wait 250
+spin PRESET 1
+wait 250
+spin PRESET 1
+wait 250
+spin PRESET 1
+wait 250
+spin PRESET 1
+wait 250
+spin PRESET 1
+wait 250
+spin PRESET 1
+wait 250
+spin PRESET 1
+wait 250
+spin PRESET 1
+wait 250
+spin PRESET 1
+wait 250
+spin PRESET 1
+wait 250
+spin PRESET 1
+wait 250
+spin PRESET 1
+wait 250
+spin PRESET 1
+wait 250
+spin PRESET 1
+wait 250
+spin PRESET 1
+wait 250
+spin PRESET 1
+wait 250
+spin PRESET 1
+wait 250
+spin PRESET 1
+wait 250
+spin PRESET 1
+wait 250
+spin PRESET 1
+wait 250
+spin PRESET 1
+wait 250
+spin PRESET 1
+wait 250
+spin PRESET 1
+wait 250
+spin PRESET 1
+wait 250
+spin PRESET 1
+wait 250
+spin PRESET 1
+wait 250
+spin PRESET 1
+wait 250
+spin PRESET 1
+wait 250
+spin PRESET 1
+wait 250
+spin PRESET 1
+wait 250
+spin PRESET 1
+wait 250
+spin PRESET 1
+wait 250
+spin PRESET 1
+wait 250
+spin PRESET 1
+wait 250
+tap GLO
+wait 300
+spin K4 -30
+wait 300
+tap HOME
+wait 400
+shot dbg01.png
+wait 60
+shot dbg01.png
+wait 40
+shot chill_t.png
+wait 100
+tap FX
+wait 300
+spin ALGO 1
+wait 300
+shot dbg02.png
+wait 60
+shot dbg02.png
+wait 40
+spin K1 20
+wait 200
+spin K3 20
+wait 200
+spin K4 22
+wait 200
+tap FX
+wait 300
+spin ALGO 1
+wait 300
+shot dbg03.png
+wait 60
+shot dbg03.png
+wait 40
+spin K4 12
+wait 200
+tap FX
+wait 300
+spin ALGO 1
+wait 300
+shot dbg04.png
+wait 60
+shot dbg04.png
+wait 40
+tap HOME
+wait 400
+shot dbg05.png
+wait 60
+shot dbg05.png
+wait 40
+tap HOME
+wait 400
+shot dbg06.png
+wait 60
+shot dbg06.png
+wait 40
+tap HOME
+wait 400
+shot dbg07.png
+wait 60
+shot dbg07.png
+wait 40
+tap SEQ
+wait 400
+spin SELECT 1
+wait 300
+shot dbg08.png
+wait 60
+shot dbg08.png
+wait 40
+spin K2 48
+wait 300
+tap HOME
+wait 400
+shot dbg09.png
+wait 60
+shot dbg09.png
+wait 40
+tap REC
+wait 300
+wait 2967
+key 9 down
+key 12 down
+key 16 down
+wait 2303
+key 9 up
+key 12 up
+key 16 up
+wait 363
+key 5 down
+key 9 down
+key 12 down
+wait 2303
+key 5 up
+key 9 up
+key 12 up
+wait 363
+key 4 down
+key 7 down
+key 12 down
+wait 2303
+key 4 up
+key 7 up
+key 12 up
+wait 363
+key 2 down
+key 7 down
+key 11 down
+wait 2303
+key 2 up
+key 7 up
+key 11 up
+wait 563
+tap REC
+wait 400
+tap HOME
+wait 400
+shot dbg10.png
+wait 60
+shot dbg10.png
+wait 40
+spin SELECT 1
+wait 300
+shot dbg11.png
+wait 60
+shot dbg11.png
+wait 40
+tap HOME
+wait 400
+shot dbg12.png
+wait 60
+shot dbg12.png
+wait 40
+spin K3 10
+wait 200
+spin K4 14
+wait 200
+tap SEQ
+wait 400
+spin SELECT 1
+wait 300
+shot dbg13.png
+wait 60
+shot dbg13.png
+wait 40
+spin K2 48
+wait 300
+tap HOME
+wait 400
+shot dbg14.png
+wait 60
+shot dbg14.png
+wait 40
+tap REC
+wait 300
+wait 2967
+key 21 down
+wait 470
+key 21 up
+wait 197
+key 19 down
+wait 303
+key 19 up
+wait 363
+key 16 down
+wait 637
+key 16 up
+wait 697
+key 21 down
+wait 470
+key 21 up
+wait 197
+key 17 down
+wait 303
+key 17 up
+wait 363
+key 21 down
+wait 637
+key 21 up
+wait 697
+key 24 down
+wait 470
+key 24 up
+wait 197
+key 19 down
+wait 303
+key 19 up
+wait 363
+key 16 down
+wait 637
+key 16 up
+wait 697
+key 19 down
+wait 470
+key 19 up
+wait 197
+key 23 down
+wait 303
+key 23 up
+wait 363
+key 19 down
+wait 637
+key 19 up
+wait 30
+key 16 down
+wait 303
+key 16 up
+wait 563
+tap REC
+wait 400
+tap HOME
+wait 400
+shot dbg15.png
+wait 60
+shot dbg15.png
+wait 40
+spin SELECT 1
+wait 300
+shot dbg16.png
+wait 60
+shot dbg16.png
+wait 40
+spin ALGO 1
+wait 300
+shot dbg17.png
+wait 60
+shot dbg17.png
+wait 40
+tap HOME
+wait 400
+shot dbg18.png
+wait 60
+shot dbg18.png
+wait 40
+spin PRESET 1
+wait 250
+spin PRESET 1
+wait 250
+tap OCT-
+wait 200
+tap SEQ
+wait 400
+spin SELECT 1
+wait 300
+shot dbg19.png
+wait 60
+shot dbg19.png
+wait 40
+spin K2 48
+wait 300
+tap HOME
+wait 400
+shot dbg20.png
+wait 60
+shot dbg20.png
+wait 40
+tap REC
+wait 300
+wait 2967
+key 9 down
+wait 970
+key 9 up
+wait 363
+key 9 down
+wait 970
+key 9 up
+wait 363
+key 5 down
+wait 970
+key 5 up
+wait 363
+key 5 down
+wait 970
+key 5 up
+wait 363
+key 0 down
+wait 970
+key 0 up
+wait 363
+key 0 down
+wait 970
+key 0 up
+wait 363
+key 7 down
+wait 970
+key 7 up
+wait 363
+key 7 down
+wait 970
+key 7 up
+wait 563
+tap REC
+wait 400
+tap HOME
+wait 400
+shot dbg21.png
+wait 60
+shot dbg21.png
+wait 40
+spin SELECT 1
+wait 300
+shot dbg22.png
+wait 60
+shot dbg22.png
+wait 40
+tap HOME
+wait 400
+shot dbg23.png
+wait 60
+shot dbg23.png
+wait 40
+tap REC
+wait 300
+wait 2967
+key 0 down
+wait 137
+key 0 up
+wait 197
+key 3 down
+wait 137
+key 3 up
+wait 197
+key 1 down
+wait 137
+key 1 up
+wait 197
+key 3 down
+wait 137
+key 3 up
+wait 530
+key 3 down
+wait 137
+key 3 up
+wait 30
+key 0 down
+wait 137
+key 0 up
+wait 30
+key 1 down
+wait 137
+key 1 up
+wait 197
+key 3 down
+wait 137
+key 3 up
+wait 397
+tap REC
+wait 400
+tap HOME
+wait 400
+shot dbg24.png
+wait 60
+shot dbg24.png
+wait 40
+spin K4 -12
+wait 200
+spin SELECT -1
+wait 300
+spin SELECT -1
+wait 300
+spin SELECT -1
+wait 300
+shot chill_rows.png
+wait 100

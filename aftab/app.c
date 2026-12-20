@@ -386,8 +386,17 @@ static void core2_job(uint32_t arg)
 {
     (void)arg;
     const int n = jp.n;
-    {                                                   /* (the old second synth is gone: nothing to add here) */
-        for (int i = 0; i < n; i++) jb.dl[i] = jb.dr[i] = jb.sd[i] = jb.sr[i] = 0.0f;
+    static float c2s[APP_BLOCK];
+    for (int i = 0; i < n; i++) jb.dl[i] = jb.dr[i] = jb.sd[i] = jb.sr[i] = 0.0f;
+    for (int k = 0; k < 2; k++) {                       /* the FM engines (lane B, and lane C when it is FM) run here: this core has the room */
+        FmI *fe = &fmi[k];
+        if (k == 1 && !lane_c_fm) continue;
+        const float lv = (float)(k ? fe->lvl : fmst.lvl) / 100.0f * row_acc[k ? 1 : 3], sd = (float)fe->p.dl / 100.0f, sr = (float)fe->p.rv / 100.0f;
+        fm_render(fe, c2s, n);
+        for (int i = 0; i < n; i++) {
+            const float x = c2s[i] * lv;
+            jb.dl[i] += x; jb.dr[i] += x; jb.sd[i] += x * sd; jb.sr[i] += x * sr;
+        }
     }
     if (jp_pn > 0) fx_space(pdbus, prbus, wetl, wetr, jp_pn, jp.rv, jp.dl, jp.sl, jp.sr);     /* the delay and reverb: the last block's sends */
 }
@@ -430,7 +439,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     arp_block((int)n);
     ci_block((int)n);
     for (uint32_t i = 0; i < n; i++) buf[i] = byp[i] = dryl[i] = dryr[i] = dbus[i] = rbus[i] = tmp[i] = 0.0f;
-    /* the work is split over the chip's two cores: the second takes engine B (voices, its own FX) and the shared delay and
+    /* the work is split over the chip's two cores: the second takes the FM engines and the shared delay and
      * reverb (working on the block before this one: the echoes and the room are one block, 6 ms, late, which nobody hears) */
     jp.n = (int)n; jp.bon = 0;
     for (int i = 0; i < 8; i++) jp.rv[i] = rowset[0].rv[i];
@@ -453,16 +462,6 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     drum_render(tmp, byp, (int)n);                      /* the drums: dry, and each sound's send to both */
     {   const float dsd = (float)drm.ds / 100.0f, dsr = (float)drm.lvl[1] / 100.0f;             /* the drums' sends: to the delay, to the reverb */
         for (uint32_t i = 0; i < n; i++) { dryl[i] += byp[i]; dryr[i] += byp[i]; dbus[i] += tmp[i] * dsd; rbus[i] += tmp[i] * dsr; } }
-    for (int k = 0; k < 2; k++) {                       /* the FM engines (lane B, and lane C when it is set to FM): level, and their own sends to the shared delay and reverb */
-        FmI *fe = &fmi[k];
-        if (k == 1 && !lane_c_fm) continue;
-        const float lv = (float)(k ? fe->lvl : fmst.lvl) / 100.0f * row_acc[k ? 1 : 3], sd = (float)fe->p.dl / 100.0f, sr = (float)fe->p.rv / 100.0f;
-        fm_render(fe, rowb, (int)n);
-        for (uint32_t i = 0; i < n; i++) {
-            float x = rowb[i] * lv;
-            buf[i] += x; dryl[i] += x; dryr[i] += x; dbus[i] += x * sd; rbus[i] += x * sr;
-        }
-    }
     if (!lane_c_fm && dn_active()) {                    /* the drone: its level and sends */
         const float lv = (float)dn_p[DN_LVL] / 100.0f, sd = (float)dn_p[DN_DL] / 100.0f, sr = (float)dn_p[DN_RV] / 100.0f;
         static float rowr[APP_BLOCK];
@@ -2117,7 +2116,7 @@ static void gfx_res(void)
     cv_text(2, 80, &FONT_XS, t, now > 85 ? RGB(255, 90, 60) : C_WHITE);
     t[0] = 0; cat(t, "POOL "); num((int)(pool / 1024u), u); cat(t, u); cat(t, " OF 336 KB   RAM ~"); num((int)(ram_bytes() / 1024u), u); cat(t, u); cat(t, " KB");
     cv_text(2, 94, &FONT_XS, t, C_GRAY);
-    t[0] = 0; cat(t, "VOICES "); num(voices_now(), u); cat(t, u); cat(t, " OF 23   CORE 2 ");
+    t[0] = 0; cat(t, "VOICES "); num(voices_now(), u); cat(t, u); cat(t, " OF "); num(NROW * NVOICE + NDRUM + FM_NV, u); cat(t, u); cat(t, "   CORE 2 ");
     if (plat_cpu2_on()) { cat(t, "ON STK "); num((int)plat_cpu2_stack(), u); cat(t, u); } else cat(t, plat_cpu2_gave_up() ? "FAILED" : "OFF");
     cv_text(2, 108, &FONT_XS, t, C_GRAY);
     cv_blit(0, 26);

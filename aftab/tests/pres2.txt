@@ -1,0 +1,167 @@
+wait 500
+tap HOME
+wait 300
+spin PRESET 1
+wait 100
+spin PRESET 1
+wait 100
+spin PRESET 1
+wait 100
+spin PRESET 1
+wait 100
+spin PRESET 1
+wait 100
+spin PRESET 1
+wait 100
+spin PRESET 1
+wait 100
+spin PRESET 1
+wait 100
+spin PRESET 1
+wait 100
+spin PRESET 1
+wait 100
+spin PRESET 1
+wait 100
+spin PRESET 1
+wait 100
+spin PRESET 1
+wait 100
+spin PRESET 1
+wait 100
+spin PRESET 1
+wait 100
+spin PRESET 1
+wait 100
+spin PRESET 1
+wait 100
+spin PRESET 1
+wait 100
+spin PRESET 1
+wait 100
+spin PRESET 1
+wait 100
+spin PRESET 1
+wait 100
+spin PRESET 1
+wait 100
+spin PRESET 1
+wait 100
+spin PRESET 1
+wait 100
+spin PRESET 1
+wait 100
+spin PRESET 1
+wait 100
+spin PRESET 1
+wait 100
+spin PRESET 1
+wait 100
+spin PRESET 1
+wait 100
+shot n28.png
+wait 80
+shot n28.png
+wait 40
+spin PRESET 1
+wait 100
+shot n29.png
+wait 80
+shot n29.png
+wait 40
+spin PRESET 1
+wait 100
+shot n30.png
+wait 80
+shot n30.png
+wait 40
+spin PRESET 1
+wait 100
+shot n31.png
+wait 80
+shot n31.png
+wait 40
+spin PRESET 1
+wait 100
+shot n32.png
+wait 80
+shot n32.png
+wait 40
+spin PRESET 1
+wait 100
+shot n33.png
+wait 80
+shot n33.png
+wait 40
+spin PRESET 1
+wait 100
+shot n34.png
+wait 80
+shot n34.png
+wait 40
+spin PRESET 1
+wait 100
+shot n35.png
+wait 80
+shot n35.png
+wait 40
+spin PRESET 1
+wait 100
+shot n36.png
+wait 80
+shot n36.png
+wait 40
+spin PRESET 1
+wait 100
+shot n37.png
+wait 80
+shot n37.png
+wait 40
+spin PRESET 1
+wait 100
+shot n38.png
+wait 80
+shot n38.png
+wait 40
+spin PRESET 1
+wait 100
+shot n39.png
+wait 80
+shot n39.png
+wait 40
+spin PRESET 1
+wait 100
+shot n40.png
+wait 80
+shot n40.png
+wait 40
+spin PRESET 1
+wait 100
+shot n41.png
+wait 80
+shot n41.png
+wait 40
+spin PRESET 1
+wait 100
+shot n42.png
+wait 80
+shot n42.png
+wait 40
+spin PRESET 1
+wait 100
+shot n43.png
+wait 80
+shot n43.png
+wait 40
+spin PRESET 1
+wait 100
+shot n44.png
+wait 80
+shot n44.png
+wait 40
+spin PRESET 1
+wait 100
+shot n45.png
+wait 80
+shot n45.png
+wait 40

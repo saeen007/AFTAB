@@ -1,0 +1,276 @@
+wait 500
+tap HOME
+wait 400
+spin PRESET 1
+wait 300
+spin PRESET 1
+wait 300
+spin PRESET 1
+wait 300
+spin PRESET 1
+wait 300
+spin PRESET 1
+wait 300
+spin PRESET 1
+wait 300
+spin PRESET 1
+wait 300
+spin PRESET 1
+wait 300
+spin PRESET 1
+wait 300
+spin PRESET 1
+wait 300
+spin PRESET 1
+wait 300
+spin PRESET 1
+wait 300
+spin PRESET 1
+wait 300
+spin PRESET 1
+wait 300
+spin PRESET 1
+wait 300
+spin PRESET 1
+wait 300
+spin PRESET 1
+wait 300
+tap HOME
+wait 400
+spin SELECT 1
+wait 300
+tap HOME
+wait 400
+spin PRESET 1
+wait 300
+spin PRESET 1
+wait 300
+tap OCT-
+wait 200
+tap REC
+wait 300
+wait 2300
+key 9 down
+wait 70
+key 9 up
+wait 55
+key 9 down
+wait 70
+key 9 up
+wait 55
+key 21 down
+wait 70
+key 21 up
+wait 55
+key 9 down
+wait 70
+key 9 up
+wait 55
+key 9 down
+wait 70
+key 9 up
+wait 55
+key 9 down
+wait 70
+key 9 up
+wait 55
+key 21 down
+wait 70
+key 21 up
+wait 55
+key 9 down
+wait 70
+key 9 up
+wait 55
+key 9 down
+wait 70
+key 9 up
+wait 55
+key 9 down
+wait 70
+key 9 up
+wait 55
+key 21 down
+wait 70
+key 21 up
+wait 55
+key 9 down
+wait 70
+key 9 up
+wait 55
+key 9 down
+wait 70
+key 9 up
+wait 55
+key 9 down
+wait 70
+key 9 up
+wait 55
+key 21 down
+wait 70
+key 21 up
+wait 55
+key 16 down
+wait 70
+key 16 up
+wait 55
+wait 300
+tap REC
+wait 400
+tap HOME
+wait 400
+spin SELECT 1
+wait 300
+spin ALGO 1
+wait 300
+tap HOME
+wait 400
+tap REC
+wait 300
+wait 2300
+key 9 down
+wait 70
+key 9 up
+wait 55
+key 16 down
+wait 70
+key 16 up
+wait 55
+key 12 down
+wait 70
+key 12 up
+wait 55
+key 16 down
+wait 70
+key 16 up
+wait 55
+key 9 down
+wait 70
+key 9 up
+wait 55
+key 16 down
+wait 70
+key 16 up
+wait 55
+key 12 down
+wait 70
+key 12 up
+wait 55
+key 19 down
+wait 70
+key 19 up
+wait 55
+key 9 down
+wait 70
+key 9 up
+wait 55
+key 16 down
+wait 70
+key 16 up
+wait 55
+key 12 down
+wait 70
+key 12 up
+wait 55
+key 16 down
+wait 70
+key 16 up
+wait 55
+key 9 down
+wait 70
+key 9 up
+wait 55
+key 19 down
+wait 70
+key 19 up
+wait 55
+key 16 down
+wait 70
+key 16 up
+wait 55
+key 12 down
+wait 70
+key 12 up
+wait 55
+wait 300
+tap REC
+wait 400
+tap HOME
+wait 400
+spin SELECT 1
+wait 300
+tap HOME
+wait 400
+tap REC
+wait 300
+wait 2300
+key 0 down
+wait 70
+key 0 up
+wait 55
+wait 125
+key 3 down
+wait 70
+key 3 up
+wait 55
+wait 125
+key 1 down
+wait 70
+key 1 up
+wait 55
+wait 125
+key 3 down
+wait 70
+key 3 up
+wait 55
+wait 125
+key 0 down
+wait 70
+key 0 up
+wait 55
+wait 125
+key 3 down
+wait 70
+key 3 up
+wait 55
+key 0 down
+wait 70
+key 0 up
+wait 55
+key 1 down
+wait 70
+key 1 up
+wait 55
+wait 125
+key 3 down
+wait 70
+key 3 up
+wait 55
+key 3 down
+wait 70
+key 3 up
+wait 55
+wait 300
+tap REC
+wait 400
+tap HOME
+wait 400
+spin SELECT -1
+wait 300
+spin SELECT -1
+wait 300
+spin SELECT -1
+wait 300
+shot chk.png
+wait 90
+shot chk.png
+wait 100
+tap HOME
+wait 400
+shot chk2.png
+wait 90
+shot chk2.png
+wait 300
+wav m.wav
+wait 6000
+wavstop
