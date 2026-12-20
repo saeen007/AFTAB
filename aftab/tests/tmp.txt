@@ -1,0 +1,25 @@
+wait 500
+tap HOME
+wait 300
+tap GLO
+wait 300
+spin K4 -20
+wait 300
+shot t0.png
+wait 80
+shot t0.png
+wait 50
+tap HOME
+wait 300
+tap HOME
+wait 300
+spin PRESET 1
+wait 200
+spin PRESET 1
+wait 200
+tap GLO
+wait 300
+shot t1.png
+wait 80
+shot t1.png
+wait 50

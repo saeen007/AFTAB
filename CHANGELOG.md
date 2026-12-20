@@ -5,7 +5,8 @@ Work in progress is listed under **Unreleased** until a version is cut.
 
 ## Unreleased
 
-_Nothing yet._
+### Fixed
+- Changing the synth preset no longer resets the tempo to 120. The tempo stays as you set it.
 
 ## 1.0.1 - 2026-12-20
 

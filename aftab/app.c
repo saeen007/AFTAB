@@ -768,7 +768,9 @@ void app_init(void)
 
 static void load_slot(int n)                            /* PRESET encoder: switch to slot n (unsaved edits are dropped) */
 {
+    const uint8_t bpm = rowset[0].bpm;                  /* the tempo belongs to the song, not the sound: a new preset keeps it */
     ACUR = (uint8_t)n; set = APRE(n).s;
+    rowset[0].bpm = bpm;
     apply();
 }
 
