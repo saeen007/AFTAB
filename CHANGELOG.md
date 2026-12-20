@@ -5,9 +5,16 @@ Work in progress is listed under **Unreleased** until a version is cut.
 
 ## Unreleased
 
-### Changed
-- Both FM lanes now render on the chip's second core, which has been mostly idle since the second synth row was removed. This moves work off the main core to ease CPU spikes with poly chords, FM and drums together. The sound is unchanged.
+_Nothing yet._
 
+## 1.0.1 - 2026-12-20
+
+### Fixed
+- CPU spikes when poly synth chords, an FM lane and drums play together. Both FM lanes now render on the chip's second core, which has been mostly idle since the second synth row was removed. The sound is unchanged.
+
+### Changed
+- The RESOURCES page shows the right total for voices (it now counts the 7-voice synth).
+- Firmware name and description updated to describe the groovebox.
 
 ## 1.0.0 - 2026-12-20
 
