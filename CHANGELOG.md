@@ -10,6 +10,7 @@ _Nothing yet._
 ## 1.0.2 - 2026-12-20
 
 ### Changed
+- Hub card image and screenshots show the four-lane ROWS page.
 - Package tags now use the hub vocabulary (groovebox, synth, fm, sequencer) and the package carries a screenshot for its card.
 - Package details (author, licence GPL-3.0, description, repository and install page) now describe AFTAB.
 
