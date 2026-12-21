@@ -2407,6 +2407,12 @@ static void gfx_all(void)                              /* every lane's 16 patter
     }
     cv_blit(0, 26);
 }
+static int sq_tie_steps(int r, int s)                    /* how many steps a tied note lasts: to the next note, or the mark where a long one ends (the whole pattern when there is none) */
+{
+    const int L = SQLEN(r);
+    for (int d = 1; d < L; d++) { const int e = (s + d) % L; if (sq_cnt(r, e) || (sqm(r)->f[e] & 2)) return d; }
+    return L;
+}
 static void gfx_seq(void)
 {
     if (grp == 2) { gfx_all(); return; }
@@ -2452,20 +2458,25 @@ static void gfx_seq(void)
             if (s2 >= len) cv_rect(x, 0, CW - 1, H * RH, RGB(6, 6, 6));
             else if (sq_run && s2 == sq_stp[arow]) cv_rect(x, 0, CW - 1, H * RH, RGB(46, 28, 8));
         }
-        for (int s2 = base - 16 < 0 ? 0 : base - 16; s2 < base + 16 && s2 < len; s2++) {      /* the notes; one that began in the bar before can run into this one */
-            int fl = sqm(arow)->f[s2] & 3, gq = sqm(arow)->f[s2] >> 2;
-            int x0 = GX + CW * (s2 - base), w = (fl & 2) ? CW : gq ? gq * CW / 4 - 1 : CW - 1;
-            if (w < CW - 1) w = CW - 1;
-            for (int j = 0; j < SQ_POLY; j++) {
-                int o = sqm(arow)->n[s2][j];
-                if (!o || o < lo || o >= lo + H) continue;
-                int y = (H - 1 - (o - lo)) * RH, xa = x0, xb = x0 + w;
-                if (xa < GX) xa = GX;
-                if (xb > 240) xb = 240;
-                if (xb <= xa) continue;
-                uint16_t c = (fl & 1) ? C_WHITE : C_HI;
-                cv_rect(xa, y, xb - xa, RH - 1, c);
-                if (x0 >= GX) cv_rect(x0, y, 2, RH - 1, (fl & 1) ? C_WHITE : RGB(255, 225, 140));      /* where it starts */
+        for (int s2 = 0; s2 < len; s2++) {                  /* the notes; one can begin in an earlier bar, or before the loop point, and run into this one */
+            if (!sq_cnt(arow, s2)) continue;
+            const int fl = sqm(arow)->f[s2] & 3, gq = sqm(arow)->f[s2] >> 2;
+            const int tie = (fl & 2) != 0, dst = tie ? sq_tie_steps(arow, s2) : 1;
+            const int w = tie ? dst * CW - 1 : gq ? gq * CW / 4 - 1 : CW - 1;
+            for (int off = 0; off >= -len; off -= len) {
+                const int x0 = GX + CW * (s2 + off - base);
+                for (int j = 0; j < SQ_POLY; j++) {
+                    const int o = sqm(arow)->n[s2][j];
+                    if (!o || o < lo || o >= lo + H) continue;
+                    const int y = (H - 1 - (o - lo)) * RH;
+                    int xa = x0, xb = x0 + (w < CW - 1 ? CW - 1 : w);
+                    if (xa < GX) xa = GX;
+                    if (xb > 240) xb = 240;
+                    if (xb <= xa) continue;
+                    uint16_t c = (fl & 1) ? C_WHITE : C_HI;
+                    cv_rect(xa, y, xb - xa, RH - 1, c);
+                    if (x0 >= GX && x0 < 240) cv_rect(x0, y, 2, RH - 1, (fl & 1) ? C_WHITE : RGB(255, 225, 140));      /* where it starts */
+                }
             }
         }
         {                                                   /* the steps along the bottom, the one being edited marked */
