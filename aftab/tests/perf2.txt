@@ -22,7 +22,7 @@ key 12 up
 wait 200
 tap PLAY
 wait 300
-press HOME
+tap HOME
 wait 600
 release HOME
 wait 300

@@ -6,7 +6,7 @@ Work in progress is listed under **Unreleased** until a version is cut.
 ## Unreleased
 
 ### Added
-- Perform screen: hold HOME for about half a second to open it (HOME again, or another half-second hold, goes back). It shows the four lanes with their names, first-bar steps, playheads, levels and mutes, and four knobs for the selected lane (SELECT moves the lane): FILTER, RESO, REVERB, LEVEL on the synth; FEEDBK, DELAY, REVERB, LEVEL on FM; TONE, DELAY, REVERB, LEVEL on the drone; DECAY, TONE, FX, LEVEL on the drums. Hold SAVE and press pad 1 to 4 to mute or unmute lane A to D (while playing it happens on the next bar, and the drone starts or stops). The pads still play notes when SAVE is not held. SAVE does not open the save page on this screen.
+- Perform view on the lanes page (the page HOME takes you to): each lane shows its name, the first bar of its steps with a moving playhead, its level and its mute, with LEVEL A to D on the knobs as before. Hold SAVE and press pad 1 to 4 to mute or unmute lane A to D (while playing it happens on the next bar, and the drone starts or stops). A tap of SAVE by itself still opens the save page, on release. The pads still play notes when SAVE is not held.
 - Step recording switch: hold SEQ and tap REC. It is off at power-up, so pads on the SEQ page just play the sound; with it on they write notes and chords at the cursor, and the drum pads toggle steps. A STEP tag shows in the corner and the SEQ light stays on.
 
 ### Changed
