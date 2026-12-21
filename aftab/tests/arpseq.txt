@@ -1,0 +1,42 @@
+wait 600
+tap SEQ
+wait 300
+press SEQ
+wait 50
+tap REC
+wait 50
+release SEQ
+wait 200
+key 0 down
+wait 100
+key 0 up
+key 4 down
+wait 100
+key 4 up
+key 7 down
+wait 100
+key 7 up
+key 12 down
+wait 100
+key 12 up
+wait 200
+tap ARP
+wait 200
+spin ALGO 1
+wait 100
+spin SELECT 1
+wait 100
+spin K4 1
+wait 100
+tap HOME
+wait 300
+wav arpseq.wav
+tap PLAY
+wait 4000
+tap PLAY
+wait 3000
+tap ARP
+wait 200
+tap HOME
+wait 2000
+wavstop

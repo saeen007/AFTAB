@@ -3,6 +3,12 @@
 Versions follow `MAJOR.MINOR.PATCH`. Each release is a git tag and a GitHub Release with `aftab.fwsc`.
 Work in progress is listed under **Unreleased** until a version is cut.
 
+## 1.1.1 - 2026-12-21
+
+### Fixed
+- Muting a lane (HOME + key, or the SEQ page) now silences the whole lane, including notes you play live and the arpeggiator, with a short fade instead of a click.
+- With the arpeggiator and LATCH on, notes coming from the sequencer are no longer latched. Before, they could stay in the arpeggiator forever, a constant note that neither STOP nor changing the sound removed.
+
 ## 1.1.0 - 2026-12-21
 
 ### Added
