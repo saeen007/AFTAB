@@ -23,23 +23,35 @@ wait 200
 tap PLAY
 wait 300
 tap HOME
-wait 600
-release HOME
+wait 500
+shot t0a.png
+wait 100
+shot t0b.png
+press HOME
 wait 300
 shot q1a.png
 wait 100
 shot q1b.png
-press SAVE
+key 2 down
 wait 100
-key 0 down
+key 2 up
 wait 100
-key 0 up
-release SAVE
-wait 150
+release HOME
+wait 200
 shot q2a.png
 wait 100
 shot q2b.png
-wait 5000
+wait 4000
 shot q3a.png
 wait 100
 shot q3b.png
+press HOME
+wait 100
+key 2 down
+wait 100
+key 2 up
+release HOME
+wait 4000
+shot q4a.png
+wait 100
+shot q4b.png
