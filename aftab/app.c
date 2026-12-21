@@ -2571,6 +2571,7 @@ static void seq_cells(void)
         num(sq_curs / 16 + 1, t[1]);
         cell(0, "ALL PAT", sq_all * 100 / 15, t[0]);
         cell(1, "BAR", sq_curs / 16 * 100 / 3, t[1]);
+        switch_cell(2, "METRO", sq_metro, sq_metro ? "ON" : "OFF");
     }
     cells_end();
 }
@@ -2671,7 +2672,7 @@ static void seq_turn(int k, int d)
             b = b < 0 ? 0 : b >= nb ? nb - 1 : b;
             sq_curs = b * 16 + sq_curs % 16;
             sq_clamp();
-        }
+        } else if (k == 2) sq_metro = (uint8_t)(d > 0 ? 1 : 0);        /* the metronome: turn right for on, left for off */
     }
 }
 static float rec_q0[NKEYS];                            /* where each recorded key went down (quarters of a step) */
@@ -3500,7 +3501,12 @@ static void input(void)
     if (down & (1u << B_SEQ)) seq_pend = 1;
     if (seq_pend && (btn & (1u << B_SEQ)) && (down & (1u << B_REC))) {      /* SEQ held + REC: step recording on or off */
         step_rec ^= 1u; seq_pend = 2; down &= ~(1u << B_REC);
+        if (step_rec && (sq_rec || ci_on)) push((unsigned)(7 << 10) | 4u);      /* step recording takes over from REC */
         message = step_rec ? "STEP REC ON" : "STEP REC OFF"; redraw = 1;
+    }
+    if (seq_pend && (btn & (1u << B_SEQ)) && (down & (1u << B_PLAY))) {     /* SEQ held + PLAY: the metronome on or off */
+        sq_metro ^= 1u; seq_pend = 2; down &= ~(1u << B_PLAY);
+        message = sq_metro ? "METRONOME ON" : "METRONOME OFF"; redraw = 1;
     }
     if (seq_pend && !(btn & (1u << B_SEQ))) {           /* SEQ lets go: a tap by itself goes to the page (or on to its next one) */
         if (seq_pend == 1) {
@@ -3527,7 +3533,9 @@ static void input(void)
         if (rec_hold == 1 && hold_btn == B_PLAY) { if (sq_run || ci_on) { dn_on = 0; redraw = 1; } push((unsigned)(7 << 10) | (sq_run || ci_on ? 2u : 1u)); }      /* a tap: play or stop */
         else if (rec_hold == 1) {                       /* a tap on REC: record what is played, from step 1; it starts the sequencer */
             redraw = 1;
+            if (step_rec) { step_rec = 0; message = "STEP REC OFF"; }       /* REC and step recording never run together */
             if (sq_rec || ci_on) push((unsigned)(7 << 10) | 4u);     /* off, or stop counting */
+            else if (sq_run) { push((unsigned)(7 << 10) | 5u); message = "RECORDING"; }        /* playing: record now, no count, no stop */
             else { sq_curs = 0; push((unsigned)(7 << 10) | 3u); }     /* the cursor goes to step 1; four beats of clicks, then it records */
         } else if (rec_hold == 2) { shown = 99; redraw = 1; }        /* let go early: nothing is cleared */
         rec_hold = 0;

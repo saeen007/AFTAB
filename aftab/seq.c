@@ -186,14 +186,16 @@ static void seq_fire(void)                             /* a new step begins */
         dvel = 1.0f;
     }
 }
-static void seq_start(void) { sq_pos = 0; sq_acc = 0.0f; sq_tick = 0; sq_run = 1; seq_fire(); }
+static int ck_off = -1;                                /* the sample of this block where a click starts (-1: none) */
+static float ck_ph, ck_env, ck_w;                      /* the click: a short decaying sine */
+static volatile uint8_t sq_metro;                      /* the metronome: a click on every beat while the sequencer runs (the first of a bar higher) */
+static void metro_click(void) { if (sq_metro && (sq_pos & 3) == 0) { ck_off = 0; ck_w = 6.2831853f * ((sq_pos & 15) == 0 ? 1700.0f : 1100.0f) / SR; } }
+static void seq_start(void) { sq_pos = 0; sq_acc = 0.0f; sq_tick = 0; sq_run = 1; seq_fire(); metro_click(); }
 static void seq_stop(void) { sq_run = 0; sq_rec = 0; seq_release(0); seq_release(1); seq_release(3); }
 /* the count-in: REC clicks four beats, then recording starts (the sequencer too, if it was stopped) */
 static volatile int ci_on, ci_idx;                     /* counting; the beat it is on (1..4) */
 static float ci_acc;                                   /* samples to the next beat */
 static uint32_t ci_tk;                                 /* ticks of an outside clock */
-static int ck_off = -1;                                /* the sample of this block where a click starts (-1: none) */
-static float ck_ph, ck_env, ck_w;                      /* the click: a short decaying sine */
 static void ci_stop(void) { ci_on = 0; ci_idx = 0; }
 static void ci_beat(int off)
 {
@@ -210,6 +212,7 @@ static void seq_cmd(int c)
     else if (c == 2) { seq_stop(); ci_stop(); }
     else if (c == 3) { if (sq_run) seq_stop(); sq_pos = 0; sq_acc = 0.0f; sq_tick = 0; ci_on = 1; ci_idx = 0; ci_tk = 0; ci_acc = SR * 60.0f / bpm_now(); ci_beat(0); }
     else if (c == 4) { ci_stop(); sq_rec = 0; }
+    else if (c == 5) sq_rec = 1;                       /* record from where it is: no count, no stop */
 }
 static void ci_block(int n)
 {
@@ -297,7 +300,7 @@ static void seq_tick(void)                             /* a MIDI clock tick (24 
     if (!sq_run) return;
     sq_tick++;
     seq_age(4.0f / 6.0f);
-    if (sq_tick % 6u == 0) { sq_pos++; sq_acc = 0.0f; seq_fire(); }
+    if (sq_tick % 6u == 0) { sq_pos++; sq_acc = 0.0f; seq_fire(); metro_click(); }
 }
 static void seq_block(int n)                           /* our own tempo: n more samples */
 {
@@ -305,7 +308,7 @@ static void seq_block(int n)                           /* our own tempo: n more 
     float len = seq_step_len();
     seq_age(4.0f * (float)n / (SR * 15.0f / bpm_now()));
     sq_acc += (float)n;
-    while (sq_acc >= len) { sq_acc -= len; sq_pos++; len = seq_step_len(); seq_fire(); }
+    while (sq_acc >= len) { sq_acc -= len; sq_pos++; len = seq_step_len(); seq_fire(); metro_click(); }
 }
 static float seq_now_q(void)                           /* where the sequencer is, in quarters of a step since the start */
 {

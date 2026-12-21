@@ -1,0 +1,28 @@
+wait 4500
+tap SEQ
+wait 100
+tap PLAY
+wait 300
+wav m0.wav
+wait 2200
+wavstop
+press SEQ
+wait 50
+tap PLAY
+wait 50
+release SEQ
+wait 300
+wav m1.wav
+wait 2200
+wavstop
+press SEQ
+wait 50
+tap PLAY
+wait 50
+release SEQ
+wait 300
+wav m2.wav
+wait 1500
+wavstop
+tap PLAY
+wait 100
