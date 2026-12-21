@@ -3,7 +3,7 @@
 Versions follow `MAJOR.MINOR.PATCH`. Each release is a git tag and a GitHub Release with `aftab.fwsc`.
 Work in progress is listed under **Unreleased** until a version is cut.
 
-## Unreleased
+## 1.1.0 - 2026-12-21
 
 ### Added
 - A startup sound: a warm chord (E major 9th) swells in from detuned saws, with two bells on top, played once at power-up with the sun animation.
