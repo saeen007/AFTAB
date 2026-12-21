@@ -3,7 +3,7 @@
 Versions follow `MAJOR.MINOR.PATCH`. Each release is a git tag and a GitHub Release with `aftab.fwsc`.
 Work in progress is listed under **Unreleased** until a version is cut.
 
-## 1.2.0 - 2026-12-21
+## Unreleased
 
 ### Added
 - Lane B is now a bass lane (it was the first FM lane). One mono voice: a saw / square oscillator with a clean sub an octave down, a resonant 24 dB low-pass filter with its own envelope, drive, a click and an amp envelope, with glide and legato on the GLO page. 16 sounds for house, techno, acid, dreamwave, chillwave and minimal (ROLLING, RUMBLE, ACID, DISCO, WARMSAW, SOFTSUB, DREAM, NEON, TAPE, MINSUB, MINBLIP, DUBTICK, ROLLSUB, 808 SUB, DUBDEEP, FUNK). HOME: CUTOFF, RESO, DRIVE, SUB. EDIT: the filter (ENV AMT, DECAY, KEYTRK, CLICK), then the amp. ENV: the amp. PRESET chooses the sound. SAVE keeps your edits of a sound (all 16 can be changed).
