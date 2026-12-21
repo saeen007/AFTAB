@@ -1078,7 +1078,7 @@ static void lanes_title(void)                           /* LANES, the tempo, and
     if (sq_run) {
         const uint16_t g = RGB(93, 202, 165);
         for (int c = 0; c < 7; c++) cv_rect(150 + 2 * c, 5 + c, 2, 13 - 2 * c, g);
-        b[0] = 0; num((int)(sq_pos / (16u >> SQGS) % 100u) + 1, u); cat(b, u); cat(b, "."); num((int)(sq_pos % (16u >> SQGS) / (4u >> SQGS)) + 1, u); cat(b, u);
+        b[0] = 0; num((int)(sq_pos / 16u % 100u) + 1, u); cat(b, u); cat(b, "."); num((int)(sq_pos % 16u / 4u) + 1, u); cat(b, u);
         cv_text(168, 2, &FONT_B, b, g);
     } else cv_rect(150, 5, 13, 13, RGB(120, 120, 120));
     grp_dots();
@@ -2407,7 +2407,7 @@ static void seq_title(void)
     cv_text(10, 2, &FONT_B, t, C_WHITE);
     if (ci_on) { char c[8] = "COUNT "; c[6] = (char)('0' + ci_idx); c[7] = 0; cv_text(80, 2, &FONT_B, c, RGB(255, 60, 60)); }
     else cv_text(84, 2, &FONT_B, sq_run ? "PLAY" : "STOP", sq_run ? C_HI : C_DIM);
-    cv_text(130, 2, &FONT_B, SQGS == 0 ? "1/16" : SQGS == 1 ? "1/8" : "1/4", C_GRAY);
+    cv_text(130, 2, &FONT_B, sq_mute[arow] ? "MUTE" : "", C_GRAY);
     cv_text(172, 2, &FONT_B, b, C_WHITE);
     cv_blit(0, 0);
 }
@@ -2438,7 +2438,7 @@ static void seq_cells(void)
         num(bpm, t[0]); num(SQSW, t[1]); cat(t[1], "%"); num(SQLEN(arow), t[2]);
         cell(0, "SWING", SQSW, t[1]);
         cell(1, "LENGTH", (SQLEN(arow) - 1) * 100 / 63, t[2]);
-        pick_cell(2, "GRID", 2 - SQGS, 2, SQGS == 0 ? "16" : SQGS == 1 ? "8" : "4");
+        button_cell(2, "RANDOM", 1);
         num(SQCUR(arow) + 1, t[3]);
         cell(3, "PATTERN", SQCUR(arow) * 100 / 15, t[3]);
     } else {                             /* one pattern for every lane together */
@@ -2447,7 +2447,6 @@ static void seq_cells(void)
         num(sq_curs / 16 + 1, t[1]);
         cell(0, "ALL PAT", sq_all * 100 / 15, t[0]);
         cell(1, "BAR", sq_curs / 16 * 100 / 3, t[1]);
-        button_cell(2, "RANDOM", 1);
     }
     cells_end();
 }
@@ -2533,7 +2532,7 @@ static void seq_turn(int k, int d)
     } else if (grp == 1) {
         if (k == 0) knob(&SQSW, d);
         else if (k == 1) { int l = SQLEN(arow) + d; SQLEN(arow) = (uint8_t)(l < 1 ? 1 : l > SQ_STEPS ? SQ_STEPS : l); sq_clamp(); }
-        else if (k == 2) { int g = SQGS - s; sqd.pad[0] = (uint8_t)(g < 0 ? 0 : g > 2 ? 2 : g); }      /* right: finer */
+        else if (k == 2) { pb_k = 2; pb_t = plat_ms(); seq_random(); message = "RANDOM"; }
         else { int p = SQCUR(arow) + s; SQCUR(arow) = (uint8_t)(p < 0 ? 0 : p >= SQ_NPAT ? SQ_NPAT - 1 : p); sq_clamp(); }
     } else {
         if (k == 0) {                                   /* every lane to the same pattern */
@@ -2548,7 +2547,7 @@ static void seq_turn(int k, int d)
             b = b < 0 ? 0 : b >= nb ? nb - 1 : b;
             sq_curs = b * 16 + sq_curs % 16;
             sq_clamp();
-        } else if (k == 2) { pb_k = 2; pb_t = plat_ms(); seq_random(); message = "RANDOM"; }
+        }
     }
 }
 static float rec_q0[NKEYS];                            /* where each recorded key went down (quarters of a step) */
