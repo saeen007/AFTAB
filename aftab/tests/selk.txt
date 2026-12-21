@@ -1,0 +1,23 @@
+wait 600
+tap HOME
+wait 300
+tap SEL
+wait 300
+spin K1 1
+spin K1 1
+spin K1 1
+spin K1 1
+spin K3 1
+spin K3 1
+spin K3 1
+spin K3 1
+wait 200
+shot a.png
+wait 100
+shot b.png
+key 11 down
+wait 300
+shot c.png
+wait 100
+shot d.png
+key 11 up

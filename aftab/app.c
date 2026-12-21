@@ -1332,30 +1332,69 @@ static void lfo_selectors(void)                         /* WAVE FORM: the six wa
     for (int w = 0; w < 6; w++) mini_wave(66 + 28 * (w % 2), 2 + 18 * (w / 2), w, w == wave ? C_HI : C_DIM);
 }
 
-static void gfx_key(void)                               /* two octaves of piano: the key lit, the chord dotted */
+static uint32_t kheld;                                  /* the pads held right now (for the SEL piano) */
+
+/* the name of the chord that chord_notes gives for the pitch class pc: the quality only ("m7", "maj7", "7", "m7b5" ...) */
+static void chord_quality(int pc, char *q)
+{
+    int nt[5], n = chord_notes(48 + pc, nt), c = set.chord, iv[5];
+    for (int j = 0; j < n; j++) iv[j] = nt[j] - nt[0];
+    q[0] = 0;
+    const int th = n > 1 ? iv[1] : 0, fi = n > 2 ? iv[2] % 12 : 0;
+    if (c == 0) return;
+    if (c == 1) { cat(q, "5"); return; }
+    if (c == 6) { cat(q, iv[1] == 1 ? "susb2" : "sus2"); return; }
+    if (c == 7) { cat(q, iv[1] == 6 ? "sus#4" : "sus4"); return; }
+    if (c == 8) { cat(q, th == 3 ? "madd9" : "add9"); return; }
+    if (c == 2 || c == 3) {                             /* triad, 6th */
+        if (th == 3) cat(q, fi == 6 ? "dim" : "m");
+        else if (fi == 8) cat(q, "+");
+        if (c == 3) cat(q, "6");
+        return;
+    }
+    if (c == 4) {                                       /* 7th: third, fifth, seventh */
+        const int sv = iv[3] % 12;
+        if (th == 3) {
+            if (fi == 6) cat(q, sv == 9 ? "dim7" : "m7b5");
+            else cat(q, sv == 11 ? "mM7" : "m7");
+        } else cat(q, sv == 11 ? "maj7" : fi == 8 ? "7#5" : "7");
+        return;
+    }
+    {                                                   /* 9th: root, third, seventh, ninth (no fifth) */
+        const int sv = iv[2] % 12, nn = iv[3] % 12;
+        if (th == 3) cat(q, "m");
+        if (sv == 11) cat(q, "maj");
+        cat(q, nn == 1 ? "b9" : "9");
+    }
+}
+
+static void gfx_key(void)                               /* one octave of piano: the scale lit, each key named by its chord, the pads held shown */
 {
     static const uint8_t WK[7] = {0, 2, 4, 5, 7, 9, 11}, BK[5] = {1, 3, 6, 8, 10}, BW[5] = {0, 1, 3, 4, 5};
-    int notes[5], n = chord_notes(48 + set.root, notes);
+    const int WW = 34, BWD = 28;
+    uint32_t held = 0;                                  /* the pitch classes of the pads held */
+    for (int k = 0; k < NKEYS; k++)
+        if (kheld & (1u << k)) held |= 1u << ((53 + k) % 12);
     cv_begin(240, 112, C_BLACK);
-    for (int i = 0; i < 14; i++) {
-        int pc = WK[i % 7] + 12 * (i / 7);
-        cv_rect(1 + i * 17, 6, 16, 84, !in_scale(pc) ? RGB(150, 148, 152) : pc % 12 == set.root ? RGB(255, 210, 90) : ORG);
-    }
-    for (int o = 0; o < 2; o++)
-        for (int b = 0; b < 5; b++) {
-            int pc = BK[b] + 12 * o;
-            cv_rect(1 + (o * 7 + BW[b]) * 17 + 11, 6, 11, 50,
-                    !in_scale(pc) ? RGB(30, 30, 36) : pc % 12 == set.root ? RGB(255, 210, 90) : RGB(200, 100, 20));
+    for (int i = 0; i < 7; i++) {
+        const int pc = WK[i], on = in_scale(pc), h = (held >> pc) & 1;
+        char q[8];
+        cv_rect(1 + i * WW, 6, WW - 1, 84, h ? C_WHITE : !on ? RGB(150, 148, 152) : pc == set.root ? RGB(255, 210, 90) : ORG);
+        if (on) {
+            chord_quality(pc, q);
+            cv_text(1 + i * WW + 3, 60, &FONT_XS, KEYN[pc], C_BLACK);
+            cv_text(1 + i * WW + 3, 74, &FONT_XS, q, C_BLACK);
         }
-    for (int j = 0; j < n; j++) {
-        int off = notes[j] - 48, pc = off % 12, o = off / 12, wi = -1, bi = -1;
-        if (off < 0 || off >= 24) continue;
-        for (int i = 0; i < 7; i++)
-            if (WK[i] == pc) wi = i;
-        for (int i = 0; i < 5; i++)
-            if (BK[i] == pc) bi = i;
-        if (wi >= 0) disc(1 + (o * 7 + wi) * 17 + 8, 78, 4, RGB(20, 20, 24));
-        else disc(1 + (o * 7 + BW[bi]) * 17 + 16, 40, 4, C_WHITE);
+    }
+    for (int b = 0; b < 5; b++) {
+        const int pc = BK[b], on = in_scale(pc), h = (held >> pc) & 1, x = 1 + (BW[b] + 1) * WW - BWD / 2 - 1;
+        char q[8];
+        cv_rect(x, 6, BWD, 50, h ? C_WHITE : !on ? RGB(30, 30, 36) : pc == set.root ? RGB(255, 210, 90) : RGB(200, 100, 20));
+        if (on) {
+            chord_quality(pc, q);
+            cv_text(x + 1, 12, &FONT_XS, KEYN[pc], C_BLACK);
+            cv_text(x + 1, 28, &FONT_XS, q, C_BLACK);
+        }
     }
     if (!V_POLY && set.chord) cv_text(10, 98, &FONT_XS, "CHORDS NEED POLY (GLO)", C_GRAY);
     cv_blit(0, 28);
@@ -3011,6 +3050,8 @@ static void input(void)
 {
     uint32_t keys = plat_keys(), btn = plat_buttons(), down = btn & ~old_btn;
     int changed_pre = 0;
+    kheld = keys;
+    if (page == PG_KEY && keys != old_keys) redraw = 1;           /* the SEL piano shows the pads held */
     for (int k = 0; k < NKEYS; k++) {
         uint32_t bit = 1u << k;
         if ((keys & bit) && !(old_keys & bit)) {

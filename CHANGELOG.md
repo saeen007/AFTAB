@@ -5,7 +5,8 @@ Work in progress is listed under **Unreleased** until a version is cut.
 
 ## Unreleased
 
-_Nothing yet._
+### Changed
+- SEL page: one octave of piano, each key in the scale named by the chord its pad plays (for example Emaj7, F#m7, B7), and the pads you hold light up on the piano.
 
 ## 1.0.2 - 2026-12-20
 
