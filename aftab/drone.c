@@ -20,8 +20,8 @@ static const uint8_t DN_DEF[DN_N] = {40, 50, 55, 1, 30, 40, 70, 70, 30, 0, 41,
 #define DN_NINT 14
 static const float DN_RATIO[DN_NINT] = {0.0f, 1.5f, 1.33333f, 2.0f, 1.18921f, 1.25992f, 0.5f, 1.41421f, 1.58740f, 1.68179f, 1.78180f, 1.88775f, 3.0f, 4.0f};
 static const char *const DN_INTN[DN_NINT] = {"NONE", "5TH", "4TH", "OCTAVE", "MIN 3RD", "MAJ 3RD", "SUB OCT", "TRITONE", "MIN 6TH", "MAJ 6TH", "MIN 7TH", "MAJ 7TH", "OCT+5TH", "2 OCT"};
-#define DN_NWAVE 7
-static const char *const DN_WAVEN[DN_NWAVE] = {"CUSTOM", "ORGAN", "REED", "STRING", "CHOIR", "GLASS", "HOLLOW"};
+#define DN_NWAVE 18
+static const char *const DN_WAVEN[DN_NWAVE] = {"CUSTOM", "ORGAN", "REED", "STRING", "CHOIR", "GLASS", "HOLLOW", "BRASS", "FLUTE", "CLARIN", "ACCORD", "BOWL", "BELL", "SUPER", "OOH", "AAH", "SQUARE", "TRIANGL"};
 static const float DN_WTAB[DN_NWAVE][16] = {                              /* the starting levels of the partials of each recipe (CUSTOM is built from TILT) */
     {0},
     {1.0f, 0.8f, 0.5f, 0.4f, 0.0f, 0.3f, 0.0f, 0.25f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f},
@@ -29,7 +29,18 @@ static const float DN_WTAB[DN_NWAVE][16] = {                              /* the
     {1.0f, 0.5f, 0.333f, 0.25f, 0.2f, 0.167f, 0.143f, 0.125f, 0.111f, 0.1f, 0.091f, 0.083f, 0.077f, 0.071f, 0.067f, 0.0625f},
     {1.0f, 0.6f, 0.8f, 0.5f, 0.4f, 0.2f, 0.1f, 0.25f, 0.3f, 0.15f, 0.05f, 0.03f, 0.02f, 0.02f, 0.01f, 0.01f},
     {1.0f, 0.0f, 0.0f, 0.4f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 0.3f, 0.0f, 0.0f, 0.25f, 0.0f, 0.0f, 0.2f},
-    {1.0f, 0.0f, 0.45f, 0.0f, 0.3f, 0.0f, 0.2f, 0.0f, 0.15f, 0.0f, 0.1f, 0.0f, 0.08f, 0.0f, 0.06f, 0.0f}};
+    {1.0f, 0.0f, 0.45f, 0.0f, 0.3f, 0.0f, 0.2f, 0.0f, 0.15f, 0.0f, 0.1f, 0.0f, 0.08f, 0.0f, 0.06f, 0.0f},
+    {1.0f, 0.9f, 0.85f, 0.7f, 0.6f, 0.5f, 0.4f, 0.3f, 0.22f, 0.16f, 0.12f, 0.09f, 0.07f, 0.05f, 0.04f, 0.03f},       /* BRASS: strong low and middle partials, bright and a little nasal */
+    {1.0f, 0.25f, 0.08f, 0.04f, 0.02f, 0.01f, 0.005f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f},         /* FLUTE: nearly a pure tone */
+    {1.0f, 0.04f, 0.75f, 0.03f, 0.5f, 0.04f, 0.35f, 0.03f, 0.2f, 0.02f, 0.12f, 0.02f, 0.07f, 0.01f, 0.04f, 0.01f},   /* CLARINET: odd partials, a trace of even ones */
+    {1.0f, 0.7f, 0.6f, 0.5f, 0.45f, 0.35f, 0.3f, 0.25f, 0.2f, 0.16f, 0.12f, 0.1f, 0.08f, 0.06f, 0.05f, 0.04f},       /* ACCORDION: a reedy, bright body (STRING 3 and SPREAD make it a double reed) */
+    {1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.55f, 0.0f, 0.0f, 0.35f, 0.0f, 0.0f, 0.0f, 0.2f, 0.0f, 0.0f, 0.12f},             /* BOWL: sparse high partials, a singing-bowl shimmer (a real bowl is not exactly harmonic) */
+    {1.0f, 0.0f, 0.6f, 0.0f, 0.0f, 0.0f, 0.45f, 0.0f, 0.0f, 0.3f, 0.0f, 0.0f, 0.0f, 0.2f, 0.0f, 0.0f},               /* BELL: widely spaced partials, a chime */
+    {1.0f, 0.9f, 0.8f, 0.75f, 0.7f, 0.65f, 0.6f, 0.55f, 0.5f, 0.45f, 0.4f, 0.38f, 0.35f, 0.32f, 0.3f, 0.28f},        /* SUPER: every partial strong, a wide bright wash (TILT darkens it) */
+    {1.0f, 0.55f, 0.12f, 0.04f, 0.02f, 0.01f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f},           /* OOH: a closed vowel, the lowest partials only */
+    {1.0f, 0.7f, 0.9f, 0.5f, 0.3f, 0.15f, 0.1f, 0.35f, 0.3f, 0.12f, 0.06f, 0.04f, 0.03f, 0.02f, 0.01f, 0.01f},       /* AAH: an open vowel, a bump around the third and eighth partial */
+    {1.0f, 0.0f, 0.333f, 0.0f, 0.2f, 0.0f, 0.143f, 0.0f, 0.111f, 0.0f, 0.091f, 0.0f, 0.077f, 0.0f, 0.067f, 0.0f},    /* SQUARE */
+    {1.0f, 0.0f, 0.111f, 0.0f, 0.04f, 0.0f, 0.0204f, 0.0f, 0.0123f, 0.0f, 0.0083f, 0.0f, 0.0059f, 0.0f, 0.0044f, 0.0f}};   /* TRIANGLE */
 static const float DN_FRM[5][2] = {{800.0f, 1150.0f}, {530.0f, 1840.0f}, {270.0f, 2300.0f}, {450.0f, 800.0f}, {325.0f, 700.0f}};      /* the two formants of A E I O U */
 static uint8_t dn_p[32];                                /* the settings (saved with the other settings) */
 static volatile uint8_t dn_on;                          /* sounding: a key started it, STOP or the switch ends it */

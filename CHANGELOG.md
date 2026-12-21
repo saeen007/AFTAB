@@ -5,6 +5,9 @@ Work in progress is listed under **Unreleased** until a version is cut.
 
 ## 1.3.1 - 2026-12-22
 
+### Added
+- Drone: 11 new waves after HOLLOW: BRASS, FLUTE, CLARINET (odd partials), ACCORDION, BOWL, BELL, SUPER (a wide bright wash), OOH, AAH, SQUARE and TRIANGLE. They are on the WAVE knob of the drone SOUND page, and every older drone sound stays as it was. Still to come: waves with truly inharmonic partials (a real bell or bowl) and a morph between two waves.
+
 ### Fixed
 - FM: clicks and crackle, most noticeable on the plain INIT sound. A note began at full level within 1 ms, and a note played again (or taking over a voice) while the last was still sounding made the wave jump. The shortest attack is now 3 ms, and a voice that is still sounding keeps its phase.
 - A note held longer than 16 steps while recording (in a pattern of 17 to 64 steps) is now recorded for the whole time. Before, the length was stored in a way that stopped at about 16 steps. Notes longer than that are saved as tied, with an end mark on the step where you let go. The piano roll draws them across every bar they cover, and across the loop point.
