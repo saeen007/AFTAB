@@ -59,7 +59,9 @@ The drone is not sequenced; REC on it shows "DRONE IS NOT SEQUENCED".
 KICK, SNR, CLP, CH, OH, LT, MT, HT, RIM, COW, CRSH. Knobs: DECAY, TONE, LEVEL, FX. The HOME page follows the drum you last played.
 
 ## Sequencer
-SEQ pages: STEP / NOTE / CLR NOTE / FLAG; SWING / LENGTH / MUTE / PATTERN; ALL PAT / BAR / RANDOM. The piano roll shows the lane's notes. Held-note lengths are quantised. Lane C is skipped when it is the drone.
+SEQ pages: STEP / NOTE / CLR NOTE / FLAG; SWING / LENGTH / GRID / PATTERN; ALL PAT / BAR / RANDOM. The piano roll shows the lane's notes. Held-note lengths are quantised. Lane C is skipped when it is the drone.
+
+GRID sets how long a step is for every lane together: 16 (the default, sixteenth notes), 8 (eighths, half speed) or 4 (quarters). A bar is then 16, 8 or 4 steps. Mute a lane from the lanes page (hold HOME and press F, G, A or B) or the pad on the lane strip.
 
 ## Arpeggiator
 Rate, gate, octaves, chance, key, scale and chord.
