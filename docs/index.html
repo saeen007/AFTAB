@@ -21,8 +21,8 @@ ul{padding-left:20px}code{background:#f1e4d0;padding:1px 5px;border-radius:4px}
 </style></head><body><main>
 <h1>AFTAB</h1>
 <p class="tag">AHF-taab - "the sun". Custom firmware for the M-VAVE FM-1.</p>
-<p>A Roland S-1 / SH-101 style groovebox: a four-voice analogue-style synth, a four-operator FM lane, a second lane that is
-either another FM voice or a harmonic drone, an 11-sound drum lane, a multi-lane sequencer with a piano roll, an arpeggiator and shared FX.
+<p>A Roland S-1 / SH-101 style groovebox: a four-voice analogue-style synth, a mono bass lane, a lane that is
+either a four-operator FM voice or a harmonic drone, an 11-sound drum lane, a multi-lane sequencer with a piano roll, an arpeggiator and shared FX.
 It has 30 synth factory sounds plus a minimal / dub / tech bank, and a 32-slot FM library with room for your own sounds.</p>
 <p><a class="btn" href="#try">Try it in your browser</a><a class="btn alt" href="MANUAL.md">Manual</a>
 <a class="btn alt" href="AFTAB-cheatsheet.pdf">Cheat sheet</a>
@@ -45,11 +45,12 @@ It opens on the lanes page; HOME brings you back to it from any other page.</p>
 
 <h2>Lanes</h2>
 <ul><li><b>A - Synth.</b> Saw / square / sub / noise, 12 dB low-pass, envelope, LFO, glide, mono / poly, 128 slots.</li>
-<li><b>B - FM.</b> Four operators, algorithms, 32-slot shared library.</li>
-<li><b>C - FM or Drone.</b> Turn ALGO on the lanes page to switch. The drone is a harmonic additive voice with strings, drift, vowel filter and fade.</li>
+<li><b>B - Bass.</b> One mono bass voice: saw / square and a clean sub, resonant ladder filter, drive, kick ducking, rolling octaves, tape and tempo-synced wobble; 16 sounds you can edit and save.</li>
+<li><b>C - FM or Drone.</b> Four operators, algorithms, 32-slot library, or the drone. Turn ALGO on the lanes page to switch. The drone is a harmonic additive voice with strings, drift, vowel filter and fade.</li>
 <li><b>D - Drums.</b> Kick, snare, clap, hats, toms, cymbals, with per-sound decay / tone / level / FX.</li>
 </ul>
 <h2>What's new</h2>
+<p><b>Version 1.3.0:</b> a bass lane in place of the first FM lane (with a feel page for kick ducking, rolling octaves and tape, and a motion page for glide, slide and wobble), and song slots: press SAVE on the lanes page to keep the whole groove, patterns and sounds, and bring it back later.</p>
 <p><b>Version 1.1.0:</b> live FX (hold HOME and a black key: low-pass, high-pass, reverb throw, delay throw), hold HOME and F G A B to mute lanes, a clearer lanes title bar, a startup sound, a one-octave SEL page with chord names, step recording on SEQ + REC, and the sun page on a long press of GLO. <b>1.0.2:</b> the tempo no longer resets when you change preset. <b>1.0.1:</b> fixes CPU spikes with poly chords, FM and drums (FM now runs on the second core). <b>1.0.0:</b> UNISON page with 2 to 7 voices and DETUNE, LFO to DETUNE, lane C as FM or Drone with an on-screen switch, drone engine, second FM lane with a 32-slot library, minimal sound bank.
 Full list: <a href="https://github.com/saeen007/AFTAB/blob/main/CHANGELOG.md">CHANGELOG</a>.</p>
 <h2>Credits and licence</h2>

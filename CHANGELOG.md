@@ -3,7 +3,7 @@
 Versions follow `MAJOR.MINOR.PATCH`. Each release is a git tag and a GitHub Release with `aftab.fwsc`.
 Work in progress is listed under **Unreleased** until a version is cut.
 
-## Unreleased
+## 1.3.0 - 2026-12-21
 
 ### Added
 - Lane B is now a bass lane (it was the first FM lane). One mono voice: a saw / square oscillator with a clean sub an octave down, a resonant 24 dB low-pass filter with its own envelope, drive, a click and an amp envelope, with glide and legato on the GLO page. 16 sounds for house, techno, acid, dreamwave, chillwave and minimal (ROLLING, RUMBLE, ACID, DISCO, WARMSAW, SOFTSUB, DREAM, NEON, TAPE, MINSUB, MINBLIP, DUBTICK, ROLLSUB, 808 SUB, DUBDEEP, FUNK). HOME: CUTOFF, RESO, DRIVE, SUB. EDIT: the filter (ENV AMT, DECAY, KEYTRK, CLICK), then the amp. ENV: the amp. PRESET chooses the sound. SAVE keeps your edits of a sound (all 16 can be changed).
@@ -11,11 +11,14 @@ Work in progress is listed under **Unreleased** until a version is cut.
 - Songs: 8 slots, each a full copy of the groove: tempo and swing, the pattern and the sound of every lane, levels, mutes and lane C's engine. Press SAVE on the lanes page to open the SONG page: LOAD, STORE, DELETE, and a name for each. Clearing a pattern or saving over a sound afterwards does not change a stored song.
 
 ### Changed
-- Holding HOME on the lanes page: the four knobs now are the selected lane's own HOME knobs (instead of staying on LEVEL), and the screen shows them. Letting go goes back to the levels; if you turned a knob, it does not open the lane's page.
-- SEQ page 2: MUTE is replaced by RANDOM (moved from page 3, which now has ALL PAT and BAR). Muting lives on the lanes page (HOLD HOME + F G A B).
 - FM is now on lane C only (with the drone as its alternative). Sounds in the FM library stay as they were.
 - Not yet: more bass models (sub, FM, warm, reese).
 
+## 1.2.0 - 2026-12-21
+
+### Changed
+- Holding HOME on the lanes page: the four knobs now are the selected lane's own HOME knobs (instead of staying on LEVEL), and the screen shows them. Letting go goes back to the levels; if you turned a knob, it does not open the lane's page.
+- SEQ page 2: MUTE is replaced by RANDOM (moved from page 3, which now has ALL PAT and BAR). Muting lives on the lanes page (HOLD HOME + F G A B).
 
 ## 1.1.1 - 2026-12-21
 
