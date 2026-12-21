@@ -3512,7 +3512,7 @@ static void input(void)
         }
     }
     uint32_t save_go = down & (1u << B_SAVE);
-    if (save_go && page == PG_ROWS && btn_held_home) { page = PG_SONG; grp = 0; home_pend = 2; song_select(sgs.cur); redraw = 1; save_go = 0; }      /* HOME held + SAVE: the songs */
+    if (save_go && page == PG_ROWS) { page = PG_SONG; grp = 0; home_pend = 0; song_select(sgs.cur); redraw = 1; save_go = 0; }      /* SAVE on the lanes page: the songs (a sound is saved on its own lane's page) */
     if (save_go && page == PG_SONG) { message = song_store() == 0 ? "SONG STORED" : "SAVE FAILED"; redraw = 1; save_go = 0; }
     if (save_go) {                                      /* SAVE: name it and pick a slot; SAVE again stores it */
         if (page == PG_SAVE) save_commit();

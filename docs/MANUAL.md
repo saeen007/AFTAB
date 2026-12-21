@@ -45,7 +45,7 @@ The effects work on the whole mix, glide in and out, and the screen names the on
 OSC page: SAW, SQR, SUB, NOISE. FILTER page: FREQ, RESO, ENV, MIX. PWM page: DEPTH, SOURCE, SUB OCT. ENV page: attack, decay, sustain, release. The filter envelope amount is bipolar; 50 is neutral. 128 slots in 4 banks of 32. Bank 1 includes the minimal sounds: MIN SUB, LONG SUB, DUB BASS, ROLLING, DUB STAB, MIN BLIP, TECH CHORD, SOFT PLUCK, HAZE PAD, GLASS PAD, CLICK, HAT NOISE, AIR TEXTURE (installed into free INIT slots).
 
 ## Songs
-A song is a snapshot of the whole groove, kept in one of 16 slots (they stay after power-off). Hold HOME on the lanes page and press SAVE to open the SONG page. SLOT chooses the slot; LOAD brings the song back; STORE keeps the groove as it is now (SAVE does the same); DELETE empties the slot. SELECT moves to the second page, where you name the song (POSITION, LETTER).
+A song is a snapshot of the whole groove, kept in one of 16 slots (they stay after power-off). Press SAVE on the lanes page to open the SONG page (a synth sound is saved with SAVE on its own lane page). SLOT chooses the slot; LOAD brings the song back; STORE keeps the groove as it is now (SAVE does the same); DELETE empties the slot. SELECT moves to the second page, where you name the song (POSITION, LETTER).
 
 A song holds the tempo and swing; the sound each lane uses (synth preset, bass sound, lane C's FM sound or drone, drum kit); the pattern each lane plays; the lane levels and mutes; and lane C's engine. It keeps which sound is used, not the sound itself: if you later save over a synth preset or bass sound, or change a pattern, the songs that use it change too. LOAD drops edits you have not saved.
 
