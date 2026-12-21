@@ -1333,8 +1333,11 @@ static void lfo_selectors(void)                         /* WAVE FORM: the six wa
 }
 
 static uint32_t kheld;                                  /* the pads held right now (for the SEL piano) */
-static uint8_t save_pend;                               /* on the lanes page SAVE waits for its release: a pad pressed meanwhile made it a mute modifier (2) */
-static int btn_held_save;                                /* SAVE is down (the perform screen's mute modifier) */
+static uint32_t home_t0;                                 /* HOME: when it went down; held on the lanes page it is the performance layer */
+static int home_down, home_used, btn_home;               /* it is down; a pad or knob was used meanwhile (so it is not a tap); the button now */
+#define HOME_LAYER_MS 250u
+static int home_hold(void) { return page == PG_ROWS && home_down && btn_home; }      /* the layer is in force: pads and knobs belong to it */
+static int home_shown(void) { return home_hold() && (home_used || plat_ms() - home_t0 >= HOME_LAYER_MS); }   /* ... and the screen shows it */
 
 /* the name of the chord that chord_notes gives for the pitch class pc: the quality only ("m7", "maj7", "7", "m7b5" ...) */
 static void chord_quality(int pc, char *q)
@@ -2789,14 +2792,16 @@ static void draw_page(void)
         {
             char h[32], u[8];
             h[0] = 0;
-            if (btn_held_save) cat(h, "HOLD SAVE  PADS 1 2 3 4: MUTE");
+            if (home_shown()) cat(h, "HOME HELD  KEYS 1-4 MUTE");
             else {
                 cat(h, "LANES "); num((int)bpm_now(), u); cat(h, u); cat(h, "  ");
                 if (sq_run) { num((int)(sq_pos / 16u % 100u) + 1, u); cat(h, u); cat(h, "."); num((int)(sq_pos % 16u / 4u) + 1, u); cat(h, u); } else cat(h, "STOP");
             }
             strip(h);
         }
-        gfx_rows(); cells_begin();
+        gfx_rows();
+        if (home_shown()) { draw_dials(); break; }
+        cells_begin();
         num(drm.lvl[0], t[0]); num(drm.lvl[2], t[2]); num(fmst.lvl, t[3]); num(lane_c_fm ? fmi[1].lvl : dn_p[DN_LVL], t[1]);
         cell(0, "LEVEL A", drm.lvl[0], t[0]); cell(1, "LEVEL B", fmst.lvl, t[3]); cell(2, "LEVEL C", lane_c_fm ? fmi[1].lvl : dn_p[DN_LVL], t[1]); cell(3, "LEVEL D", drm.lvl[2], t[2]);
         cells_end();
@@ -2893,6 +2898,7 @@ static void turn(int k, int d)
         break;
     case PG_EQ: knob(&rowset[srow].eq[1 + 4 * grp + k], d); break;
     case PG_ROWS:
+        if (home_hold()) { home_used = 1; knob(home_p(k), d); if (arow == 2) push_row(2, 1, hdrum); break; }       /* HOME held: this lane's own knobs */
         if (k == 0) knob(&drm.lvl[0], d); else if (k == 1) knob(&fmst.lvl, d); else if (k == 2) knob(lane_c_fm ? &fmi[1].lvl : &dn_p[DN_LVL], d); else if (k == 3) knob(&drm.lvl[2], d);
         break;
     case PG_DRM:
@@ -3065,15 +3071,17 @@ static void input(void)
     uint32_t keys = plat_keys(), btn = plat_buttons(), down = btn & ~old_btn;
     int changed_pre = 0;
     kheld = keys;
-    { const int sv = (btn >> B_SAVE) & 1u; if (sv != btn_held_save) { btn_held_save = sv; if (page == PG_ROWS) redraw = 1; } }
+    { const int hs = home_shown(); static int was_hs; btn_home = (int)((btn >> B_HOME) & 1u); const int hn = home_shown(); if (hn != was_hs && page == PG_ROWS) redraw = 1; was_hs = hn; (void)hs; }
     if (page == PG_KEY && keys != old_keys) redraw = 1;           /* the SEL piano shows the pads held */
     for (int k = 0; k < NKEYS; k++) {
         uint32_t bit = 1u << k;
         if ((keys & bit) && !(old_keys & bit)) {
-            if (page == PG_ROWS && (btn & (1u << B_SAVE))) {        /* the lanes page: SAVE held, the first four pads mute the lanes */
-                if (k < 4) { perf_toggle(k); redraw = 1; }
-                save_pend = 2;
-                continue;
+            if (home_hold()) {                                  /* HOME held on the lanes page: the first four white keys mute the lanes, the black keys are kept for effects */
+                static const uint8_t WHT[4] = {0, 2, 4, 6};     /* F, G, A, B: pads 1, 3, 5, 7 */
+                static const uint8_t BLK[12] = {0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0};
+                home_used = 1;
+                for (int w = 0; w < 4; w++) if (k == WHT[w]) { perf_toggle(w); redraw = 1; }
+                if (BLK[(53 + k) % 12] || k == 0 || k == 2 || k == 4 || k == 6) continue;
             }
             if (page == PG_SEQ && step_rec && arow == 2 && !(sq_run && sq_rec) && !ci_on) {          /* the drum grid: keys 1..16 are the steps of the sound being edited */
                 int st = wstep(k);                      /* white keys only: black keys do nothing here */
@@ -3142,13 +3150,11 @@ static void input(void)
     if ((down & (1u << B_LFO)) && !IS_FM) {          /* LFO: LFO 1, and each press after the next LFO */
         page = PG_LFO;
     }
-    {                                                   /* HOME: a short press swaps the lanes and the detail; a second held makes the sun */
-        static uint32_t home_t0;
-        static int home_down, home_long;
-        if (down & (1u << B_HOME)) { home_t0 = plat_ms(); home_down = 1; home_long = 0; }
-        if (home_down && (btn & (1u << B_HOME)) && !home_long && plat_ms() - home_t0 >= 1000u) { home_long = 1; page = PG_SUN; }
+    {                                                   /* HOME: a short press swaps the lanes and the detail; held on the lanes page it is the performance layer */
+        if (down & (1u << B_HOME)) { home_t0 = plat_ms(); home_down = 1; home_used = 0; }
         if (home_down && !(btn & (1u << B_HOME))) {
-            if (!home_long) {                           /* from anywhere: the lanes; from the lanes: the detail of the lane;  */
+            const int peek = page == PG_ROWS && plat_ms() - home_t0 >= HOME_LAYER_MS;       /* held to look at the layer: not a tap */
+            if (!home_used && !peek) {                  /* from anywhere: the lanes; from the lanes: the detail of the lane */
                 if (page == PG_ROWS) { page = PG_HOME; grp = 0; }
                 else page = PG_ROWS;
             }
@@ -3194,7 +3200,16 @@ static void input(void)
         rec_hold = 0;
     }
     if (down & (1u << B_SEL)) page = page == PG_KEY ? PG_ROWS : PG_KEY;
-    if (down & (1u << B_GLO)) page = page == PG_GLO ? PG_ROWS : PG_GLO;
+    {                                                   /* GLO: a short press opens it or closes it; a second held makes the sun */
+        static uint32_t glo_t0;
+        static int glo_down, glo_long;
+        if (down & (1u << B_GLO)) { glo_t0 = plat_ms(); glo_down = 1; glo_long = 0; }
+        if (glo_down && (btn & (1u << B_GLO)) && !glo_long && plat_ms() - glo_t0 >= 1000u) { glo_long = 1; page = PG_SUN; }
+        if (glo_down && !(btn & (1u << B_GLO))) {
+            if (!glo_long) page = page == PG_GLO ? PG_ROWS : PG_GLO;
+            glo_down = 0;
+        }
+    }
     if ((down & (1u << B_OCTDN)) && set.octave > -3) set.octave--;
     if ((down & (1u << B_OCTUP)) && set.octave < 2) set.octave++;
     if (pg0 == PG_FM && page != PG_FM) grp = 0;
@@ -3222,12 +3237,7 @@ static void input(void)
             redraw = 1; changed_pre = 1;
         }
     }
-    uint32_t save_go = page == PG_ROWS ? 0u : (down & (1u << B_SAVE));
-    if (page == PG_ROWS) {
-        if (down & (1u << B_SAVE)) save_pend = 1;
-        if (save_pend && !(btn & (1u << B_SAVE))) { if (save_pend == 1) save_go = 1u << B_SAVE; save_pend = 0; }
-    } else save_pend = 0;
-    if (save_go) {                                      /* SAVE: name it and pick a slot; SAVE again stores it */
+    if (down & (1u << B_SAVE)) {                        /* SAVE: name it and pick a slot; SAVE again stores it */
         if (page == PG_SAVE) save_commit();
         else if (page == PG_SEQ) message = seq_save() == 0 ? "PATTERNS SAVED" : "SAVE FAILED";
         else if (IS_DR) { cfg_save(); message = "DRONE SAVED"; }
@@ -3296,7 +3306,7 @@ static void input(void)
         plat_lights_mid(oct_led, head & ~on);           /* the step playing, a little brighter than the beat marks */
     } else {
         plat_lights_mid(oct_led, 0);
-        plat_leds(btn | (step_rec ? 1u << B_SEQ : 0u), page == PG_KEY ? (keys | scale_mask()) : page == PG_ROWS && (btn & (1u << B_SAVE)) ? (keys | perf_mask()) : keys);   /* SEL lights the key's notes on the pad */
+        plat_leds(btn | (step_rec ? 1u << B_SEQ : 0u), page == PG_KEY ? (keys | scale_mask()) : home_shown() ? (keys | perf_mask()) : keys);   /* SEL lights the key's notes on the pad */
     }
 }
 
