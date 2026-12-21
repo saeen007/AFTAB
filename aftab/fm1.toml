@@ -18,6 +18,7 @@ ble_stack = "own"              # Optimist's own Bluetooth stack (bt/), no JieLi 
 ble_pairing = true             # pairing and an encrypted link (the bond kept)
 ble_central = true             # and connects to Bluetooth MIDI devices (one link at a time)
 
+crash_history = true             # the crash records kept in flash across power-offs (read with tools/fm1_remote.py crashes)
 cpu2 = true
 cpu2_fallback = true
 cpu2_stack = 4096
