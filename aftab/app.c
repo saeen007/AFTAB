@@ -2656,6 +2656,7 @@ static void seq_rec_key(int k, int row, const int *notes, int n)    /* live reco
     uint32_t pos = sq_pos + (sq_acc > len * 0.5f ? 1u : 0u);       /* it lands on the nearest step */
     int s = (int)(pos % SQLEN(row));
     rec_fresh[k] = sq_cnt(row, s) == 0;
+    if (rec_fresh[k]) sqm(row)->f[s] = 0;                /* an end mark of a long note left here would tie the new one */
     for (int j = 0; j < n; j++) if (notes[j] > 0 && notes[j] < 128) sq_add(row, s, notes[j]);
     rec_q0[k] = 4.0f * (float)pos; rec_row[k] = (uint8_t)row; rec_step[k] = (uint8_t)s; rec_on[k] = 1;
 }
@@ -2666,7 +2667,13 @@ static void seq_rec_end(int k)                         /* the key came up: how l
     if (!sq_run) return;
     int g = (int)(seq_now_q() - rec_q0[k] + 0.5f), r = rec_row[k], s = rec_step[k];
     g = (g + 2) / 4;                                    /* quantised: a whole number of steps (a quick tap keeps the usual short gate) */
-    g = g < 1 ? 0 : g > 15 ? 63 : 4 * g - 1;
+    if (g > 15) {                                       /* longer than a gate can say: tied, and a mark on the step where it ends */
+        const int L = SQLEN(r);
+        sqm(r)->f[s] = (uint8_t)((sqm(r)->f[s] & 1) | 2 | (63 << 2));
+        if (g < L) { const int e = (s + g) % L; if (!sq_cnt(r, e)) sqm(r)->f[e] = 2; }
+        return;
+    }
+    g = g < 1 ? 0 : 4 * g - 1;
     int old = sqm(r)->f[s] >> 2;
     if (!rec_fresh[k] && old > g) g = old;              /* a chord keeps its longest note */
     sqm(r)->f[s] = (uint8_t)((sqm(r)->f[s] & 3) | (g << 2));

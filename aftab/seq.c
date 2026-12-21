@@ -171,6 +171,9 @@ static void seq_fire(void)                             /* a new step begins */
             float len = (SQ_F(r, s) & 2) ? 1.0e6f : seq_gate_q(SQ_G(r, s));
             for (int j = 0; j < SQ_POLY; j++)
                 if (a->n[s][j]) { if (!ncount[r][a->n[s][j]]) { from_seq = 1; note_in(r, a->n[s][j], 1); from_seq = 0; } seq_hold(r, a->n[s][j], len); }
+        } else if (SQ_F(r, s) & 2) {                    /* a rest with the tie mark: where a long tied note, recorded across the steps, ends */
+            for (int j = 0; j < SQ_HELD; j++)
+                if (sq_hn[r][j] && sq_hr[r][j] > 1000.0f) { seq_off(r, sq_hn[r][j]); sq_hn[r][j] = 0; }
         }                                               /* a rest lets the notes already held finish */
     }
     {

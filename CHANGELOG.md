@@ -3,6 +3,11 @@
 Versions follow `MAJOR.MINOR.PATCH`. Each release is a git tag and a GitHub Release with `aftab.fwsc`.
 Work in progress is listed under **Unreleased** until a version is cut.
 
+## 1.3.1 - 2026-12-22
+
+### Fixed
+- A note held longer than 16 steps while recording (in a pattern of 17 to 64 steps) is now recorded for the whole time. Before, the length was stored in a way that stopped at about 16 steps. Notes longer than that are saved as tied, with an end mark on the step where you let go.
+
 ## 1.3.0 - 2026-12-21
 
 ### Added
