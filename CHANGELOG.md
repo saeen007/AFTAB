@@ -3,10 +3,12 @@
 Versions follow `MAJOR.MINOR.PATCH`. Each release is a git tag and a GitHub Release with `aftab.fwsc`.
 Work in progress is listed under **Unreleased** until a version is cut.
 
-## 1.4.0 - 2026-12-22
+## 1.4.1 - 2026-12-22
 
 ### Changed
 - Songs: the STORE button is gone (SAVE already stores the song). DELETE now asks first: the first press shows SURE?, a second press within 3 seconds deletes.
+
+## 1.4.0 - 2026-12-22
 
 ### Added
 - FM: one shared filter for the lane, on a new FILTER page (EDIT, after operator 4): TYPE (OFF, LOWPASS, HIGHPASS, BANDPASS), CUTOFF, RESO and DRIVE, with a curve of its response. Off by default; SAVE on lane C keeps it. A song does not store it yet.
