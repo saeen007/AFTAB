@@ -811,76 +811,94 @@ static void lane_c_switch(int fm)                       /* lane C: the second FM
     cfg_save();
     message = fm ? "LANE C: FM" : "LANE C: DRONE";
 }
-/* ---- songs: a snapshot of the whole groove, kept in a slot. It holds which sound each lane uses (not the sound itself), so editing
- * a sound or a pattern later changes the songs that use it. */
-#define SG_N 16
-#define SG_MAGIC 0x534F4E31u
-typedef struct { uint8_t used, bpm, swing, pre, bass, fm, kit, lcm, dron; uint8_t cur[4], lvl[4], mute[4]; char name[8]; } SongS;
-typedef struct { uint32_t magic; uint8_t cur, pad[3]; SongS s[SG_N]; } SongSt;
-static SongSt sgs;
+/* ---- songs: the whole groove, copied into one of eight slots: the patterns each lane plays, the sound of every lane, the tempo, levels, mutes.
+ * A song is a copy, so clearing or changing a pattern or a sound afterwards does not touch it. */
+#define SG_N 8
+#define SG_MAGIC 0x534F4E32u
+typedef struct { uint32_t magic; uint8_t used, bpm, swing, pre, bslot, fslot, kit, lcm, dron; uint8_t cur[4], lvl[4], mute[4], dlvl[3]; char name[8]; } SongHd;
+typedef struct { SongHd h; Set snd; BassP bass; FmPatch fm; uint8_t dk[NDRUM][4]; SqM pm[3]; SqD pd; } SongF;     /* a song as one store object */
+_Static_assert(sizeof(SongF) <= PLAT_STORE_MAX, "a song must fit one store object");
+static SongF sgf PLAT_POOL;                             /* the song being written or read */
+static struct { uint8_t used, bpm; char name[8]; } sg_ix[SG_N];     /* what each slot holds, for the screen */
 static uint8_t sg_sel, sg_pos;
 static char sg_nm[8];
-static int song_ok(const SongSt *t)
+static int sq_ok_m(const SqM *m) { if (m->len < 1 || m->len > SQ_STEPS) return 0; for (int s = 0; s < SQ_STEPS; s++) for (int j = 0; j < SQ_POLY; j++) if (m->n[s][j] > 127) return 0; return 1; }
+static int song_ok(const SongF *f)
 {
-    if (t->magic != SG_MAGIC || t->cur >= SG_N) return 0;
-    for (int i = 0; i < SG_N; i++) {
-        const SongS *s = &t->s[i];
-        if (s->used > 1) return 0;
-        if (!s->used) continue;
-        if (s->bpm < 40 || s->bpm > 240 || s->swing > 100 || s->pre >= NPRE || s->bass >= BS_NP || s->fm >= FM_NSLOT || s->kit >= NKIT || s->lcm > 1 || s->dron > 1) return 0;
-        for (int r = 0; r < 4; r++) if (s->cur[r] >= SQ_NPAT || s->lvl[r] > 100 || s->mute[r] > 1) return 0;
-        for (int j = 0; j < 8; j++) if ((uint8_t)s->name[j] > 126) return 0;
-    }
-    return 1;
+    const SongHd *s = &f->h;
+    if (s->magic != SG_MAGIC || s->used != 1) return 0;
+    if (s->bpm < 40 || s->bpm > 240 || s->swing > 100 || s->pre >= NPRE || s->bslot >= BS_NP || s->fslot >= FM_NSLOT || s->kit >= NKIT || s->lcm > 1 || s->dron > 1) return 0;
+    for (int r = 0; r < 4; r++) if (s->cur[r] >= SQ_NPAT || s->lvl[r] > 100 || s->mute[r] > 1) return 0;
+    for (int j = 0; j < 3; j++) if (s->dlvl[j] > 100) return 0;
+    for (int j = 0; j < 8; j++) if ((uint8_t)s->name[j] > 126) return 0;
+    if (!set_ok(&f->snd) || !bass_p_ok(&f->bass) || !fm_patch_ok(&f->fm)) return 0;
+    for (int d = 0; d < NDRUM; d++) for (int i = 0; i < 4; i++) if (f->dk[d][i] > 100) return 0;
+    for (int i = 0; i < 3; i++) if (!sq_ok_m(&f->pm[i])) return 0;
+    return f->pd.len >= 1 && f->pd.len <= SQ_STEPS;
 }
 static void song_default_name(int i, char *n) { const char *w = "SONG "; for (int j = 0; j < 5; j++) n[j] = w[j]; n[5] = (char)('0' + (i + 1) / 10); n[6] = (char)('0' + (i + 1) % 10); n[7] = 0; }
 static void song_select(int i)                          /* the slot on the screen, and its name to edit */
 {
     sg_sel = (uint8_t)i; sg_pos = 0;
-    if (sgs.s[i].used) for (int j = 0; j < 8; j++) sg_nm[j] = sgs.s[i].name[j]; else song_default_name(i, sg_nm);
+    if (sg_ix[i].used) for (int j = 0; j < 8; j++) sg_nm[j] = sg_ix[i].name[j]; else song_default_name(i, sg_nm);
 }
-static void song_init(void)
+static void song_init(void)                             /* which slots hold a song: only the head of each is read */
 {
-    if (plat_store_load(OBJ_SONG, &sgs, sizeof sgs) != (int)sizeof sgs || !song_ok(&sgs)) {
-        sgs.magic = SG_MAGIC; sgs.cur = 0; sgs.pad[0] = sgs.pad[1] = sgs.pad[2] = 0;
-        for (int i = 0; i < SG_N; i++) { SongS *s = &sgs.s[i]; for (int j = 0; j < (int)sizeof *s; j++) ((uint8_t *)s)[j] = 0; }
+    for (int i = 0; i < SG_N; i++) {
+        SongHd h;
+        sg_ix[i].used = 0;
+        if (plat_store_head(OBJ_SONG + i, &h, sizeof h) == (int)sizeof h && h.magic == SG_MAGIC && h.used == 1 && h.bpm >= 40 && h.bpm <= 240) {
+            sg_ix[i].used = 1; sg_ix[i].bpm = h.bpm;
+            for (int j = 0; j < 8; j++) sg_ix[i].name[j] = (uint8_t)h.name[j] > 126 ? ' ' : h.name[j];
+        }
     }
-    song_select(sgs.cur);
+    song_select(0);
 }
-static int song_store(void)                             /* keep the groove as it is now in the slot on the screen */
+static int song_store(void)                             /* copy the groove as it is now into the slot on the screen */
 {
-    SongS *s = &sgs.s[sg_sel];
-    s->used = 1; s->bpm = rowset[0].bpm; s->swing = SQSW; s->pre = ACUR; s->bass = bp_slot; s->fm = fmi[1].slot; s->kit = drm.kit;
+    SongHd *s = &sgf.h;
+    s->magic = SG_MAGIC; s->used = 1; s->bpm = rowset[0].bpm; s->swing = SQSW; s->pre = ACUR; s->bslot = bp_slot; s->fslot = fmi[1].slot; s->kit = drm.kit;
     s->lcm = lane_c_fm; s->dron = dn_on ? 1 : 0;
     for (int r = 0; r < 4; r++) { s->cur[r] = SQCUR(r); s->mute[r] = sq_mute[r] ? 1 : 0; }
     s->lvl[0] = drm.lvl[0]; s->lvl[1] = fmst.lvl; s->lvl[2] = lane_c_fm ? fmi[1].lvl : dn_p[DN_LVL]; s->lvl[3] = drm.lvl[2];
+    for (int j = 0; j < 3; j++) s->dlvl[j] = drm.lvl[j];
     for (int j = 0; j < 8; j++) s->name[j] = sg_nm[j];
-    sgs.cur = sg_sel;
-    return plat_store_save(OBJ_SONG, &sgs, sizeof sgs);
+    sgf.snd = rowset[0]; sgf.bass = bp; sgf.fm = fmi[1].p;
+    for (int d = 0; d < NDRUM; d++) for (int i = 0; i < 4; i++) sgf.dk[d][i] = drm.p[drm.kit][d][i];
+    sgf.pm[0] = *sqm_at(0, SQCUR(0)); sgf.pm[1] = *sqm_at(1, SQCUR(1)); sgf.pm[2] = *sqm_at(3, SQCUR(3)); sgf.pd = sqd.p[SQCUR(2)];
+    if (plat_store_save(OBJ_SONG + sg_sel, &sgf, sizeof sgf) != 0) return -1;
+    sg_ix[sg_sel].used = 1; sg_ix[sg_sel].bpm = s->bpm;
+    for (int j = 0; j < 8; j++) sg_ix[sg_sel].name[j] = sg_nm[j];
+    return 0;
 }
 static int song_delete(void)
 {
-    SongS *s = &sgs.s[sg_sel];
-    for (int j = 0; j < (int)sizeof *s; j++) ((uint8_t *)s)[j] = 0;
+    SongHd h;
+    for (int j = 0; j < (int)sizeof h; j++) ((uint8_t *)&h)[j] = 0;
+    h.magic = SG_MAGIC;
+    if (plat_store_save(OBJ_SONG + sg_sel, &h, sizeof h) != 0) return -1;
+    sg_ix[sg_sel].used = 0;
     song_select(sg_sel);
-    return plat_store_save(OBJ_SONG, &sgs, sizeof sgs);
+    return 0;
 }
-static int song_load(void)                              /* the groove back as it was saved; 0 when the slot is empty */
+static int song_load(void)                              /* the groove back as it was saved: 1 done, 0 an empty slot, -1 a slot that cannot be read */
 {
-    const SongS *s = &sgs.s[sg_sel];
-    if (!s->used) return 0;
+    if (!sg_ix[sg_sel].used) return 0;
+    if (plat_store_load(OBJ_SONG + sg_sel, &sgf, sizeof sgf) != (int)sizeof sgf || !song_ok(&sgf)) return -1;
+    const SongHd *s = &sgf.h;
     for (int r = 0; r < 4; r++) if (r != 2) seq_release(r);
     lane_c_switch(s->lcm);
-    load_slot(s->pre);
+    ACUR = s->pre; rowset[0] = sgf.snd; apply_row(0);
     rowset[0].bpm = s->bpm;
     sqd.swing = s->swing;
-    bass_load(s->bass);
-    fm_load_slot(&fmi[1], s->fm);
+    bp = sgf.bass; bp_slot = s->bslot;
+    fmi[1].p = sgf.fm; fmi[1].slot = s->fslot; fm_apply(&fmi[1]);
     drm.kit = s->kit;
+    for (int d = 0; d < NDRUM; d++) for (int i = 0; i < 4; i++) drm.p[drm.kit][d][i] = sgf.dk[d][i];
     drm.lvl[0] = s->lvl[0]; fmst.lvl = s->lvl[1]; if (s->lcm) fmi[1].lvl = s->lvl[2]; else dn_p[DN_LVL] = s->lvl[2]; drm.lvl[2] = s->lvl[3];
     for (int r = 0; r < 4; r++) { SQCUR(r) = s->cur[r]; sq_mute[r] = s->mute[r]; pm_pend[r] = 0; }
+    *sqm_at(0, s->cur[0]) = sgf.pm[0]; *sqm_at(1, s->cur[1]) = sgf.pm[1]; *sqm_at(3, s->cur[3]) = sgf.pm[2]; sqd.p[s->cur[2]] = sgf.pd;
     if (!s->lcm) { dn_on = s->dron; if (dn_on) dn_snap = 1; }
-    sgs.cur = sg_sel;
     return 1;
 }
 static void ble_set(int on)                            /* Bluetooth on or off, and kept so for the next power-on */
@@ -2973,24 +2991,24 @@ static void draw_page(void)
     }
     case PG_SAVE: draw_save(); break;
     case PG_SONG: {                                      /* SONGS: sixteen slots; the groove saved in each */
-        const SongS *sl = &sgs.s[sg_sel];
+        const int sused = sg_ix[sg_sel].used;
         char b[8];
         cv_begin(240, 24, C_BLACK);
         cv_text(10, 2, &FONT_B, "SONG", C_WHITE);
         b[0] = (char)('0' + (sg_sel + 1) / 10); b[1] = (char)('0' + (sg_sel + 1) % 10); b[2] = 0;
         cv_text(66, 2, &FONT_B, b, C_HI);
-        cv_text(92, 2, &FONT_B, sl->used || grp == 1 ? sg_nm : "EMPTY", sl->used ? C_WHITE : C_DIM);
-        if (sl->used) { num(sl->bpm, b); cv_text(190, 4, &FONT_XS, b, ORG); cv_text(210, 4, &FONT_XS, "BPM", C_GRAY); }
+        cv_text(92, 2, &FONT_B, sused || grp == 1 ? sg_nm : "EMPTY", sused ? C_WHITE : C_DIM);
+        if (sused) { num(sg_ix[sg_sel].bpm, b); cv_text(190, 4, &FONT_XS, b, ORG); cv_text(210, 4, &FONT_XS, "BPM", C_GRAY); }
         cv_blit(0, 0);
         cv_begin(240, 120, C_BLACK);
         if (grp == 0) {
             for (int i = 0; i < SG_N; i++) {
                 const int x = 6 + 58 * (i % 4), y = 4 + 28 * (i / 4);
-                cv_rect(x, y, 52, 22, i == sg_sel ? C_HI : sgs.s[i].used ? RGB(110, 70, 20) : RGB(35, 35, 35));
-                cv_rect(x + 2, y + 2, 48, 18, sgs.s[i].used ? RGB(60, 38, 10) : C_BLACK);
+                cv_rect(x, y, 52, 22, i == sg_sel ? C_HI : sg_ix[i].used ? RGB(110, 70, 20) : RGB(35, 35, 35));
+                cv_rect(x + 2, y + 2, 48, 18, sg_ix[i].used ? RGB(60, 38, 10) : C_BLACK);
                 b[0] = (char)('0' + (i + 1) / 10); b[1] = (char)('0' + (i + 1) % 10); b[2] = 0;
-                cv_text(x + 6, y + 5, &FONT_XS, b, i == sg_sel ? C_WHITE : sgs.s[i].used ? C_HI : C_DIM);
-                if (sgs.s[i].used) { char n[5] = {sgs.s[i].name[0], sgs.s[i].name[1], sgs.s[i].name[2], sgs.s[i].name[3], 0}; cv_text(x + 22, y + 5, &FONT_XS, n, C_GRAY); }
+                cv_text(x + 6, y + 5, &FONT_XS, b, i == sg_sel ? C_WHITE : sg_ix[i].used ? C_HI : C_DIM);
+                if (sg_ix[i].used) { char n[5] = {sg_ix[i].name[0], sg_ix[i].name[1], sg_ix[i].name[2], sg_ix[i].name[3], 0}; cv_text(x + 22, y + 5, &FONT_XS, n, C_GRAY); }
             }
         } else {
             for (int i = 0; i < 8; i++) {
@@ -3180,7 +3198,7 @@ static void turn(int k, int d)
             if (k == 0) { int n = sg_sel + (d > 0 ? 1 : -1); song_select(n < 0 ? 0 : n >= SG_N ? SG_N - 1 : n); }
             else {
                 pb_k = k; pb_t = plat_ms();
-                if (k == 1) message = song_load() ? "SONG LOADED" : "EMPTY SLOT";
+                if (k == 1) { const int lr = song_load(); message = lr > 0 ? "SONG LOADED" : lr == 0 ? "EMPTY SLOT" : "CANNOT READ"; }
                 else if (k == 2) message = song_store() == 0 ? "SONG STORED" : "SAVE FAILED";
                 else message = song_delete() == 0 ? "SONG DELETED" : "SAVE FAILED";
             }
@@ -3512,7 +3530,7 @@ static void input(void)
         }
     }
     uint32_t save_go = down & (1u << B_SAVE);
-    if (save_go && page == PG_ROWS) { page = PG_SONG; grp = 0; home_pend = 0; song_select(sgs.cur); redraw = 1; save_go = 0; }      /* SAVE on the lanes page: the songs (a sound is saved on its own lane's page) */
+    if (save_go && page == PG_ROWS) { page = PG_SONG; grp = 0; home_pend = 0; song_select(sg_sel); redraw = 1; save_go = 0; }      /* SAVE on the lanes page: the songs (a sound is saved on its own lane's page) */
     if (save_go && page == PG_SONG) { message = song_store() == 0 ? "SONG STORED" : "SAVE FAILED"; redraw = 1; save_go = 0; }
     if (save_go) {                                      /* SAVE: name it and pick a slot; SAVE again stores it */
         if (page == PG_SAVE) save_commit();

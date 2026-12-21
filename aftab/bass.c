@@ -62,16 +62,18 @@ static void bass_off(void)
 #define BS_MAGIC 0x42415332u
 typedef struct { uint32_t magic; uint8_t cur, pad[3]; BassP p[BS_NP]; } BassSt;
 static BassSt bst;
+static int bass_p_ok(const BassP *q)
+{
+    if (q->wave > 100 || q->cut > 100 || q->res > 100 || q->drv > 100 || q->sub > 100 || q->eamt > 100 || q->fdec > 100 || q->ktrk > 100 ||
+        q->click > 100 || q->a > 100 || q->d > 100 || q->s > 100 || q->r > 100 || q->gl > 100 || q->legato > 1 || q->rv > 100 || q->dl > 100 ||
+        q->duck > 100 || q->dtime > 100 || q->oct > 2 || q->tape > 100 || q->slide > 1 || q->wob > 4 || q->wdep > 100) return 0;
+    for (int j = 0; j < 8; j++) if ((uint8_t)q->name[j] > 126) return 0;
+    return 1;
+}
 static int bass_ok(const BassSt *s)
 {
     if (s->magic != BS_MAGIC || s->cur >= BS_NP) return 0;
-    for (int i = 0; i < BS_NP; i++) {
-        const BassP *q = &s->p[i];
-        if (q->wave > 100 || q->cut > 100 || q->res > 100 || q->drv > 100 || q->sub > 100 || q->eamt > 100 || q->fdec > 100 || q->ktrk > 100 ||
-            q->click > 100 || q->a > 100 || q->d > 100 || q->s > 100 || q->r > 100 || q->gl > 100 || q->legato > 1 || q->rv > 100 || q->dl > 100 ||
-            q->duck > 100 || q->dtime > 100 || q->oct > 2 || q->tape > 100 || q->slide > 1 || q->wob > 4 || q->wdep > 100) return 0;
-        for (int j = 0; j < 8; j++) if ((uint8_t)q->name[j] > 126) return 0;
-    }
+    for (int i = 0; i < BS_NP; i++) if (!bass_p_ok(&s->p[i])) return 0;
     return 1;
 }
 static void bass_load(int n) { bp_slot = (uint8_t)n; bst.cur = (uint8_t)n; bp = bst.p[n]; }
