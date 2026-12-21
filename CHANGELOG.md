@@ -6,6 +6,7 @@ Work in progress is listed under **Unreleased** until a version is cut.
 ## 1.4.1 - 2026-12-22
 
 ### Added
+- Sun screensaver: after 30 seconds with no key, button or encoder touched, the sun animation plays. Any touch brings you back to the page you were on (the touch that wakes it does nothing else).
 - Metronome: a click on every beat while the sequence plays, the first beat of a bar higher. Hold SEQ and tap PLAY to turn it on or off, or use METRO on the SEQ page's third page. Off at power-up.
 
 ### Changed

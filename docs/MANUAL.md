@@ -59,6 +59,9 @@ One mono bass voice for house, techno, acid, dreamwave, chillwave and minimal. A
 - **GLO:** GLIDE and LEGATO for the bass. It is always mono.
 - **SAVE** stores the sound in its slot (all 16 can be changed, and they stay after power-off). The names stay as they are.
 
+## Sun screensaver
+If nothing is touched for 30 seconds (no key, button or encoder), the sun animation starts by itself. Touch anything and it goes away, back to the page you were on. That first touch only wakes the screen: it does not play a note or change a setting. Music that is already playing carries on.
+
 ## FM (lane C)
 Four operators with algorithms, feedback, vibrato, delay and reverb sends. Lane C draws on one 32-slot library: 1-8 original factory sounds, 9-16 minimal sounds (TICK, BLIP, SUBSINE, DUB FM, RIMFM, METAL, WARMHUM, ZAPLOW), 17-32 empty "INIT n" slots for your own sounds. Lane C keeps its own selected slot.
 

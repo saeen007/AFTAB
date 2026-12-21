@@ -6,6 +6,9 @@
  *   HOME   wave and four dials     K1..K4 turn the four dials on screen     SAVE   keep the sound */
 #include "fastmath.h"
 #include "voice.c"
+static uint32_t idle_t;                                  /* when the unit was last touched: a key, a button or an encoder */
+static int enc_watch(int e) { const int d = (plat_enc)(e); if (d) idle_t = plat_ms(); return d; }
+#define plat_enc(e) enc_watch(e)
 #include "fx.c"
 #include "drums.c"
 
@@ -3397,10 +3400,22 @@ static void gfx_clear_count(int n)
     cv_blit(40, 60);
 }
 
+#define SAVER_MS 30000u                                  /* not touched for this long: the sun plays by itself */
+static uint8_t saver_on, saver_grp;
+static uint32_t saver_pg;
 static void input(void)
 {
     uint32_t keys = plat_keys(), btn = plat_buttons(), down = btn & ~old_btn;
     int changed_pre = 0;
+    if (keys || btn || keys != old_keys || btn != old_btn) idle_t = plat_ms();
+    if (saver_on) {                                     /* the sun is playing: anything wakes it, and only wakes it */
+        int touched = keys != 0 || btn != 0;
+        for (int e = 0; e < NE; e++) if (plat_enc(e)) touched = 1;
+        if (!touched) { old_keys = keys; old_btn = btn; return; }
+        idle_t = plat_ms(); saver_on = 0; page = saver_pg; grp = saver_grp; redraw = 1;
+        old_keys = keys; old_btn = btn;                  /* the press that woke it is not used */
+        return;
+    }
     kheld = keys;
     { const int hv = page == PG_ROWS && home_pend && ((btn >> B_HOME) & 1u); if (hv != btn_held_home) { btn_held_home = hv; redraw = 1; } }
     if (page == PG_KEY && keys != old_keys) redraw = 1;           /* the SEL piano shows the pads held */
@@ -3673,6 +3688,9 @@ static void frame_inner(void)
 {
     static int moving;
     input();
+    if (!saver_on && !intro_on && page != PG_SUN && plat_ms() - idle_t >= SAVER_MS) {     /* nobody has touched it: the sun */
+        saver_on = 1; saver_pg = page; saver_grp = grp; page = PG_SUN; redraw = 1;
+    }
     dn_poll();
     if (arow == 2 && drum_last >= 0) {                   /* the drum home screen shows the sound that is playing */
         if (drum_last != hdrum && sq_run) { hdrum = drum_last; if (page == PG_HOME) redraw = 1; }

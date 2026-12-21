@@ -1,0 +1,24 @@
+wait 4500
+tap HOME
+wait 300
+shot sv0.png
+shot sv0.png
+wait 29000
+shot sv1.png
+shot sv1.png
+wait 2500
+shot sv2.png
+shot sv2.png
+spin K1 1
+wait 400
+shot sv3.png
+shot sv3.png
+wait 31500
+shot sv4.png
+shot sv4.png
+tap PLAY
+wait 400
+shot sv5.png
+shot sv5.png
+tap PLAY
+wait 200
