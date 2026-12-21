@@ -135,7 +135,7 @@ static float sq_hr[4][SQ_HELD];
 #define SQ_F(r, s) (sqm(r)->f[s] & 3)          /* bit 0 accent, bit 1 tie */
 #define SQ_G(r, s) (sqm(r)->f[s] >> 2)         /* the gate in quarters of a step (0: the usual 0.6 of one) */
 static float seq_gate_q(int g) { return g ? (float)g : 2.4f; }
-static void seq_off(int r, int note) { if (!ncount[r][note]) note_in(r, note, 0); }       /* a note a finger is still holding is the finger's to end */
+static void seq_off(int r, int note) { if (!ncount[r][note]) { from_seq = 1; note_in(r, note, 0); from_seq = 0; } }       /* a note a finger is still holding is the finger's to end */
 static void seq_release(int r) { for (int j = 0; j < SQ_HELD; j++) if (sq_hn[r][j]) { seq_off(r, sq_hn[r][j]); sq_hn[r][j] = 0; } }
 static void seq_hold(int r, int note, float q)
 {
@@ -170,7 +170,7 @@ static void seq_fire(void)                             /* a new step begins */
             row_acc[r] = (SQ_F(r, s) & 1) ? 1.5f : 1.0f;
             float len = (SQ_F(r, s) & 2) ? 1.0e6f : seq_gate_q(SQ_G(r, s));
             for (int j = 0; j < SQ_POLY; j++)
-                if (a->n[s][j]) { if (!ncount[r][a->n[s][j]]) note_in(r, a->n[s][j], 1); seq_hold(r, a->n[s][j], len); }
+                if (a->n[s][j]) { if (!ncount[r][a->n[s][j]]) { from_seq = 1; note_in(r, a->n[s][j], 1); from_seq = 0; } seq_hold(r, a->n[s][j], len); }
         }                                               /* a rest lets the notes already held finish */
     }
     {

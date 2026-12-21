@@ -82,14 +82,16 @@ static void arp_restart(int r)
 static void arp_reset(int r) { ArpS *a = &arps[r]; arp_off_notes(r); a->nh = 0; a->dpos = 0; }
 static void arp_reset_all(void) { for (int r = 0; r < 2; r++) arp_reset(r); }
 
+static uint8_t from_seq;                                /* the note comes from the sequencer: LATCH is for fingers, not for the pattern */
 static void arp_note(int r, int note, int on)
 {
     ArpS *a = &arps[r];
     const uint8_t *ar = rowset[r].ar;
+    const int latch = ar[8] && !from_seq;
     int at = -1, down = 0;
     for (int i = 0; i < a->nh; i++) { if (a->h[i] == note) at = i; if (a->dn[i]) down = 1; }
     if (on) {
-        if (ar[8] && !down) a->nh = 0, at = -1;                        /* latched: a new press, with nothing held, starts a new set */
+        if (latch && !down) a->nh = 0, at = -1;                        /* latched: a new press, with nothing held, starts a new set */
         int first = a->nh == 0;
         if (at < 0) {
             if (a->nh == ARP_MAXH) { for (int i = 1; i < a->nh; i++) { a->h[i - 1] = a->h[i]; a->dn[i - 1] = a->dn[i]; } a->nh--; }
@@ -98,7 +100,7 @@ static void arp_note(int r, int note, int on)
         if (first || ar[7] == 1) arp_restart(r);                        /* the pattern starts again on a key, if RETRIG says so */
     } else if (at >= 0) {
         a->dn[at] = 0;
-        if (!ar[8]) {
+        if (!latch) {
             for (int i = at + 1; i < a->nh; i++) { a->h[i - 1] = a->h[i]; a->dn[i - 1] = a->dn[i]; }
             a->nh--;
             if (!a->nh) arp_off_notes(r);

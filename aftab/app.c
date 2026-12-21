@@ -385,7 +385,7 @@ static struct { float dl[APP_BLOCK], dr[APP_BLOCK], sd[APP_BLOCK], sr[APP_BLOCK]
 static float wetl[APP_BLOCK], wetr[APP_BLOCK], pdbus[APP_BLOCK], prbus[APP_BLOCK], wring_l[512], wring_r[512];
 static volatile uint32_t wrw, wrr;
 static int jp_pn;
-static struct { uint8_t rv[8], dl[5]; float sl, sr; int n, bon; } jp;     /* what the job works from, taken before it starts */
+static struct { uint8_t rv[8], dl[5]; float sl, sr; int n, bon; float mg0[4], mg1[4]; } jp;     /* what the job works from, taken before it starts */
 static int two_cores;
 static void core2_job(uint32_t arg)
 {
@@ -396,10 +396,11 @@ static void core2_job(uint32_t arg)
     for (int k = 0; k < 2; k++) {                       /* the bass (lane B) and the FM engine of lane C run here: this core has the room */
         FmI *fe = &fmi[k];
         if (k == 1 && !lane_c_fm) continue;
-        const float lv = (float)(k ? fe->lvl : fmst.lvl) / 100.0f * row_acc[k ? 1 : 3], sd = (float)(k ? fe->p.dl : bp.dl) / 100.0f, sr = (float)(k ? fe->p.rv : bp.rv) / 100.0f;
+        const int mr = k ? 1 : 3;                       /* its sequencer row: a mute fades its whole sound, the playing hand's too */
+        const float lv = (float)(k ? fe->lvl : fmst.lvl) / 100.0f * row_acc[mr], sd = (float)(k ? fe->p.dl : bp.dl) / 100.0f, sr = (float)(k ? fe->p.rv : bp.rv) / 100.0f;
         if (k) fm_render(fe, c2s, n); else bass_render(c2s, n);          /* lane B is the bass */
         for (int i = 0; i < n; i++) {
-            const float x = c2s[i] * lv;
+            const float x = c2s[i] * lv * (jp.mg0[mr] + (jp.mg1[mr] - jp.mg0[mr]) * (float)i / (float)n);
             jb.dl[i] += x; jb.dr[i] += x; jb.sd[i] += x * sd; jb.sr[i] += x * sr;
         }
     }
@@ -447,6 +448,9 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     /* the work is split over the chip's two cores: the second takes the FM engines and the shared delay and
      * reverb (working on the block before this one: the echoes and the room are one block, 6 ms, late, which nobody hears) */
     jp.n = (int)n; jp.bon = 0;
+    {   static float mg_prev[4] = {1.0f, 1.0f, 1.0f, 1.0f};
+        for (int r = 0; r < 4; r++) { jp.mg0[r] = mg_prev[r]; jp.mg1[r] = sq_mute[r] ? 0.0f : 1.0f; mg_prev[r] = jp.mg1[r]; }   /* a muted lane is silent, whatever plays it */
+    }
     for (int i = 0; i < 8; i++) jp.rv[i] = rowset[0].rv[i];
     for (int i = 0; i < 5; i++) jp.dl[i] = rowset[0].dl[i];
     pf_block();                                         /* the live FX: a throw turns the room or the echoes on even if they were off, and the echoes repeat more */
@@ -457,7 +461,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     {                                                   /* engine A: its level, its own distortion, chorus and EQ */
         const float lv = (float)drm.lvl[0] / 100.0f;
         row_render(0, rowb, tmp, (int)n);
-        for (uint32_t i = 0; i < n; i++) { rowb[i] *= lv * row_acc[0]; buf[i] += rowb[i]; }
+        for (uint32_t i = 0; i < n; i++) { rowb[i] *= lv * row_acc[0] * (jp.mg0[0] + (jp.mg1[0] - jp.mg0[0]) * (float)i / (float)n); buf[i] += rowb[i]; }
         fx_insert(0, rowb, fxl, fxr, (int)n, rowset[0].ch, rowset[0].ds, rowset[0].eq);
         const float sd = rowset[0].dl[4] / 100.0f, sr = rowset[0].rv[4] / 100.0f;      /* its sends to the shared delay and reverb */
         for (uint32_t i = 0; i < n; i++) {
@@ -468,6 +472,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     }
     for (uint32_t i = 0; i < n; i++) tmp[i] = 0.0f;
     drum_render(tmp, byp, (int)n);                      /* the drums: dry, and each sound's send to both */
+    for (uint32_t i = 0; i < n; i++) { const float g = jp.mg0[2] + (jp.mg1[2] - jp.mg0[2]) * (float)i / (float)n; tmp[i] *= g; byp[i] *= g; }
     {   const float dsd = (float)drm.ds / 100.0f, dsr = (float)drm.lvl[1] / 100.0f;             /* the drums' sends: to the delay, to the reverb */
         for (uint32_t i = 0; i < n; i++) { dryl[i] += byp[i]; dryr[i] += byp[i]; dbus[i] += tmp[i] * dsd; rbus[i] += tmp[i] * dsr; } }
     if (!lane_c_fm && dn_active()) {                    /* the drone: its level and sends */
