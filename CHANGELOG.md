@@ -6,12 +6,13 @@ Work in progress is listed under **Unreleased** until a version is cut.
 ## Unreleased
 
 ### Added
-- Lane B is now a bass lane (it was the first FM lane). One mono voice: a saw / square oscillator with a clean sub an octave down, a resonant 24 dB low-pass filter with its own envelope, drive, a click and an amp envelope, with glide and legato on the GLO page. 16 sounds for house, techno, acid, dreamwave, chillwave and minimal (ROLLING, RUMBLE, ACID, DISCO, WARMSAW, SOFTSUB, DREAM, NEON, TAPE, MINSUB, MINBLIP, DUBTICK, ROLLSUB, 808 SUB, DUBDEEP, FUNK). HOME: CUTOFF, RESO, DRIVE, SUB. EDIT: the filter (ENV AMT, DECAY, KEYTRK, CLICK), then the amp. ENV: the amp. PRESET chooses the sound.
+- Lane B is now a bass lane (it was the first FM lane). One mono voice: a saw / square oscillator with a clean sub an octave down, a resonant 24 dB low-pass filter with its own envelope, drive, a click and an amp envelope, with glide and legato on the GLO page. 16 sounds for house, techno, acid, dreamwave, chillwave and minimal (ROLLING, RUMBLE, ACID, DISCO, WARMSAW, SOFTSUB, DREAM, NEON, TAPE, MINSUB, MINBLIP, DUBTICK, ROLLSUB, 808 SUB, DUBDEEP, FUNK). HOME: CUTOFF, RESO, DRIVE, SUB. EDIT: the filter (ENV AMT, DECAY, KEYTRK, CLICK), then the amp. ENV: the amp. PRESET chooses the sound. SAVE keeps your edits of a sound (all 16 can be changed).
+- Bass feel page (EDIT, third page): DUCK and TIME (the bass dips at each kick), OCTAVE (OFF, 8TH, 16TH: a held note rolls with octave jumps) and TAPE (saturation, a little pitch wobble, a darker top). Bass motion page (LFO): GLIDE, SLIDE, WOBBLE (a tempo-synced cutoff movement) and DEPTH.
 
 ### Changed
 - SEQ page 2: MUTE is replaced by GRID (4, 8 or 16). It sets the length of a step for the whole sequencer: sixteenths as before, eighths (half speed) or quarters. Muting lives on the lanes page (HOME + F G A B).
 - FM is now on lane C only (with the drone as its alternative). Sounds in the FM library stay as they were.
-- Not yet: saving bass edits (a sound reverts when you change it), the Feel page (kick ducking, rolling octaves, tape) and the Motion page (wobble). More bass models come later.
+- Not yet: more bass models (sub, FM, warm, reese).
 
 
 ## 1.1.1 - 2026-12-21

@@ -1,0 +1,27 @@
+wait 600
+spin SELECT 1
+wait 200
+tap HOME
+wait 300
+spin PRESET 1
+wait 300
+tap LFO
+wait 200
+spin K3 1
+wait 50
+spin K3 1
+wait 50
+spin K3 1
+wait 100
+spin K4 60
+wait 100
+spin K2 1
+wait 300
+shot w.png
+shot w.png
+wav w.wav
+key 12 down
+wait 2500
+key 12 up
+wait 500
+wavstop

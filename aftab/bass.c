@@ -3,34 +3,36 @@
  * on each note, an amp envelope and glide. It runs on the second core with the FM engines (app.c core2_job). The model here is
  * ANALOG; more models come later in the same voice. */
 #define BS_NP 16
-typedef struct { char name[8]; uint8_t wave, cut, res, drv, sub, eamt, fdec, ktrk, click, a, d, s, r, gl, legato, rv, dl; } BassP;
+typedef struct { char name[8]; uint8_t wave, cut, res, drv, sub, eamt, fdec, ktrk, click, a, d, s, r, gl, legato, rv, dl, duck, dtime, oct, tape, slide, wob, wdep; } BassP;
 static BassP bp;                                        /* the sound being played and edited */
 static uint8_t bp_slot;
 
-#define BP(nm, wv, cu, rs, dr, sb, ea, fd, kt, ck, a_, d_, s_, r_, g_, lg) {nm, wv, cu, rs, dr, sb, ea, fd, kt, ck, a_, d_, s_, r_, g_, lg, 0, 0}
+#define BPF(nm, wv, cu, rs, dr, sb, ea, fd, kt, ck, a_, d_, s_, r_, g_, lg, DK, DT, OC, TP, SL, WB, WD) {nm, wv, cu, rs, dr, sb, ea, fd, kt, ck, a_, d_, s_, r_, g_, lg, 0, 0, DK, DT, OC, TP, SL, WB, WD}
+#define BP(nm, wv, cu, rs, dr, sb, ea, fd, kt, ck, a_, d_, s_, r_, g_, lg) BPF(nm, wv, cu, rs, dr, sb, ea, fd, kt, ck, a_, d_, s_, r_, g_, lg, 0, 0, 0, 0, 0, 0, 0)
+/* feel: duck (the kick's dip), its time, octave pattern (0 off, 1 eighths, 2 sixteenths), tape; motion: slide, wobble rate (0 off .. 4), its depth */
 /* wave: 0 saw .. 100 square; cut, res, drive, sub: 0..100; eamt: filter envelope amount, 50 is none; fdec: its decay; ktrk: keytracking;
  * click; amp attack, decay, sustain, release; glide; legato */
 static const BassP BS_FAC[BS_NP] = {
     /* house and techno */
-    BP("ROLLING", 20, 34, 25, 15, 45, 62, 28, 40, 10, 0, 30, 70, 12, 0, 0),
-    BP("RUMBLE", 40, 28, 30, 35, 55, 58, 22, 30, 8, 0, 22, 60, 10, 0, 0),
-    BP("ACID", 0, 38, 70, 40, 0, 78, 24, 20, 0, 0, 40, 0, 6, 25, 1),
-    BP("DISCO", 30, 42, 12, 10, 30, 55, 20, 50, 12, 0, 18, 0, 8, 0, 0),
+    BPF("ROLLING", 20, 34, 25, 15, 45, 62, 28, 40, 10, 0, 30, 70, 12, 0, 0, 45, 40, 2, 0, 0, 0, 0),
+    BPF("RUMBLE", 40, 28, 30, 35, 55, 58, 22, 30, 8, 0, 22, 60, 10, 0, 0, 40, 45, 0, 0, 0, 0, 0),
+    BPF("ACID", 0, 38, 70, 40, 0, 78, 24, 20, 0, 0, 40, 0, 6, 25, 1, 0, 0, 0, 0, 1, 0, 0),
+    BPF("DISCO", 30, 42, 12, 10, 30, 55, 20, 50, 12, 0, 18, 0, 8, 0, 0, 25, 30, 0, 0, 0, 0, 0),
     /* dreamwave and chillwave */
-    BP("WARMSAW", 10, 30, 10, 20, 40, 54, 45, 40, 0, 6, 50, 75, 30, 0, 0),
+    BPF("WARMSAW", 10, 30, 10, 20, 40, 54, 45, 40, 0, 6, 50, 75, 30, 0, 0, 0, 0, 0, 25, 0, 0, 0),
     BP("SOFTSUB", 80, 18, 0, 5, 70, 50, 30, 20, 0, 4, 40, 85, 25, 0, 0),
-    BP("DREAM", 60, 32, 18, 15, 35, 60, 40, 35, 0, 3, 35, 55, 22, 5, 0),
-    BP("NEON", 0, 40, 20, 30, 35, 66, 30, 45, 5, 0, 28, 60, 15, 0, 0),
-    BP("TAPE", 50, 26, 8, 45, 40, 52, 50, 30, 0, 8, 55, 80, 35, 12, 0),
+    BPF("DREAM", 60, 32, 18, 15, 35, 60, 40, 35, 0, 3, 35, 55, 22, 5, 0, 30, 60, 0, 30, 0, 0, 0),
+    BPF("NEON", 0, 40, 20, 30, 35, 66, 30, 45, 5, 0, 28, 60, 15, 0, 0, 30, 35, 0, 0, 0, 0, 0),
+    BPF("TAPE", 50, 26, 8, 45, 40, 52, 50, 30, 0, 8, 55, 80, 35, 12, 0, 0, 0, 0, 70, 0, 0, 0),
     /* minimal */
     BP("MINSUB", 100, 16, 0, 0, 90, 50, 20, 0, 15, 0, 12, 0, 5, 0, 0),
     BP("MINBLIP", 20, 30, 55, 10, 40, 74, 14, 40, 40, 0, 10, 0, 4, 0, 0),
     BP("DUBTICK", 30, 22, 35, 8, 70, 65, 12, 25, 55, 0, 14, 0, 5, 0, 0),
-    BP("ROLLSUB", 70, 20, 5, 10, 80, 52, 25, 10, 20, 0, 25, 65, 8, 0, 0),
+    BPF("ROLLSUB", 70, 20, 5, 10, 80, 52, 25, 10, 20, 0, 25, 65, 8, 0, 0, 40, 45, 1, 0, 0, 0, 0),
     /* extras */
     BP("808 SUB", 100, 14, 0, 25, 100, 50, 30, 0, 10, 0, 80, 0, 30, 10, 0),
-    BP("DUBDEEP", 40, 20, 15, 20, 85, 56, 40, 20, 5, 2, 60, 70, 28, 0, 0),
-    BP("FUNK", 30, 36, 35, 20, 20, 70, 18, 55, 20, 0, 22, 20, 8, 0, 0)
+    BPF("DUBDEEP", 40, 20, 15, 20, 85, 56, 40, 20, 5, 2, 60, 70, 28, 0, 0, 0, 0, 0, 20, 0, 2, 30),
+    BPF("FUNK", 30, 36, 35, 20, 20, 70, 18, 55, 20, 0, 22, 20, 8, 0, 0, 20, 25, 0, 0, 0, 0, 0)
 };
 
 typedef struct {
@@ -38,7 +40,11 @@ typedef struct {
     int stage, note, gate, nh;                          /* stage: 0 idle, 1 attack, 2 decay, 3 sustain, 4 release */
     uint8_t hn[8];                                      /* the notes held, in order: letting go of one goes back to the one before */
     uint32_t rng;
+    float dk, rcnt, wph, wow, tl;                       /* the duck, the roll's clock, the wobble's phase, tape's wow and its low-pass */
+    int dkup, rstep, off;
 } BassV;
+static const int8_t BS_ROLL[3][8] = {{0, 0, 0, 0, 0, 0, 0, 0}, {0, 12, 0, 12, 0, 12, 0, 12}, {0, 0, 12, 0, 0, 12, 0, 12}};
+static const float BS_WOB[5] = {0.0f, 0.5f, 1.0f, 2.0f, 4.0f};     /* cycles a beat: OFF, 1/2, 1/4, 1/8, 1/16 */
 static BassV bv;
 
 static float bs_ta(int v) { float x = (float)v / 100.0f; return 0.0008f + x * x * x * 1.0f; }
@@ -52,8 +58,33 @@ static void bass_off(void)
     bv.stage = 0; bv.aenv = 0.0f; bv.fenv = 0.0f; bv.cenv = 0.0f; bv.gate = 0; bv.nh = 0; bv.note = -1; bv.last_hz = 0.0f;
     bv.y1 = bv.y2 = bv.y3 = bv.y4 = 0.0f;
 }
-static void bass_init(void) { bv.ph = bv.sph = bv.hz = bv.ghz = 0.0f; bv.rng = 0x2545F491u; bass_off(); bp = BS_FAC[0]; bp_slot = 0; }
-static void bass_load(int n) { bp_slot = (uint8_t)n; bp = BS_FAC[n]; }
+/* the library as the unit keeps it: the 16 sounds, edits saved by SAVE, and which one was playing */
+#define BS_MAGIC 0x42415332u
+typedef struct { uint32_t magic; uint8_t cur, pad[3]; BassP p[BS_NP]; } BassSt;
+static BassSt bst;
+static int bass_ok(const BassSt *s)
+{
+    if (s->magic != BS_MAGIC || s->cur >= BS_NP) return 0;
+    for (int i = 0; i < BS_NP; i++) {
+        const BassP *q = &s->p[i];
+        if (q->wave > 100 || q->cut > 100 || q->res > 100 || q->drv > 100 || q->sub > 100 || q->eamt > 100 || q->fdec > 100 || q->ktrk > 100 ||
+            q->click > 100 || q->a > 100 || q->d > 100 || q->s > 100 || q->r > 100 || q->gl > 100 || q->legato > 1 || q->rv > 100 || q->dl > 100 ||
+            q->duck > 100 || q->dtime > 100 || q->oct > 2 || q->tape > 100 || q->slide > 1 || q->wob > 4 || q->wdep > 100) return 0;
+        for (int j = 0; j < 8; j++) if ((uint8_t)q->name[j] > 126) return 0;
+    }
+    return 1;
+}
+static void bass_load(int n) { bp_slot = (uint8_t)n; bst.cur = (uint8_t)n; bp = bst.p[n]; }
+static void bass_init(void)
+{
+    bv.ph = bv.sph = bv.hz = bv.ghz = 0.0f; bv.rng = 0x2545F491u; bass_off();
+    if (plat_store_load(OBJ_BASS, &bst, sizeof bst) != (int)sizeof bst || !bass_ok(&bst)) {
+        bst.magic = BS_MAGIC; bst.cur = 0; bst.pad[0] = bst.pad[1] = bst.pad[2] = 0;
+        for (int i = 0; i < BS_NP; i++) bst.p[i] = BS_FAC[i];
+    }
+    bass_load(bst.cur);
+}
+static int bass_save(void) { bst.p[bp_slot] = bp; bst.cur = bp_slot; return plat_store_save(OBJ_BASS, &bst, sizeof bst); }
 static int bass_sounding(void) { return bv.stage != 0; }
 static float bass_hz_ui(void) { return bv.ghz > 20.0f ? bv.ghz : 55.0f; }
 
@@ -61,7 +92,8 @@ static void bass_trig(int note, int keep)
 {
     const float hz = fm_hz_of(note);
     bv.note = note; bv.hz = hz;
-    if (!(bp.gl && bv.last_hz > 0.0f)) bv.ghz = hz;
+    if (!(keep && bv.gate)) { bv.off = 0; bv.rstep = 0; bv.rcnt = 0.0f; bv.wph = 0.0f; }          /* a new note restarts the roll and the wobble */
+    if (!(bp.gl && bv.last_hz > 0.0f && (!bp.slide || bv.stage))) bv.ghz = hz;      /* SLIDE: glide only into a note that arrives while the last one still sounds */
     if (!(keep && bv.gate)) { bv.stage = 1; bv.fenv = 1.0f; bv.cenv = 1.0f; }
     bv.gate = 1;
     bv.last_hz = hz;
@@ -95,21 +127,38 @@ static void bass_render(float *out, int n)
     const float base = bs_cut_hz(bp.cut), eoct = ((float)bp.eamt - 50.0f) / 50.0f * 4.0f, kt = (float)bp.ktrk / 100.0f;
     const float kres = (float)bp.res / 100.0f * 3.6f, pre = 1.0f + (float)bp.drv / 100.0f * 6.0f;
     const float gsec = bs_glide_sec(), gcoef = gsec > 0.0f ? 1.0f - fm_expf(-1.0f / (gsec * sr)) : 1.0f;
+    const float tp = (float)bp.tape / 100.0f, dep = (float)bp.duck / 100.0f * 0.95f;
+    const float dmul = fm_expf(-3.0f / ((0.06f + (float)bp.dtime / 100.0f * 0.40f) * sr)), dstep = 1.0f / (0.002f * sr);
+    const float bpm = bpm_now(), rollp = bp.oct ? sr * (bp.oct == 2 ? 15.0f : 30.0f) / bpm : 0.0f;
+    const float wrate = BS_WOB[bp.wob] * bpm / 60.0f, wdep = (float)bp.wdep / 100.0f * 2.5f;
+    const float tcoef = 1.0f - fm_expf(-6.2831853f * (12000.0f - tp * 8500.0f) / sr);
+    if (bs_kick) { bs_kick = 0; bv.dkup = 1; }
     if (!bv.stage && !bv.gate) {                        /* nothing sounding: silence (the filter has rung out) */
         for (int i = 0; i < n; i++) out[i] = 0.0f;
-        bv.y1 = bv.y2 = bv.y3 = bv.y4 = 0.0f;
+        bv.y1 = bv.y2 = bv.y3 = bv.y4 = 0.0f; bv.tl = 0.0f; bv.dkup = 0; bv.dk = 0.0f;
         return;
     }
     for (int i0 = 0; i0 < n; i0 += 32) {
         const int m = n - i0 < 32 ? n - i0 : 32;
         const float kn = (float)(bv.note >= 0 ? bv.note : 48);
-        float fc = base * fm_exp2f(eoct * bv.fenv + kt * (kn - 48.0f) / 12.0f);
+        bv.wph += wrate * (float)m / sr; if (bv.wph >= 1.0f) bv.wph -= 1.0f;
+        float lfo = 0.0f;
+        if (wdep > 0.0f && wrate > 0.0f) { const float fw = bv.wph * (float)FM_TAB; const int iw = (int)fw; lfo = fm_tab[iw] + (fm_tab[iw + 1] - fm_tab[iw]) * (fw - (float)iw); }
+        float fc = base * fm_exp2f(eoct * bv.fenv + kt * (kn + (float)bv.off - 48.0f) / 12.0f + wdep * lfo);
         fc = fc < 20.0f ? 20.0f : fc > 8000.0f ? 8000.0f : fc;
         const float g = 1.0f - fm_expf(-6.2831853f * fc / sr);
         const float kf = kres * (1.0f - 0.5f * g);
         for (int j = 0; j < m; j++) {
+            if (rollp > 0.0f && bv.gate && (bv.rcnt += 1.0f) >= rollp) {      /* rolling: every eighth or sixteenth the note strikes again, now and then an octave up */
+                bv.rcnt -= rollp; bv.rstep++; bv.off = BS_ROLL[bp.oct][bv.rstep & 7];
+                bv.hz = fm_hz_of(bv.note + bv.off); if (!bp.gl) bv.ghz = bv.hz;
+                bv.stage = 1; bv.fenv = 1.0f; bv.cenv = 1.0f;
+            }
+            if (bv.dkup) { bv.dk += dstep; if (bv.dk >= 1.0f) { bv.dk = 1.0f; bv.dkup = 0; } } else bv.dk *= dmul;
             bv.ghz += (bv.hz - bv.ghz) * gcoef;
-            const float dt = bv.ghz / sr > 0.45f ? 0.45f : bv.ghz / sr;
+            float wow = 1.0f;
+            if (tp > 0.0f) { bv.wow += 0.6f / sr; if (bv.wow >= 1.0f) bv.wow -= 1.0f; const float fw = bv.wow * (float)FM_TAB; const int iw = (int)fw; wow += tp * 0.004f * (fm_tab[iw] + (fm_tab[iw + 1] - fm_tab[iw]) * (fw - (float)iw)); }
+            const float dt = bv.ghz * wow / sr > 0.45f ? 0.45f : bv.ghz * wow / sr;
             bv.ph += dt; if (bv.ph >= 1.0f) bv.ph -= 1.0f;
             bv.sph += dt * 0.5f; if (bv.sph >= 1.0f) bv.sph -= 1.0f;
             float t2 = bv.ph + 0.5f; if (t2 >= 1.0f) t2 -= 1.0f;
@@ -132,7 +181,9 @@ static void bass_render(float *out, int n)
             bv.rng ^= bv.rng << 13; bv.rng ^= bv.rng >> 17; bv.rng ^= bv.rng << 5;
             const float noise = (float)(int32_t)(bv.rng & 0xFFFFu) / 32768.0f - 1.0f;
             const float s = (bv.y4 * (1.0f + kres * 0.3f) * 0.8f + sub * sb + noise * bv.cenv * ck) * bv.aenv;
-            out[i0 + j] = fm_tanhf(s * 0.9f);
+            float y = fm_tanhf(s * 0.9f * (1.0f + tp * 2.0f)) / (1.0f + tp * 0.6f);
+            if (tp > 0.0f) { bv.tl += (y - bv.tl) * tcoef; y = bv.tl; }
+            out[i0 + j] = y * (1.0f - dep * bv.dk);
         }
     }
 }

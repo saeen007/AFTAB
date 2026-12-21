@@ -47,9 +47,11 @@ OSC page: SAW, SQR, SUB, NOISE. FILTER page: FREQ, RESO, ENV, MIX. PWM page: DEP
 ## Bass (lane B)
 One mono bass voice for house, techno, acid, dreamwave, chillwave and minimal. A saw / square oscillator and a clean sine sub an octave down (the sub skips the filter), a resonant 24 dB low-pass filter with its own envelope, drive, a short click and an amp envelope.
 - **HOME (sound):** CUTOFF, RESO, DRIVE, SUB. PRESET chooses one of 16 sounds: ROLLING, RUMBLE, ACID, DISCO, WARMSAW, SOFTSUB, DREAM, NEON, TAPE, MINSUB, MINBLIP, DUBTICK, ROLLSUB, 808 SUB, DUBDEEP, FUNK.
-- **EDIT (filter, then amp):** ENV AMT (50% is none), DECAY, KEYTRK, CLICK; then ATTACK, DECAY, SUSTAIN, RELEASE. ENV goes straight to the amp page.
+- **EDIT (filter, amp, then feel):** ENV AMT (50% is none), DECAY, KEYTRK, CLICK; then ATTACK, DECAY, SUSTAIN, RELEASE; then the feel page: DUCK, TIME, OCTAVE, TAPE. ENV goes straight to the amp page, LFO to the motion page.
+- **Feel:** DUCK makes the bass dip every time the kick is struck, and TIME is how long it takes to come back, the pump of house and techno. OCTAVE (OFF, 8TH, 16TH) makes a held note roll: it strikes again every eighth or sixteenth, now and then an octave up, restarting with each new note. TAPE adds soft saturation, a slight wobble of pitch and a darker top.
+- **Motion:** GLIDE; SLIDE (glide only into a note that arrives while the last one is still sounding, as on an acid line); WOBBLE (OFF, 1/2, 1/4, 1/8, 1/16), a cutoff movement that follows the tempo and restarts with each note; DEPTH of the wobble.
 - **GLO:** GLIDE and LEGATO for the bass. It is always mono.
-- Changes to a bass sound are not saved yet: choosing another sound drops them. Kick ducking, a rolling octave pattern, tape and wobble come later.
+- **SAVE** stores the sound in its slot (all 16 can be changed, and they stay after power-off). The names stay as they are.
 
 ## FM (lane C)
 Four operators with algorithms, feedback, vibrato, delay and reverb sends. Lane C draws on one 32-slot library: 1-8 original factory sounds, 9-16 minimal sounds (TICK, BLIP, SUBSINE, DUB FM, RIMFM, METAL, WARMHUM, ZAPLOW), 17-32 empty "INIT n" slots for your own sounds. Lane C keeps its own selected slot.
