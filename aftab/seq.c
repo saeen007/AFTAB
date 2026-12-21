@@ -18,6 +18,7 @@ _Static_assert(sizeof(SqMC) <= PLAT_STORE_MAX && sizeof(SqDC) <= PLAT_STORE_MAX,
 static SqMC sqc[3][SQ_NPAT / SQ_CH] PLAT_POOL;         /* lanes A, B and C (the FM) */
 static SqDC sqd PLAT_POOL;
 #define SQSW (sqd.swing)
+#define SQGS (sqd.pad[0] > 2 ? 0 : (int)sqd.pad[0])          /* the grid: 0 sixteenths (16 steps a bar), 1 eighths, 2 quarters; every step is that much longer */
 #define SQCUR(r) (sqd.cur[r])
 static int sq_mi(int r) { return r == 3 ? 2 : r; }
 static SqM *sqm_at(int r, int p) { return &sqc[sq_mi(r)][p / SQ_CH].p[p % SQ_CH]; }
@@ -54,7 +55,7 @@ static void sq_def_pat(SqM *m) { m->len = 16; for (int s = 0; s < SQ_STEPS; s++)
 static void sq_def_chunk(int m, int c) { sqc[m][c].magic = SQ_MAGIC; for (int i = 0; i < SQ_CH; i++) sq_def_pat(&sqc[m][c].p[i]); }
 static void sq_def_drums(void)
 {
-    sqd.magic = SQ_MAGIC; sqd.swing = 0;
+    sqd.magic = SQ_MAGIC; sqd.swing = 0; sqd.pad[0] = 0;
     for (int r = 0; r < 4; r++) sqd.cur[r] = 0;
     for (int p = 0; p < SQ_NPAT; p++) { SqD *a = &sqd.p[p]; a->len = 16; for (int i = 0; i < NDRUM; i++) a->d[i][0] = a->d[i][1] = a->da[i][0] = a->da[i][1] = 0; }
 }
@@ -124,7 +125,7 @@ static int sq_add(int r, int s, int note)                /* put a note in a step
 
 static float seq_step_len(void)                        /* samples in this step: odd ones short, even ones long, by the swing */
 {
-    float base = SR * 15.0f / bpm_now(), sw = (float)SQSW * 0.0033f;
+    float base = SR * 15.0f / bpm_now() * (float)(1 << SQGS), sw = (float)SQSW * 0.0033f;
     return (sq_pos & 1u) ? base * (1.0f - sw) : base * (1.0f + sw);
 }
 
@@ -156,7 +157,7 @@ static void seq_age(float q)                           /* q quarters of a step h
 
 static void seq_fire(void)                             /* a new step begins */
 {
-    if (sq_pos % 16u == 0u) for (int r = 0; r < 4; r++) if (pm_pend[r]) perf_flip(r);      /* a bar begins: the mutes waiting for it */
+    if (sq_pos % (16u >> SQGS) == 0u) for (int r = 0; r < 4; r++) if (pm_pend[r]) perf_flip(r);      /* a bar begins: the mutes waiting for it */
     for (int r = 0; r < 4; r++) {
         if (r == 2) continue;                           /* the drums are below */
         if (r == 1 && !lane_c_fm) continue;             /* lane C is in the sequencer only when it is an FM (the drone is not sequenced) */
@@ -293,14 +294,14 @@ static void seq_tick(void)                             /* a MIDI clock tick (24 
     if (ci_on && ++ci_tk % 24u == 0) ci_beat(0);
     if (!sq_run) return;
     sq_tick++;
-    seq_age(4.0f / 6.0f);
-    if (sq_tick % 6u == 0) { sq_pos++; sq_acc = 0.0f; seq_fire(); }
+    seq_age(4.0f / 6.0f / (float)(1 << SQGS));
+    if (sq_tick % (6u << SQGS) == 0) { sq_pos++; sq_acc = 0.0f; seq_fire(); }
 }
 static void seq_block(int n)                           /* our own tempo: n more samples */
 {
     if (!sq_run || ext_on) return;
     float len = seq_step_len();
-    seq_age(4.0f * (float)n / (SR * 15.0f / bpm_now()));
+    seq_age(4.0f * (float)n / (SR * 15.0f / bpm_now() * (float)(1 << SQGS)));
     sq_acc += (float)n;
     while (sq_acc >= len) { sq_acc -= len; sq_pos++; len = seq_step_len(); seq_fire(); }
 }
