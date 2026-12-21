@@ -6,11 +6,10 @@ Work in progress is listed under **Unreleased** until a version is cut.
 ## Unreleased
 
 ### Added
-- Perform view on the lanes page (the page HOME takes you to): each lane shows its name, the first bar of its steps with a moving playhead, its level and its mute. Hold HOME there (about a quarter of a second) and the four knobs become the selected lane's own HOME knobs (SELECT picks the lane), and the first four white keys (F, G, A, B) mute or unmute lanes A to D (while playing it happens on the next bar, and the drone starts or stops). The black keys are kept for performance effects to come. A quick HOME tap still goes to the lane's page; pressing a key or turning a knob while holding HOME does not.
+- Perform view on the lanes page (the page HOME takes you to): each lane shows its name, the first bar of its steps with a moving playhead, its level and its mute, with LEVEL A to D on the knobs as before. Hold SAVE and press pad 1 to 4 to mute or unmute lane A to D (while playing it happens on the next bar, and the drone starts or stops). A tap of SAVE by itself still opens the save page, on release. The pads still play notes when SAVE is not held.
 - Step recording switch: hold SEQ and tap REC. It is off at power-up, so pads on the SEQ page just play the sound; with it on they write notes and chords at the cursor, and the drum pads toggle steps. A STEP tag shows in the corner and the SEQ light stays on.
 
 ### Changed
-- The sun page moved from a long press of HOME to a long press of GLO (hold it for a second; a short press of GLO still opens the global page).
 - SEQ now acts when you let go of it (so SEQ + REC does not also change page).
 - SEL page: one octave of piano, each key in the scale named by the chord its pad plays (for example Emaj7, F#m7, B7), and the pads you hold light up on the piano.
 
