@@ -15,13 +15,31 @@ AFTAB is custom firmware for the M-VAVE FM-1. Try it first in the [browser emula
 | C | FM or Drone (turn the ALGO encoder on the ROWS page; the FM and DRONE switch on lane C shows which is active) |
 | D | Drums |
 
-Press HOME twice to reach ROWS. SELECT moves between lanes. LEVEL knobs set each lane's level.
+The unit starts on the ROWS page (the lanes page). HOME brings you back to it from any other page. SELECT moves between lanes, and the four knobs are the LEVEL of lanes A to D.
 
 ## Controls
-- **HOME** shows the current lane. **EDIT** cycles that lane's pages. **ENV / LFO / ARP / SEQ** jump to the synth (lane A) when the lane has no such page, such as the drone.
+- **HOME** goes to the ROWS page from any other page. On ROWS, a quick tap goes on to the selected lane's page; holding it turns the pads into the performance keys (see Performing). **EDIT** cycles that lane's pages. **ENV / LFO / ARP / SEQ** jump to the synth (lane A) when the lane has no such page, such as the drone.
 - **PRESET** encoder chooses sounds. **SAVE** stores the current sound into the slot (FM lanes save into the shared FM library; lane C stores its slot in the config).
 - **PLAY/STOP** starts or stops every programmed sequence together, and stops the drone. A long press clears all lanes.
 - **REC** records. A blinking badge means armed, a count-in runs first, and a long press on REC clears the lane.
+- **SEQ + REC:** hold SEQ and tap REC to switch step recording on or off. It is off at power-up. With it off, the pads on the SEQ page just play the sound; with it on they write notes and chords at the cursor, and the drum pads toggle steps. A STEP tag shows in the corner of the screen while it is on.
+- **SEL** opens the key, scale and chord page: one octave of piano, with each key of the scale named by the chord its pad plays (for example `Emaj7` or `C#m7`) and the pads you hold lit. KEY, SCALE and CHORD are on the knobs. Chords sound when the synth is in a poly mode (GLO page).
+- **GLO** is tap-to-open: mode, legato, glide and tempo. Hold it for a second to see the sun page.
+- **SAVE** is an ordinary button on every page.
+
+## Performing (the ROWS page)
+The ROWS page is also the performance view. The title bar shows LANES, the tempo, and a grey square when stopped, or a green triangle with the bar and beat while playing. Each lane shows its name, the first bar of its steps with a moving playhead, its level and its state: MUTED, MUTE NEXT or IN NEXT.
+
+Hold HOME and press a key:
+| Key | What it does |
+|---|---|
+| F, G, A, B | Mute or unmute lane A, B, C or D. While playing, the change lands on the next bar. On a drone lane it starts or stops the drone. The lit pads show the lanes that are playing. |
+| F# | Low-pass sweep: the whole mix goes dull while you hold the key, and opens again when you let go. |
+| G# | High-pass sweep: the bass thins out, then comes back. |
+| A# | Reverb throw: the whole mix goes into the reverb, even from lanes with no reverb send. |
+| C# | Delay throw: the whole mix goes into the echoes, with more repeats while held. |
+
+The effects work on the whole mix, glide in and out, and the screen names the one that is on. A quick tap of HOME by itself still goes on to the lane's page; holding it without pressing a key does nothing. The other pads, and the pads while HOME is not held, play notes as usual.
 
 ## Synth (lane A)
 OSC page: SAW, SQR, SUB, NOISE. FILTER page: FREQ, RESO, ENV, MIX. PWM page: DEPTH, SOURCE, SUB OCT. ENV page: attack, decay, sustain, release. The filter envelope amount is bipolar; 50 is neutral. 128 slots in 4 banks of 32. Bank 1 includes the minimal sounds: MIN SUB, LONG SUB, DUB BASS, ROLLING, DUB STAB, MIN BLIP, TECH CHORD, SOFT PLUCK, HAZE PAD, GLASS PAD, CLICK, HAT NOISE, AIR TEXTURE (installed into free INIT slots).
@@ -47,7 +65,10 @@ SEQ pages: STEP / NOTE / CLR NOTE / FLAG; SWING / LENGTH / MUTE / PATTERN; ALL P
 Rate, gate, octaves, chance, key, scale and chord.
 
 ## FX
-Shared reverb (size, pre-delay, width, send) and delay.
+Shared reverb (size, pre-delay, width, send) and delay. The live FX on the ROWS page (see Performing) are separate: they act on the whole mix while you hold a key.
+
+## Startup
+A short warm chord swells in with the sun animation at power-up. Any button skips the animation; the chord plays on.
 
 ## Known limits
 - Lane B plus a lane C FM chord with drums and the sequencer is CPU-heavy; tell me if you hear glitches.

@@ -1,5 +1,5 @@
 {
-  "what": "A groovebox for the FM-1 in the spirit of the Roland S-1: a synth with 2 to 7 voice unison, two 4-operator FM lanes or FM plus a harmonic drone, 11 synthesised drums, a piano roll sequencer, arpeggiator and effects, with a 32-slot FM library.",
+  "what": "A groovebox for the FM-1 in the spirit of the Roland S-1: a synth with 2 to 7 voice unison, two 4-operator FM lanes or FM plus a harmonic drone, 11 synthesised drums, a piano roll sequencer, arpeggiator and effects, live mutes and FX on the lanes page, with a 32-slot FM library.",
   "author": "Junaid Syed",
   "kinds": [
     "groove"
