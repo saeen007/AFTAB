@@ -1729,7 +1729,7 @@ static void draw_wave(int playing_now)
 /* ---- effects pages: SELECT turns to the next group of four, ALGO changes the type ---- */
 static int grp_lit(void) { return grp; }
 static char name_at(const char *s, int i) { for (int j = 0; j <= i; j++) if (!s[j]) return ' '; return s[i]; }       /* a name's letter i (a short one is read no further than its end) */
-static int page_ngrp(void) { return page == PG_SONG ? 2 : page == PG_BASS ? 4 : page == PG_DRN ? 4 : page == PG_FM ? 10 : page == PG_OSC ? 1 : page == PG_ENV ? 2 : page == PG_LFO ? 2 : page == PG_DRM ? NDRUM : page == PG_SEQ ? 3 : page == PG_ARP ? 3 : page == PG_GLO ? 4 : page == PG_REV || page == PG_CHO || page == PG_DIS || page == PG_EQ ? 2 : 1; }
+static int page_ngrp(void) { return page == PG_SONG ? 2 : page == PG_BASS ? 4 : page == PG_DRN ? 4 : page == PG_FM ? 10 : page == PG_OSC ? 1 : page == PG_ENV ? 2 : page == PG_LFO ? 2 : page == PG_DRM ? NDRUM : page == PG_SEQ ? (arow == 2 ? 3 : 4) : page == PG_ARP ? 3 : page == PG_GLO ? 4 : page == PG_REV || page == PG_CHO || page == PG_DIS || page == PG_EQ ? 2 : 1; }
 static int page_ntype(void) { return page == PG_FM ? 8 : page == PG_ARP ? ARP_N : page == PG_REV ? 3 : page == PG_DLY ? 4 : page == PG_CHO ? 2 : page == PG_DIS ? 5 : page == PG_EQ ? 2 : page == PG_FILT ? FT_N : page == PG_DRM ? NKIT : 1; }
 /* the send the REV and DLY pages edit: the lane being edited's own (the synth, the FM, the drums) */
 static uint8_t *rev_send(void) { return IS_DR ? &dn_p[DN_RV] : arow == 2 ? &drm.lvl[1] : IS_FM ? &fmp.rv : IS_BASS ? &bp.rv : &rowset[srow].rv[4]; }
@@ -2437,6 +2437,38 @@ static int sq_tie_steps(int r, int s)                    /* how many steps a tie
     for (int d = 1; d < L; d++) { const int e = (s + d) % L; if (sq_cnt(r, e) || (sqm(r)->f[e] & 2)) return d; }
     return L;
 }
+static int sq_len_idx(int r, int s)                      /* the note's length in whole steps for the LENGTH knob: 0 is the usual short gate */
+{
+    const int f = sqm(r)->f[s];
+    if (f & 2) return sq_tie_steps(r, s);
+    const int g = f >> 2;
+    return (g + 3) / 4;
+}
+static void sq_len_str(int r, int s, char *o)           /* "DEF", "3", "2.5" */
+{
+    const int f = sqm(r)->f[s];
+    const int g = f & 2 ? 0 : f >> 2;
+    if (f & 2) { num(sq_tie_steps(r, s), o); return; }
+    if (!g) { o[0] = 'D'; o[1] = 'E'; o[2] = 'F'; o[3] = 0; return; }
+    num(g / 4, o);
+    if (g % 4) { int n = 0; while (o[n]) n++; o[n++] = '.'; o[n++] = g % 4 == 2 ? '5' : g % 4 == 1 ? '2' : '7'; o[n] = 0; }
+}
+static void sq_set_len(int r, int s, int n)             /* n steps: up to 15 by the gate, more by a tie with an end mark on the step where it stops */
+{
+    const int L = SQLEN(r);
+    uint8_t *f = &sqm(r)->f[s];
+    if (*f & 2) {                                       /* take away the end mark this note had */
+        const int e = (s + sq_tie_steps(r, s)) % L;
+        if (e != s && !sq_cnt(r, e) && (sqm(r)->f[e] & 2)) sqm(r)->f[e] &= (uint8_t)~2u;
+    }
+    n = n < 0 ? 0 : n > L ? L : n;
+    if (n == 0) *f = (uint8_t)(*f & 1u);
+    else if (n < 16 && n < L) *f = (uint8_t)((*f & 1u) | (unsigned)(n * 4) << 2);
+    else {
+        *f = (uint8_t)((*f & 1u) | 2u);
+        if (n < L) { const int e = (s + n) % L; if (!sq_cnt(r, e)) sqm(r)->f[e] |= 2; }
+    }
+}
 static void gfx_seq(void)
 {
     if (grp == 2) { gfx_all(); return; }
@@ -2542,9 +2574,17 @@ static void seq_cells(void)
 {
     char t[4][8];
     int on, acc, fl;
+    if (grp == 3 && arow == 2) grp = 0;                  /* the drums have no note length */
     seq_cell_val(sq_curs, &on, &acc);
     cells_begin();
-    if (grp == 0) {
+    if (grp == 3) {                                      /* NOTE LENGTH: how long the note on this step sounds, in steps */
+        const int has = sq_cnt(arow, sq_curs) > 0;
+        num(sq_curs + 1, t[0]);
+        cell(0, "STEP", sq_curs * 100 / 63, t[0]);
+        if (has) sq_len_str(arow, sq_curs, t[1]); else { t[1][0] = '-'; t[1][1] = 0; }
+        cell(1, "LENGTH", has ? sq_len_idx(arow, sq_curs) * 100 / SQLEN(arow) : 0, t[1]);
+        switch_cell(2, "ACCENT", sqm(arow)->f[sq_curs] & 1, sqm(arow)->f[sq_curs] & 1 ? "ON" : "OFF");
+    } else if (grp == 0) {
         num(sq_curs + 1, t[0]);
         if (arow == 2) {
             cell(0, "STEP", sq_curs * 100 / 63, t[0]);
@@ -2626,7 +2666,13 @@ static void seq_turn(int k, int d)
     int s = d > 0 ? 1 : -1;
     sq_clamp();
     const int L = SQLEN(arow);
-    if (grp == 0) {
+    if (grp == 3 && arow == 2) grp = 0;
+    if (grp == 3) {
+        if (k == 0) sq_curs = sq_curs + d < 0 ? 0 : sq_curs + d >= L ? L - 1 : sq_curs + d;
+        else if (sq_cnt(arow, sq_curs) == 0) message = "NO NOTE ON THIS STEP";
+        else if (k == 1) { sq_set_len(arow, sq_curs, sq_len_idx(arow, sq_curs) + s); redraw = 1; }
+        else if (k == 2) sqm(arow)->f[sq_curs] = (uint8_t)((sqm(arow)->f[sq_curs] & ~1) | (s > 0 ? 1 : 0));
+    } else if (grp == 0) {
         if (k == 0) sq_curs = sq_curs + d < 0 ? 0 : sq_curs + d >= L ? L - 1 : sq_curs + d;
         else if (k == 1) {
             if (arow == 2) { int l = sq_lane + s; sq_lane = l < 0 ? 0 : l >= NDRUM ? NDRUM - 1 : l; push_row(2, 1, sq_lane); }
