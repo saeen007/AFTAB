@@ -11,7 +11,7 @@ AFTAB is custom firmware for the M-VAVE FM-1. Try it first in the [browser emula
 | Lane | Engine |
 |---|---|
 | A | Synth |
-| B | FM |
+| B | Bass |
 | C | FM or Drone (turn the ALGO encoder on the ROWS page; the FM and DRONE switch on lane C shows which is active) |
 | D | Drums |
 
@@ -44,8 +44,15 @@ The effects work on the whole mix, glide in and out, and the screen names the on
 ## Synth (lane A)
 OSC page: SAW, SQR, SUB, NOISE. FILTER page: FREQ, RESO, ENV, MIX. PWM page: DEPTH, SOURCE, SUB OCT. ENV page: attack, decay, sustain, release. The filter envelope amount is bipolar; 50 is neutral. 128 slots in 4 banks of 32. Bank 1 includes the minimal sounds: MIN SUB, LONG SUB, DUB BASS, ROLLING, DUB STAB, MIN BLIP, TECH CHORD, SOFT PLUCK, HAZE PAD, GLASS PAD, CLICK, HAT NOISE, AIR TEXTURE (installed into free INIT slots).
 
-## FM (lanes B and C)
-Four operators with algorithms, feedback, vibrato, delay and reverb sends. Both FM lanes share one 32-slot library: 1-8 original factory sounds, 9-16 minimal sounds (TICK, BLIP, SUBSINE, DUB FM, RIMFM, METAL, WARMHUM, ZAPLOW), 17-32 empty "INIT n" slots for your own sounds. Each lane keeps its own selected slot.
+## Bass (lane B)
+One mono bass voice for house, techno, acid, dreamwave, chillwave and minimal. A saw / square oscillator and a clean sine sub an octave down (the sub skips the filter), a resonant 24 dB low-pass filter with its own envelope, drive, a short click and an amp envelope.
+- **HOME (sound):** CUTOFF, RESO, DRIVE, SUB. PRESET chooses one of 16 sounds: ROLLING, RUMBLE, ACID, DISCO, WARMSAW, SOFTSUB, DREAM, NEON, TAPE, MINSUB, MINBLIP, DUBTICK, ROLLSUB, 808 SUB, DUBDEEP, FUNK.
+- **EDIT (filter, then amp):** ENV AMT (50% is none), DECAY, KEYTRK, CLICK; then ATTACK, DECAY, SUSTAIN, RELEASE. ENV goes straight to the amp page.
+- **GLO:** GLIDE and LEGATO for the bass. It is always mono.
+- Changes to a bass sound are not saved yet: choosing another sound drops them. Kick ducking, a rolling octave pattern, tape and wobble come later.
+
+## FM (lane C)
+Four operators with algorithms, feedback, vibrato, delay and reverb sends. Lane C draws on one 32-slot library: 1-8 original factory sounds, 9-16 minimal sounds (TICK, BLIP, SUBSINE, DUB FM, RIMFM, METAL, WARMHUM, ZAPLOW), 17-32 empty "INIT n" slots for your own sounds. Lane C keeps its own selected slot.
 
 ## Drone (lane C)
 Keys set the root and the drone keeps sounding until you press PLAY/STOP or turn the DRONE switch off. Four EDIT pages:

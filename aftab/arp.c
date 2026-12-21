@@ -108,7 +108,7 @@ static void arp_note(int r, int note, int on)
 /* every note goes through here: the arpeggiator takes it when the engine has one on */
 static void note_in(int r, int note, int on)
 {
-    if (r == ROW_FM) { fm_note(&fmi[0], note, on); return; }
+    if (r == ROW_FM) { bass_note(note, on); return; }
     if (r == 1) { if (lane_c_fm) fm_note(&fmi[1], note, on); else dn_note(note, on); return; }                  /* the drone: a key sets its root */
     const int arp = r < NROW && rowset[r].ar[0];
     if (arp) arp_note(r, note, on);
