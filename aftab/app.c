@@ -1335,6 +1335,7 @@ static void lfo_selectors(void)                         /* WAVE FORM: the six wa
 
 static uint32_t kheld;                                  /* the pads held right now (for the SEL piano) */
 static uint8_t home_pend;                               /* HOME is down: 1 = a tap so far (on the lanes page it waits for the release), 2 = it is a modifier now or already went */
+static uint32_t home_t0;                                /* when HOME went down */
 static int btn_held_home;                               /* HOME is held on the lanes page (the pads mute the lanes) */
 static const uint8_t HWK[4] = {0, 2, 4, 6};             /* the first four white keys: F G A B */
 
@@ -3146,11 +3147,11 @@ static void input(void)
         page = PG_LFO;
     }
     if (down & (1u << B_HOME)) {                        /* HOME: from anywhere the lanes; on the lanes it waits for the release (held with a key it mutes lanes instead) */
-        if (page == PG_ROWS) home_pend = 1;
+        if (page == PG_ROWS) { home_pend = 1; home_t0 = plat_ms(); }
         else { page = PG_ROWS; home_pend = 2; }
     }
     if (home_pend && !(btn & (1u << B_HOME))) {         /* HOME lets go: a tap on the lanes goes to the lane's detail */
-        if (home_pend == 1 && page == PG_ROWS) { page = PG_HOME; grp = 0; }
+        if (home_pend == 1 && page == PG_ROWS && plat_ms() - home_t0 < 400u) { page = PG_HOME; grp = 0; }   /* only a quick tap: a long hold with no key does nothing */
         home_pend = 0;
     }
     if (down & (1u << B_FX))                            /* FX: reverb, delay, chorus, distortion, EQ, round again */
