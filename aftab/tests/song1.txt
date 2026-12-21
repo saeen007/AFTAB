@@ -1,0 +1,50 @@
+wait 4500
+spin PRESET 1
+wait 100
+spin PRESET 1
+wait 100
+spin PRESET 1
+wait 200
+spin K1 -30
+wait 200
+shot sg0.png
+shot sg0.png
+press HOME
+wait 100
+press SAVE
+wait 80
+release SAVE
+wait 80
+release HOME
+wait 300
+shot sg1.png
+shot sg1.png
+spin K3 1
+wait 400
+shot sg2.png
+shot sg2.png
+tap HOME
+wait 300
+spin PRESET 1
+wait 100
+spin PRESET 1
+wait 100
+spin K1 40
+wait 100
+shot sg3.png
+shot sg3.png
+press HOME
+wait 100
+press SAVE
+wait 80
+release SAVE
+wait 80
+release HOME
+wait 300
+spin K2 1
+wait 400
+tap HOME
+wait 300
+shot sg4.png
+shot sg4.png
+wait 100

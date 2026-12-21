@@ -21,7 +21,7 @@
 #define NPOLY 4                                    /* voices in POLY mode */
 #define UNV(p) ((p)->xs[XS_UN] >= 2 && (p)->xs[XS_UN] <= NVOICE ? (int)(p)->xs[XS_UN] : 4)   /* UNISON voices: 0 (an older sound) means four */
 #define NROW 1                                     /* synth rows (only A: lane B is the FM, lane C the second FM or the drone, lane D the drums) */
-enum { PG_OSC, PG_FILT, PG_ENV, PG_LFO, PG_HOME, PG_PW, PG_KEY, PG_GLO, PG_REV, PG_DLY, PG_CHO, PG_DIS, PG_EQ, PG_SAVE, PG_SUN, PG_ROWS, PG_DRM, PG_SEQ, PG_ARP, PG_FM, PG_DRN, PG_UNI, PG_BASS };
+enum { PG_OSC, PG_FILT, PG_ENV, PG_LFO, PG_HOME, PG_PW, PG_KEY, PG_GLO, PG_REV, PG_DLY, PG_CHO, PG_DIS, PG_EQ, PG_SAVE, PG_SUN, PG_ROWS, PG_DRM, PG_SEQ, PG_ARP, PG_FM, PG_DRN, PG_UNI, PG_BASS, PG_SONG };
 
 #define SET_FIELDS \
     uint8_t v[4][4];                               /* OSC, FILTER, ENV, LFO knob values 0..100 (see DEF) */\
@@ -722,6 +722,7 @@ static void cfg_load(void)
 }
 static int cfg_dirty;                                  /* the tune was turned: kept once the page is left (not at every click: the flash) */
 static void cfg_save(void) { for (int i = 0; i < 32; i++) acfg.dr[i] = dn_p[i]; plat_store_save(OBJ_CFG, &acfg, sizeof acfg); }
+static void song_init(void);
 void app_init(void)
 {
     cfg_load();
@@ -758,6 +759,7 @@ void app_init(void)
     seq_load();
     fm_init();
     bass_init();
+    song_init();
     {
         const int fn = plat_store_load(OBJ_FM, &fmst, sizeof fmst), fold = (int)sizeof fmst - (FM_NSLOT - FM_NSLOT_OLD) * (int)sizeof(FmPatch);
         int ok = fn == (int)sizeof fmst && fm_ok(&fmst);
@@ -808,6 +810,78 @@ static void lane_c_switch(int fm)                       /* lane C: the second FM
     acfg.dr[DN_X_ENG] = (uint8_t)fm;
     cfg_save();
     message = fm ? "LANE C: FM" : "LANE C: DRONE";
+}
+/* ---- songs: a snapshot of the whole groove, kept in a slot. It holds which sound each lane uses (not the sound itself), so editing
+ * a sound or a pattern later changes the songs that use it. */
+#define SG_N 16
+#define SG_MAGIC 0x534F4E31u
+typedef struct { uint8_t used, bpm, swing, pre, bass, fm, kit, lcm, dron; uint8_t cur[4], lvl[4], mute[4]; char name[8]; } SongS;
+typedef struct { uint32_t magic; uint8_t cur, pad[3]; SongS s[SG_N]; } SongSt;
+static SongSt sgs;
+static uint8_t sg_sel, sg_pos;
+static char sg_nm[8];
+static int song_ok(const SongSt *t)
+{
+    if (t->magic != SG_MAGIC || t->cur >= SG_N) return 0;
+    for (int i = 0; i < SG_N; i++) {
+        const SongS *s = &t->s[i];
+        if (s->used > 1) return 0;
+        if (!s->used) continue;
+        if (s->bpm < 40 || s->bpm > 240 || s->swing > 100 || s->pre >= NPRE || s->bass >= BS_NP || s->fm >= FM_NSLOT || s->kit >= NKIT || s->lcm > 1 || s->dron > 1) return 0;
+        for (int r = 0; r < 4; r++) if (s->cur[r] >= SQ_NPAT || s->lvl[r] > 100 || s->mute[r] > 1) return 0;
+        for (int j = 0; j < 8; j++) if ((uint8_t)s->name[j] > 126) return 0;
+    }
+    return 1;
+}
+static void song_default_name(int i, char *n) { const char *w = "SONG "; for (int j = 0; j < 5; j++) n[j] = w[j]; n[5] = (char)('0' + (i + 1) / 10); n[6] = (char)('0' + (i + 1) % 10); n[7] = 0; }
+static void song_select(int i)                          /* the slot on the screen, and its name to edit */
+{
+    sg_sel = (uint8_t)i; sg_pos = 0;
+    if (sgs.s[i].used) for (int j = 0; j < 8; j++) sg_nm[j] = sgs.s[i].name[j]; else song_default_name(i, sg_nm);
+}
+static void song_init(void)
+{
+    if (plat_store_load(OBJ_SONG, &sgs, sizeof sgs) != (int)sizeof sgs || !song_ok(&sgs)) {
+        sgs.magic = SG_MAGIC; sgs.cur = 0; sgs.pad[0] = sgs.pad[1] = sgs.pad[2] = 0;
+        for (int i = 0; i < SG_N; i++) { SongS *s = &sgs.s[i]; for (int j = 0; j < (int)sizeof *s; j++) ((uint8_t *)s)[j] = 0; }
+    }
+    song_select(sgs.cur);
+}
+static int song_store(void)                             /* keep the groove as it is now in the slot on the screen */
+{
+    SongS *s = &sgs.s[sg_sel];
+    s->used = 1; s->bpm = rowset[0].bpm; s->swing = SQSW; s->pre = ACUR; s->bass = bp_slot; s->fm = fmi[1].slot; s->kit = drm.kit;
+    s->lcm = lane_c_fm; s->dron = dn_on ? 1 : 0;
+    for (int r = 0; r < 4; r++) { s->cur[r] = SQCUR(r); s->mute[r] = sq_mute[r] ? 1 : 0; }
+    s->lvl[0] = drm.lvl[0]; s->lvl[1] = fmst.lvl; s->lvl[2] = lane_c_fm ? fmi[1].lvl : dn_p[DN_LVL]; s->lvl[3] = drm.lvl[2];
+    for (int j = 0; j < 8; j++) s->name[j] = sg_nm[j];
+    sgs.cur = sg_sel;
+    return plat_store_save(OBJ_SONG, &sgs, sizeof sgs);
+}
+static int song_delete(void)
+{
+    SongS *s = &sgs.s[sg_sel];
+    for (int j = 0; j < (int)sizeof *s; j++) ((uint8_t *)s)[j] = 0;
+    song_select(sg_sel);
+    return plat_store_save(OBJ_SONG, &sgs, sizeof sgs);
+}
+static int song_load(void)                              /* the groove back as it was saved; 0 when the slot is empty */
+{
+    const SongS *s = &sgs.s[sg_sel];
+    if (!s->used) return 0;
+    for (int r = 0; r < 4; r++) if (r != 2) seq_release(r);
+    lane_c_switch(s->lcm);
+    load_slot(s->pre);
+    rowset[0].bpm = s->bpm;
+    sqd.swing = s->swing;
+    bass_load(s->bass);
+    fm_load_slot(&fmi[1], s->fm);
+    drm.kit = s->kit;
+    drm.lvl[0] = s->lvl[0]; fmst.lvl = s->lvl[1]; if (s->lcm) fmi[1].lvl = s->lvl[2]; else dn_p[DN_LVL] = s->lvl[2]; drm.lvl[2] = s->lvl[3];
+    for (int r = 0; r < 4; r++) { SQCUR(r) = s->cur[r]; sq_mute[r] = s->mute[r]; pm_pend[r] = 0; }
+    if (!s->lcm) { dn_on = s->dron; if (dn_on) dn_snap = 1; }
+    sgs.cur = sg_sel;
+    return 1;
 }
 static void ble_set(int on)                            /* Bluetooth on or off, and kept so for the next power-on */
 {
@@ -1631,7 +1705,7 @@ static void draw_wave(int playing_now)
 /* ---- effects pages: SELECT turns to the next group of four, ALGO changes the type ---- */
 static int grp_lit(void) { return grp; }
 static char name_at(const char *s, int i) { for (int j = 0; j <= i; j++) if (!s[j]) return ' '; return s[i]; }       /* a name's letter i (a short one is read no further than its end) */
-static int page_ngrp(void) { return page == PG_BASS ? 4 : page == PG_DRN ? 4 : page == PG_FM ? 9 : page == PG_OSC ? 1 : page == PG_ENV ? 2 : page == PG_LFO ? 2 : page == PG_DRM ? NDRUM : page == PG_SEQ ? 3 : page == PG_ARP ? 3 : page == PG_GLO ? 4 : page == PG_REV || page == PG_CHO || page == PG_DIS || page == PG_EQ ? 2 : 1; }
+static int page_ngrp(void) { return page == PG_SONG ? 2 : page == PG_BASS ? 4 : page == PG_DRN ? 4 : page == PG_FM ? 9 : page == PG_OSC ? 1 : page == PG_ENV ? 2 : page == PG_LFO ? 2 : page == PG_DRM ? NDRUM : page == PG_SEQ ? 3 : page == PG_ARP ? 3 : page == PG_GLO ? 4 : page == PG_REV || page == PG_CHO || page == PG_DIS || page == PG_EQ ? 2 : 1; }
 static int page_ntype(void) { return page == PG_FM ? 8 : page == PG_ARP ? ARP_N : page == PG_REV ? 3 : page == PG_DLY ? 4 : page == PG_CHO ? 2 : page == PG_DIS ? 5 : page == PG_EQ ? 2 : page == PG_FILT ? FT_N : page == PG_DRM ? NKIT : 1; }
 /* the send the REV and DLY pages edit: the lane being edited's own (the synth, the FM, the drums) */
 static uint8_t *rev_send(void) { return IS_DR ? &dn_p[DN_RV] : arow == 2 ? &drm.lvl[1] : IS_FM ? &fmp.rv : IS_BASS ? &bp.rv : &rowset[srow].rv[4]; }
@@ -2898,6 +2972,48 @@ static void draw_page(void)
         break;
     }
     case PG_SAVE: draw_save(); break;
+    case PG_SONG: {                                      /* SONGS: sixteen slots; the groove saved in each */
+        const SongS *sl = &sgs.s[sg_sel];
+        char b[8];
+        cv_begin(240, 24, C_BLACK);
+        cv_text(10, 2, &FONT_B, "SONG", C_WHITE);
+        b[0] = (char)('0' + (sg_sel + 1) / 10); b[1] = (char)('0' + (sg_sel + 1) % 10); b[2] = 0;
+        cv_text(66, 2, &FONT_B, b, C_HI);
+        cv_text(92, 2, &FONT_B, sl->used || grp == 1 ? sg_nm : "EMPTY", sl->used ? C_WHITE : C_DIM);
+        if (sl->used) { num(sl->bpm, b); cv_text(190, 4, &FONT_XS, b, ORG); cv_text(210, 4, &FONT_XS, "BPM", C_GRAY); }
+        cv_blit(0, 0);
+        cv_begin(240, 120, C_BLACK);
+        if (grp == 0) {
+            for (int i = 0; i < SG_N; i++) {
+                const int x = 6 + 58 * (i % 4), y = 4 + 28 * (i / 4);
+                cv_rect(x, y, 52, 22, i == sg_sel ? C_HI : sgs.s[i].used ? RGB(110, 70, 20) : RGB(35, 35, 35));
+                cv_rect(x + 2, y + 2, 48, 18, sgs.s[i].used ? RGB(60, 38, 10) : C_BLACK);
+                b[0] = (char)('0' + (i + 1) / 10); b[1] = (char)('0' + (i + 1) % 10); b[2] = 0;
+                cv_text(x + 6, y + 5, &FONT_XS, b, i == sg_sel ? C_WHITE : sgs.s[i].used ? C_HI : C_DIM);
+                if (sgs.s[i].used) { char n[5] = {sgs.s[i].name[0], sgs.s[i].name[1], sgs.s[i].name[2], sgs.s[i].name[3], 0}; cv_text(x + 22, y + 5, &FONT_XS, n, C_GRAY); }
+            }
+        } else {
+            for (int i = 0; i < 8; i++) {
+                char c[2] = {sg_nm[i], 0};
+                cv_text(20 + 26 * i, 40, &FONT_B, c[0] == ' ' ? "_" : c, i == sg_pos ? C_HI : C_WHITE);
+                if (i == sg_pos) cv_rect(18 + 26 * i, 64, 20, 2, ORG);
+            }
+            cv_text(8, 100, &FONT_XS, "THE NAME IS KEPT WHEN YOU STORE THE SONG", C_GRAY);
+        }
+        cv_blit(0, 26);
+        cells_begin();
+        if (grp == 0) {
+            num(sg_sel + 1, t[0]);
+            cell(0, "SLOT", sg_sel * 100 / (SG_N - 1), t[0]); button_cell(1, "LOAD", 1); button_cell(2, "STORE", 0); button_cell(3, "DELETE", 0);
+        } else {
+            t[0][0] = (char)('1' + sg_pos); t[0][1] = 0;
+            cell(0, "POSITION", sg_pos * 100 / 7, t[0]);
+            t[1][0] = sg_nm[sg_pos] == ' ' ? 'S' : sg_nm[sg_pos]; t[1][1] = sg_nm[sg_pos] == ' ' ? 'P' : 0; t[1][2] = 0;
+            cell(1, "LETTER", char_idx(sg_nm[sg_pos]) * 100 / (NCH - 1), t[1]);
+        }
+        cells_end();
+        break;
+    }
     case PG_ROWS: {
         if (btn_held_home || pf_on) {
             const char *nm = "HOME: F G A B MUTE";
@@ -3059,6 +3175,18 @@ static void turn(int k, int d)
         else if (k == 0) knob(&ar[9], d);
         break;
     }
+    case PG_SONG:
+        if (grp == 0) {
+            if (k == 0) { int n = sg_sel + (d > 0 ? 1 : -1); song_select(n < 0 ? 0 : n >= SG_N ? SG_N - 1 : n); }
+            else {
+                pb_k = k; pb_t = plat_ms();
+                if (k == 1) message = song_load() ? "SONG LOADED" : "EMPTY SLOT";
+                else if (k == 2) message = song_store() == 0 ? "SONG STORED" : "SAVE FAILED";
+                else message = song_delete() == 0 ? "SONG DELETED" : "SAVE FAILED";
+            }
+        } else if (k == 0) { int n = sg_pos + (d > 0 ? 1 : -1); sg_pos = (uint8_t)(n < 0 ? 0 : n > 7 ? 7 : n); }
+        else if (k == 1) { int n = (char_idx(sg_nm[sg_pos]) + (d > 0 ? 1 : -1) + NCH) % NCH; sg_nm[sg_pos] = CHARS[n]; }
+        break;
     case PG_SAVE:
         if (k == 0) { int n = sv_slot + d; sv_slot = n < 0 ? 0 : n >= NPRE ? NPRE - 1 : n; }
         else if (k == 1) { int n = sv_pos + (d > 0 ? 1 : -1); sv_pos = n < 0 ? 0 : n > 15 ? 15 : n; }
@@ -3384,6 +3512,8 @@ static void input(void)
         }
     }
     uint32_t save_go = down & (1u << B_SAVE);
+    if (save_go && page == PG_ROWS && btn_held_home) { page = PG_SONG; grp = 0; home_pend = 2; song_select(sgs.cur); redraw = 1; save_go = 0; }      /* HOME held + SAVE: the songs */
+    if (save_go && page == PG_SONG) { message = song_store() == 0 ? "SONG STORED" : "SAVE FAILED"; redraw = 1; save_go = 0; }
     if (save_go) {                                      /* SAVE: name it and pick a slot; SAVE again stores it */
         if (page == PG_SAVE) save_commit();
         else if (page == PG_SEQ) message = seq_save() == 0 ? "PATTERNS SAVED" : "SAVE FAILED";
