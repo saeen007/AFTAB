@@ -6,6 +6,7 @@ Work in progress is listed under **Unreleased** until a version is cut.
 ## Unreleased
 
 ### Changed
+- Holding HOME on the lanes page: the four knobs now are the selected lane's own HOME knobs (instead of staying on LEVEL), and the screen shows them. Letting go goes back to the levels; if you turned a knob, it does not open the lane's page.
 - SEQ page 2: MUTE is replaced by GRID (4, 8 or 16). It sets the length of a step for the whole sequencer: sixteenths as before, eighths (half speed) or quarters. Muting lives on the lanes page (HOME + F G A B).
 
 ## 1.1.1 - 2026-12-21

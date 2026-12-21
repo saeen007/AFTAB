@@ -1,0 +1,25 @@
+wait 600
+press HOME
+wait 500
+spin K1 -20
+wait 100
+spin K2 15
+wait 100
+spin K4 10
+wait 300
+shot hk1.png
+shot hk1.png
+release HOME
+wait 400
+shot hk2.png
+shot hk2.png
+spin SELECT 1
+wait 200
+press HOME
+wait 500
+spin K1 -10
+wait 300
+shot hk3.png
+shot hk3.png
+release HOME
+wait 300

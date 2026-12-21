@@ -30,7 +30,7 @@ The unit starts on the ROWS page (the lanes page). HOME brings you back to it fr
 ## Performing (the ROWS page)
 The ROWS page is also the performance view. The title bar shows LANES, the tempo, and a grey square when stopped, or a green triangle with the bar and beat while playing. Each lane shows its name, the first bar of its steps with a moving playhead, its level and its state: MUTED, MUTE NEXT or IN NEXT.
 
-Hold HOME and press a key:
+While HOME is held the four knobs are the selected lane's own HOME knobs (SELECT chooses the lane); letting go returns them to LEVEL. Hold HOME and press a key:
 | Key | What it does |
 |---|---|
 | F, G, A, B | Mute or unmute lane A, B, C or D. While playing, the change lands on the next bar. On a drone lane it starts or stops the drone. The lit pads show the lanes that are playing. |

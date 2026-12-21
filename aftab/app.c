@@ -2828,7 +2828,9 @@ static void draw_page(void)
             for (int f = 3; f >= 0; f--) if (pf_on & (1u << f)) nm = HFXN[f];
             strip(nm);
         } else lanes_title();
-        gfx_rows(); cells_begin();
+        gfx_rows();
+        if (btn_held_home) { draw_dials(); break; }      /* HOME held: the four knobs are the selected lane's own (its HOME dials) */
+        cells_begin();
         num(drm.lvl[0], t[0]); num(drm.lvl[2], t[2]); num(fmst.lvl, t[3]); num(lane_c_fm ? fmi[1].lvl : dn_p[DN_LVL], t[1]);
         cell(0, "LEVEL A", drm.lvl[0], t[0]); cell(1, "LEVEL B", fmst.lvl, t[3]); cell(2, "LEVEL C", lane_c_fm ? fmi[1].lvl : dn_p[DN_LVL], t[1]); cell(3, "LEVEL D", drm.lvl[2], t[2]);
         cells_end();
@@ -2925,6 +2927,7 @@ static void turn(int k, int d)
         break;
     case PG_EQ: knob(&rowset[srow].eq[1 + 4 * grp + k], d); break;
     case PG_ROWS:
+        if (btn_held_home) { home_pend = 2; knob(home_p(k), d); if (arow == 2) push_row(2, 1, hdrum); break; }      /* HOME held: the selected lane's HOME knobs (and a release no longer goes to its page) */
         if (k == 0) knob(&drm.lvl[0], d); else if (k == 1) knob(&fmst.lvl, d); else if (k == 2) knob(lane_c_fm ? &fmi[1].lvl : &dn_p[DN_LVL], d); else if (k == 3) knob(&drm.lvl[2], d);
         break;
     case PG_DRM:
