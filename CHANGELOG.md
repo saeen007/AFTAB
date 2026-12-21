@@ -3,10 +3,12 @@
 Versions follow `MAJOR.MINOR.PATCH`. Each release is a git tag and a GitHub Release with `aftab.fwsc`.
 Work in progress is listed under **Unreleased** until a version is cut.
 
-## 1.2.0 - 2026-12-21
+## Unreleased
 
 ### Changed
 - SEQ page 2: MUTE is replaced by GRID (4, 8 or 16). It sets the length of a step for the whole sequencer: sixteenths as before, eighths (half speed) or quarters. Muting lives on the lanes page (HOME + F G A B).
+
+## 1.1.1 - 2026-12-21
 
 ### Fixed
 - Muting a lane (HOME + key, or the SEQ page) now silences the whole lane, including notes you play live and the arpeggiator, with a short fade instead of a click.
