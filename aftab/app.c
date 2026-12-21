@@ -444,6 +444,9 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     jp.n = (int)n; jp.bon = 0;
     for (int i = 0; i < 8; i++) jp.rv[i] = rowset[0].rv[i];
     for (int i = 0; i < 5; i++) jp.dl[i] = rowset[0].dl[i];
+    pf_block();                                         /* the live FX: a throw turns the room or the echoes on even if they were off, and the echoes repeat more */
+    if (pf_rv > 0.0f && jp.rv[0] == 0) jp.rv[0] = 1;
+    if (pf_dl > 0.0f) { if (jp.dl[0] == 0) jp.dl[0] = 1; if (jp.dl[3] < 70) jp.dl[3] = 70; }
     jp.sl = dly_sec(rowset[0].dl[1]); jp.sr = dly_sec(rowset[0].dl[2]);
     int on2 = plat_cpu2_on() && plat_cpu2_run(core2_job, 0);
     {                                                   /* engine A: its level, its own distortion, chorus and EQ */
@@ -485,8 +488,11 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         if (wrr != wrw) { wl = wring_l[wrr & 511u]; wr = wring_r[wrr & 511u]; wrr++; }
         fxl[i] = dryl[i] + wl; fxr[i] = dryr[i] + wr;
     }
+    pf_render(fxl, fxr, (int)n);
     click_render(fxl, fxr, (int)n);
     jingle_render(fxl, fxr, (int)n);
+    if (pf_rv > 0.0f || pf_dl > 0.0f)                   /* a throw sends the whole dry mix, whatever each lane's own send is */
+        for (uint32_t i = 0; i < n; i++) { const float m = 0.5f * (dryl[i] + dryr[i]); dbus[i] += m * pf_dl * 0.8f; rbus[i] += m * pf_rv * 0.8f; }
     for (uint32_t i = 0; i < n; i++) { pdbus[i] = dbus[i]; prbus[i] = rbus[i]; }
     jp_pn = (int)n;                                     /* the next block's job takes these to the delay and reverb */
     {
@@ -1358,6 +1364,8 @@ static uint8_t home_pend;                               /* HOME is down: 1 = a t
 static uint32_t home_t0;                                /* when HOME went down */
 static int btn_held_home;                               /* HOME is held on the lanes page (the pads mute the lanes) */
 static const uint8_t HWK[4] = {0, 2, 4, 6};             /* the first four white keys: F G A B */
+static const uint8_t HFX[4] = {1, 3, 5, 8};             /* the black keys F# G# A# C#: low-pass, high-pass, reverb throw, delay throw */
+static const char *const HFXN[4] = {"LOW-PASS", "HIGH-PASS", "REVERB THROW", "DELAY THROW"};
 
 /* the name of the chord that chord_notes gives for the pitch class pc: the quality only ("m7", "maj7", "7", "m7b5" ...) */
 static void chord_quality(int pc, char *q)
@@ -2810,7 +2818,11 @@ static void draw_page(void)
     }
     case PG_SAVE: draw_save(); break;
     case PG_ROWS: {
-        if (btn_held_home) strip("HOME + F G A B: MUTE"); else lanes_title();
+        if (btn_held_home || pf_on) {
+            const char *nm = "HOME: F G A B MUTE";
+            for (int f = 3; f >= 0; f--) if (pf_on & (1u << f)) nm = HFXN[f];
+            strip(nm);
+        } else lanes_title();
         gfx_rows(); cells_begin();
         num(drm.lvl[0], t[0]); num(drm.lvl[2], t[2]); num(fmst.lvl, t[3]); num(lane_c_fm ? fmi[1].lvl : dn_p[DN_LVL], t[1]);
         cell(0, "LEVEL A", drm.lvl[0], t[0]); cell(1, "LEVEL B", fmst.lvl, t[3]); cell(2, "LEVEL C", lane_c_fm ? fmi[1].lvl : dn_p[DN_LVL], t[1]); cell(3, "LEVEL D", drm.lvl[2], t[2]);
@@ -3087,6 +3099,7 @@ static void input(void)
         if ((keys & bit) && !(old_keys & bit)) {
             if (page == PG_ROWS && home_pend && (btn & (1u << B_HOME))) {        /* the lanes page: HOME held, the first four white keys mute the lanes */
                 for (int w = 0; w < 4; w++) if (k == HWK[w]) { perf_toggle(w); redraw = 1; }
+                for (int f = 0; f < 4; f++) if (k == HFX[f]) { pf_on |= 1u << f; redraw = 1; }
                 home_pend = 2;
                 continue;
             }
@@ -3133,6 +3146,7 @@ static void input(void)
             plat_midi_send(0x09u | 0x90u << 8 | (uint32_t)base << 16 | 100u << 24, TO_USB);
         } else if (!(keys & bit) && (old_keys & bit)) {
             seq_rec_end(k);
+            for (int f = 0; f < 4; f++) if (k == HFX[f] && (pf_on & (1u << f))) { pf_on &= ~(1u << f); redraw = 1; }
             for (int j = 0; j < nplay[k]; j++)
                 if (ncount[prow[k]][playing[k][j]] && --ncount[prow[k]][playing[k][j]] == 0) push_row(prow[k], 0, playing[k][j]);
             if (nplay[k]) plat_midi_send(0x08u | 0x80u << 8 | (uint32_t)(playing[k][0]) << 16, TO_USB);

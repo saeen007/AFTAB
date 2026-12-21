@@ -1,0 +1,36 @@
+wait 500
+wav hfx.wav
+key 12 down
+wait 150
+key 12 up
+wait 650
+key 12 down
+wait 150
+key 12 up
+wait 650
+key 12 down
+wait 150
+key 12 up
+wait 650
+press HOME
+wait 100
+key 1 down
+wait 700
+release HOME
+key 12 down
+wait 150
+key 12 up
+wait 650
+release HOME
+key 12 down
+wait 150
+key 12 up
+wait 650
+release HOME
+key 12 down
+wait 150
+key 12 up
+wait 650
+key 1 up
+wait 1500
+wavstop

@@ -7,6 +7,7 @@ Work in progress is listed under **Unreleased** until a version is cut.
 
 ### Added
 - A startup sound: a warm chord (E major 9th) swells in from detuned saws, with two bells on top, played once at power-up with the sun animation.
+- Live FX on the lanes page: hold HOME and a black key. F# is a low-pass sweep, G# a high-pass sweep, A# a reverb throw and C# a delay throw (more repeats too). They work on the whole mix, glide in while you hold the key and glide back out when you let go, and the screen names the one that is on.
 - The lanes page's title bar is laid out in parts instead of one crammed line: LANES in grey, the tempo in amber with a small BPM, then a grey square when stopped or a green triangle with the bar and beat while playing.
 - Perform view on the lanes page (the page HOME takes you to): each lane shows its name, the first bar of its steps with a moving playhead, its level and its mute, with LEVEL A to D on the knobs as before. Hold HOME and press the white keys F, G, A or B to mute or unmute lane A to D (while playing it happens on the next bar, and the drone starts or stops); the lit pads show the lanes that are playing. A quick tap of HOME by itself still goes on to the lane's page, on release; holding it longer without a key does nothing. The pads still play notes when HOME is not held. SAVE is back to an ordinary button.
 - Step recording switch: hold SEQ and tap REC. It is off at power-up, so pads on the SEQ page just play the sound; with it on they write notes and chords at the cursor, and the drum pads toggle steps. A STEP tag shows in the corner and the SEQ light stays on.
@@ -15,6 +16,9 @@ Work in progress is listed under **Unreleased** until a version is cut.
 - The sun page moved from a long press of HOME to a long press of GLO (hold it for a second; a short press of GLO still opens the global page, now when you let go). HOME has no long press any more.
 - SEQ now acts when you let go of it (so SEQ + REC does not also change page).
 - SEL page: one octave of piano, each key in the scale named by the chord its pad plays (for example Emaj7, F#m7, B7), and the pads you hold light up on the piano.
+
+### Fixed
+- The arpeggiator no longer reads past the one synth row's settings.
 
 ## 1.0.2 - 2026-12-20
 

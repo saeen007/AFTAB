@@ -110,7 +110,7 @@ static void note_in(int r, int note, int on)
 {
     if (r == ROW_FM) { fm_note(&fmi[0], note, on); return; }
     if (r == 1) { if (lane_c_fm) fm_note(&fmi[1], note, on); else dn_note(note, on); return; }                  /* the drone: a key sets its root */
-    const int arp = r < 2 && rowset[r].ar[0];
+    const int arp = r < NROW && rowset[r].ar[0];
     if (arp) arp_note(r, note, on);
     if (on) { if (!arp) note_on(r, note); }
     else note_off(r, note);                                             /* also ends a note that was held before the arpeggiator went on */
@@ -149,7 +149,7 @@ static void arp_fire(int r)
 }
 static void arp_block(int n)
 {
-    for (int r = 0; r < 2; r++) {
+    for (int r = 0; r < NROW; r++) {
         ArpS *a = &arps[r];
         const uint8_t *ar = rowset[r].ar;
         if (!ar[0]) { if (a->nh || a->non) arp_reset(r); continue; }     /* turned off: let go */

@@ -374,3 +374,45 @@ void fx_space(const float *dbus, const float *rbus, float *ol, float *or_, int n
         or_[i] = yr + wr * 4.5f;
     }
 }
+
+/* ---- the live FX: hold HOME and a black key. Held, the effect is on; let go and it glides back out ---- */
+#define PF_LP 1u                                        /* low-pass sweep: the mix goes dull */
+#define PF_HP 2u                                        /* high-pass sweep: the bass thins out */
+#define PF_RV 4u                                        /* reverb throw: the whole mix into the room */
+#define PF_DL 8u                                        /* delay throw: the whole mix into the echoes, with more repeats */
+static volatile uint32_t pf_on;                         /* the effects held right now (the screen sets it, the audio reads it) */
+static float pf_lhz = 20000.0f, pf_hhz = 20.0f;         /* the two cutoffs, gliding */
+static float pf_rv, pf_dl;                              /* the two throws, 0..1 */
+static float pf_a1[2], pf_a2[2], pf_b1[2], pf_b2[2];    /* the filters' poles, a side each */
+
+static void pf_block(void)                              /* once a block: move everything a little towards where it should be */
+{
+    const uint32_t on = pf_on;
+    pf_lhz = on & PF_LP ? (pf_lhz * 0.9586f > 300.0f ? pf_lhz * 0.9586f : 300.0f) : (pf_lhz * 1.10f < 20000.0f ? pf_lhz * 1.10f : 20000.0f);
+    pf_hhz = on & PF_HP ? (pf_hhz * 1.0414f < 1200.0f ? pf_hhz * 1.0414f : 1200.0f) : (pf_hhz * 0.90f > 20.0f ? pf_hhz * 0.90f : 20.0f);
+    pf_rv += ((on & PF_RV ? 1.0f : 0.0f) - pf_rv) * 0.25f;
+    pf_dl += ((on & PF_DL ? 1.0f : 0.0f) - pf_dl) * 0.25f;
+    if (pf_rv < 0.005f) pf_rv = 0.0f;
+    if (pf_dl < 0.005f) pf_dl = 0.0f;
+}
+
+static void pf_render(float *l, float *r, int n)        /* two poles of low-pass and two of high-pass on the finished mix */
+{
+    const int lp = pf_lhz < 19000.0f, hp = pf_hhz > 22.0f;
+    if (!lp && !hp) {
+        for (int c = 0; c < 2; c++) pf_a1[c] = pf_a2[c] = pf_b1[c] = pf_b2[c] = 0.0f;
+        return;
+    }
+    const float kl = one_pole(pf_lhz), kh = one_pole(pf_hhz);
+    for (int c = 0; c < 2; c++) {
+        float *x = c ? r : l;
+        float a1 = pf_a1[c], a2 = pf_a2[c], b1 = pf_b1[c], b2 = pf_b2[c];
+        for (int i = 0; i < n; i++) {
+            float v = x[i];
+            if (lp) { a1 += kl * (v - a1); a2 += kl * (a1 - a2); v = a2; }
+            if (hp) { b1 += kh * (v - b1); v -= b1; b2 += kh * (v - b2); v -= b2; }
+            x[i] = v;
+        }
+        pf_a1[c] = a1; pf_a2[c] = a2; pf_b1[c] = b1; pf_b2[c] = b2;
+    }
+}
