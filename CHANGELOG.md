@@ -5,7 +5,11 @@ Work in progress is listed under **Unreleased** until a version is cut.
 
 ## Unreleased
 
+### Added
+- Step recording switch: hold SEQ and tap REC. It is off at power-up, so pads on the SEQ page just play the sound; with it on they write notes and chords at the cursor, and the drum pads toggle steps. A STEP tag shows in the corner and the SEQ light stays on.
+
 ### Changed
+- SEQ now acts when you let go of it (so SEQ + REC does not also change page).
 - SEL page: one octave of piano, each key in the scale named by the chord its pad plays (for example Emaj7, F#m7, B7), and the pads you hold light up on the piano.
 
 ## 1.0.2 - 2026-12-20

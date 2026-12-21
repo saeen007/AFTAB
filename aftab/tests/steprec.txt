@@ -1,0 +1,33 @@
+wait 4500
+tap SEQ
+wait 300
+key 0 down
+wait 100
+key 0 up
+key 7 down
+wait 100
+key 7 up
+wait 200
+shot off_a.png
+wait 100
+shot off_b.png
+press SEQ
+wait 50
+tap REC
+wait 50
+release SEQ
+wait 300
+shot msg_a.png
+wait 100
+shot msg_b.png
+key 0 down
+wait 100
+key 0 up
+wait 200
+key 7 down
+wait 100
+key 7 up
+wait 200
+shot on_a.png
+wait 100
+shot on_b.png

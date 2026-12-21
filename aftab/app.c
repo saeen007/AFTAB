@@ -2998,6 +2998,7 @@ static void turn(int k, int d)
 /* REC: a tap arms recording; a long press counts 3 2 1 and clears the lane being edited */
 static uint32_t rec_t0;
 static int hold_btn;                                    /* which of REC and PLAY is being held */
+static uint8_t step_rec, seq_pend;                      /* step recording on the SEQ page (SEQ + REC; off at power-up); SEQ's tap, waiting to see if REC joins it */
 static int rec_hold, hold_btn;                          /* 0 idle, 1 down, 2 counting to clear, 3 cleared; which button (B_REC clears the lane, B_PLAY every lane) */
 #define REC_LONG_MS 500u
 #define REC_STEP_MS 700u
@@ -3055,7 +3056,7 @@ static void input(void)
     for (int k = 0; k < NKEYS; k++) {
         uint32_t bit = 1u << k;
         if ((keys & bit) && !(old_keys & bit)) {
-            if (page == PG_SEQ && arow == 2 && !(sq_run && sq_rec) && !ci_on) {          /* the drum grid: keys 1..16 are the steps of the sound being edited */
+            if (page == PG_SEQ && step_rec && arow == 2 && !(sq_run && sq_rec) && !ci_on) {          /* the drum grid: keys 1..16 are the steps of the sound being edited */
                 int st = wstep(k);                      /* white keys only: black keys do nothing here */
                 if (st >= 0 && st < 16) {
                     st += sq_curs / 16 * 16;                 /* the keys are the steps of the bar on the screen */
@@ -3083,7 +3084,7 @@ static void input(void)
             if (kr == 1) redraw = 1;
             notes[0] = base;
             if (!KDR(kr) && set.chord && (kr == 3 || kr == 1 ? fm_poly == 1 : set.poly)) n = chord_notes(base, notes);
-            if (!KDR(kr) && page == PG_SEQ && !(sq_run && sq_rec) && !ci_on) {   /* the piano writes the step being edited: keys held together make a chord */
+            if (!KDR(kr) && page == PG_SEQ && step_rec && !(sq_run && sq_rec) && !ci_on) {   /* the piano writes the step being edited: keys held together make a chord */
                 if (sq_fresh) { sq_clear_step(kr, sq_curs); sq_fresh = 0; }
                 for (int j = 0; j < n; j++) if (notes[j] > 0 && notes[j] < 128) { sq_add(kr, sq_curs, notes[j]); sq_last = notes[j]; }
                 redraw = 1;
@@ -3117,7 +3118,7 @@ static void input(void)
         grp = 0; page = PG_FM; focus = -1; lcd_fill(0, 0, 240, 240, C_BLACK);
     }
     else if (down & (1u << B_EDIT)) page = arow == 2 ? PG_DRM : IS_FM ? PG_FM : IS_DR ? PG_DRN : page == PG_OSC ? PG_FILT : page == PG_FILT ? PG_PW : page == PG_PW ? PG_UNI : PG_OSC;   /* EDIT: OSC, FILTER, PWM and round; the drum row edits drums */
-    if (IS_DR && (down & ((1u << B_ENV) | (1u << B_LFO) | (1u << B_ARP) | (1u << B_SEQ)))) set_arow(0);      /* these belong to the synth */
+    if (IS_DR && (down & ((1u << B_ENV) | (1u << B_LFO) | (1u << B_ARP)))) set_arow(0);      /* these belong to the synth */
     if ((down & (1u << B_ENV)) && !IS_FM) page = PG_ENV;
     if ((down & (1u << B_LFO)) && !IS_FM) {          /* LFO: LFO 1, and each press after the next LFO */
         page = PG_LFO;
@@ -3138,7 +3139,19 @@ static void input(void)
     if (down & (1u << B_FX))                            /* FX: reverb, delay, chorus, distortion, EQ, round again */
         page = page == PG_REV ? PG_DLY : page == PG_DLY ? PG_CHO : page == PG_CHO ? PG_DIS : page == PG_DIS ? PG_EQ : PG_REV;
     if (down & (1u << B_ARP)) { page = page == PG_ARP ? PG_ROWS : PG_ARP; if (arow != 0) set_arow(srow); redraw = 1; }
-    if (down & (1u << B_SEQ)) { if (page == PG_SEQ) { step_row(1, 1); if (IS_DR) step_row(1, 1); } page = PG_SEQ; redraw = 1; }
+    if (down & (1u << B_SEQ)) seq_pend = 1;
+    if (seq_pend && (btn & (1u << B_SEQ)) && (down & (1u << B_REC))) {      /* SEQ held + REC: step recording on or off */
+        step_rec ^= 1u; seq_pend = 2; down &= ~(1u << B_REC);
+        message = step_rec ? "STEP REC ON" : "STEP REC OFF"; redraw = 1;
+    }
+    if (seq_pend && !(btn & (1u << B_SEQ))) {           /* SEQ lets go: a tap by itself goes to the page (or on to its next one) */
+        if (seq_pend == 1) {
+            if (IS_DR) set_arow(0);
+            if (page == PG_SEQ) { step_row(1, 1); if (IS_DR) step_row(1, 1); }
+            page = PG_SEQ; redraw = 1;
+        }
+        seq_pend = 0;
+    }
     if (IS_DR && (down & (1u << B_REC))) { message = "DRONE IS NOT SEQUENCED"; redraw = 1; }
     else if (!rec_hold && (down & (1u << B_REC))) { rec_t0 = plat_ms(); rec_hold = 1; hold_btn = B_REC; }
     if (!rec_hold && (down & (1u << B_PLAY))) { rec_t0 = plat_ms(); rec_hold = 1; hold_btn = B_PLAY; }
@@ -3259,7 +3272,7 @@ static void input(void)
         plat_lights_mid(oct_led, head & ~on);           /* the step playing, a little brighter than the beat marks */
     } else {
         plat_lights_mid(oct_led, 0);
-        plat_leds(btn, page == PG_KEY ? (keys | scale_mask()) : keys);   /* SEL lights the key's notes on the pad */
+        plat_leds(btn | (step_rec ? 1u << B_SEQ : 0u), page == PG_KEY ? (keys | scale_mask()) : keys);   /* SEL lights the key's notes on the pad */
     }
 }
 
@@ -3386,9 +3399,15 @@ static void gfx_rec_badge(int on)                       /* a blinking red REC in
     cv_text(15, 1, &FONT_XS, ci_on ? "CNT" : "REC", c);
     cv_blit(BADGE_X, BADGE_Y);
 }
+static void gfx_step_badge(void)                        /* an amber STEP in the corner while step recording is on */
+{
+    cv_begin(44, 14, C_BLACK);
+    cv_text(4, 1, &FONT_XS, "STEP", RGB(255, 176, 32));
+    cv_blit(BADGE_X, BADGE_Y);
+}
 void app_frame(void)
 {
-    static int last_n, was_on, last_ph = -1;
+    static int last_n, was_on, last_ph = -1, was_step;
     if (rec_hold == 2) {                                /* the clear countdown owns the screen */
         input();
         if (rec_hold == 2) { int n = rec_count(); if (n != last_n) { gfx_clear_count(n); last_n = n; } return; }
@@ -3402,4 +3421,7 @@ void app_frame(void)
         if (top_painted || ph != last_ph || !was_on) { gfx_rec_badge(ph); last_ph = ph; }
     } else if (was_on) redraw = 1;                      /* it went off: repaint the strip it covered */
     was_on = armed;
+    const int stp = step_rec && !armed && !intro_on && page != PG_SUN;
+    if (stp) { if (top_painted || !was_step) gfx_step_badge(); } else if (was_step) redraw = 1;
+    was_step = stp;
 }
