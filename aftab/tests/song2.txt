@@ -13,7 +13,7 @@ tap HOME
 wait 300
 tap SAVE
 wait 300
-spin K3 1
+tap SAVE
 wait 500
 tap HOME
 wait 300

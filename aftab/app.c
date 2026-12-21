@@ -1200,6 +1200,7 @@ static void pick_cell(int k, const char *name, int idx, int max, const char *txt
 }
 
 #define DIMO RGB(120, 66, 18)
+static uint32_t sg_del_t;                               /* when DELETE was pressed once: a second press soon after confirms it */
 static int pb_k = -1;                                   /* the push button just used, and when */
 static uint32_t pb_t;
 static void button_cell(int k, const char *name, int dice)   /* an action in place of a knob: a ring that fills in when it is used; a die on the one that rolls, a rubber on the rest */
@@ -3054,13 +3055,13 @@ static void draw_page(void)
                 cv_text(20 + 26 * i, 40, &FONT_B, c[0] == ' ' ? "_" : c, i == sg_pos ? C_HI : C_WHITE);
                 if (i == sg_pos) cv_rect(18 + 26 * i, 64, 20, 2, ORG);
             }
-            cv_text(8, 100, &FONT_XS, "THE NAME IS KEPT WHEN YOU STORE THE SONG", C_GRAY);
+            cv_text(8, 100, &FONT_XS, "THE NAME IS KEPT WHEN YOU SAVE THE SONG", C_GRAY);
         }
         cv_blit(0, 26);
         cells_begin();
         if (grp == 0) {
             num(sg_sel + 1, t[0]);
-            cell(0, "SLOT", sg_sel * 100 / (SG_N - 1), t[0]); button_cell(1, "LOAD", 1); button_cell(2, "STORE", 0); button_cell(3, "DELETE", 0);
+            cell(0, "SLOT", sg_sel * 100 / (SG_N - 1), t[0]); button_cell(1, "LOAD", 1); button_cell(2, sg_del_t && plat_ms() - sg_del_t < 3000u ? "SURE?" : "DELETE", 0);
         } else {
             t[0][0] = (char)('1' + sg_pos); t[0][1] = 0;
             cell(0, "POSITION", sg_pos * 100 / 7, t[0]);
@@ -3239,12 +3240,13 @@ static void turn(int k, int d)
     }
     case PG_SONG:
         if (grp == 0) {
-            if (k == 0) { int n = sg_sel + (d > 0 ? 1 : -1); song_select(n < 0 ? 0 : n >= SG_N ? SG_N - 1 : n); }
-            else {
+            if (k == 0) { int n = sg_sel + (d > 0 ? 1 : -1); song_select(n < 0 ? 0 : n >= SG_N ? SG_N - 1 : n); sg_del_t = 0; }
+            else if (k <= 2) {
                 pb_k = k; pb_t = plat_ms();
-                if (k == 1) { const int lr = song_load(); message = lr > 0 ? "SONG LOADED" : lr == 0 ? "EMPTY SLOT" : "CANNOT READ"; }
-                else if (k == 2) message = song_store() == 0 ? "SONG STORED" : "SAVE FAILED";
-                else message = song_delete() == 0 ? "SONG DELETED" : "SAVE FAILED";
+                if (k == 1) { sg_del_t = 0; const int lr = song_load(); message = lr > 0 ? "SONG LOADED" : lr == 0 ? "EMPTY SLOT" : "CANNOT READ"; }
+                else if (!sg_ix[sg_sel].used) { sg_del_t = 0; message = "EMPTY SLOT"; }
+                else if (sg_del_t && plat_ms() - sg_del_t < 3000u) { sg_del_t = 0; message = song_delete() == 0 ? "SONG DELETED" : "SAVE FAILED"; }
+                else { sg_del_t = plat_ms() | 1u; message = "PRESS DELETE AGAIN"; }              /* the first press only asks */
             }
         } else if (k == 0) { int n = sg_pos + (d > 0 ? 1 : -1); sg_pos = (uint8_t)(n < 0 ? 0 : n > 7 ? 7 : n); }
         else if (k == 1) { int n = (char_idx(sg_nm[sg_pos]) + (d > 0 ? 1 : -1) + NCH) % NCH; sg_nm[sg_pos] = CHARS[n]; }
@@ -3575,7 +3577,7 @@ static void input(void)
     }
     uint32_t save_go = down & (1u << B_SAVE);
     if (save_go && page == PG_ROWS) { page = PG_SONG; grp = 0; home_pend = 0; song_select(sg_sel); redraw = 1; save_go = 0; }      /* SAVE on the lanes page: the songs (a sound is saved on its own lane's page) */
-    if (save_go && page == PG_SONG) { message = song_store() == 0 ? "SONG STORED" : "SAVE FAILED"; redraw = 1; save_go = 0; }
+    if (save_go && page == PG_SONG) { message = song_store() == 0 ? "SONG SAVED" : "SAVE FAILED"; redraw = 1; save_go = 0; }
     if (save_go) {                                      /* SAVE: name it and pick a slot; SAVE again stores it */
         if (page == PG_SAVE) save_commit();
         else if (page == PG_SEQ) message = seq_save() == 0 ? "PATTERNS SAVED" : "SAVE FAILED";

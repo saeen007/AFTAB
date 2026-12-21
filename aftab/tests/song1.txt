@@ -13,7 +13,7 @@ tap SAVE
 wait 300
 shot sg1.png
 shot sg1.png
-spin K3 1
+tap SAVE
 wait 400
 shot sg2.png
 shot sg2.png

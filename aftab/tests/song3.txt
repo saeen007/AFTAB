@@ -1,0 +1,23 @@
+wait 4500
+tap HOME
+wait 100
+tap HOME
+wait 100
+tap SAVE
+wait 300
+tap SAVE
+wait 500
+shot s3a.png
+shot s3a.png
+spin K3 1
+wait 500
+shot s3b.png
+shot s3b.png
+spin K3 1
+wait 500
+shot s3c.png
+shot s3c.png
+spin K3 1
+wait 500
+shot s3d.png
+shot s3d.png
