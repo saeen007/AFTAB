@@ -1,0 +1,36 @@
+wait 600
+tap HOME
+wait 300
+press HOME
+wait 600
+release HOME
+wait 400
+shot p1a.png
+wait 100
+shot p1b.png
+spin K1 5
+wait 100
+spin SELECT 1
+wait 200
+shot p2a.png
+wait 100
+shot p2b.png
+press SAVE
+wait 200
+shot p3a.png
+wait 100
+shot p3b.png
+key 2 down
+wait 100
+key 2 up
+wait 300
+shot p4a.png
+wait 100
+shot p4b.png
+release SAVE
+wait 300
+tap HOME
+wait 300
+shot p5a.png
+wait 100
+shot p5b.png

@@ -1,0 +1,45 @@
+wait 600
+tap SEQ
+wait 300
+press SEQ
+wait 50
+tap REC
+wait 50
+release SEQ
+wait 200
+key 0 down
+wait 100
+key 0 up
+key 4 down
+wait 100
+key 4 up
+key 7 down
+wait 100
+key 7 up
+key 12 down
+wait 100
+key 12 up
+wait 200
+tap PLAY
+wait 300
+press HOME
+wait 600
+release HOME
+wait 300
+shot q1a.png
+wait 100
+shot q1b.png
+press SAVE
+wait 100
+key 0 down
+wait 100
+key 0 up
+release SAVE
+wait 150
+shot q2a.png
+wait 100
+shot q2b.png
+wait 5000
+shot q3a.png
+wait 100
+shot q3b.png

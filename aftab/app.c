@@ -21,7 +21,7 @@
 #define NPOLY 4                                    /* voices in POLY mode */
 #define UNV(p) ((p)->xs[XS_UN] >= 2 && (p)->xs[XS_UN] <= NVOICE ? (int)(p)->xs[XS_UN] : 4)   /* UNISON voices: 0 (an older sound) means four */
 #define NROW 1                                     /* synth rows (only A: lane B is the FM, lane C the second FM or the drone, lane D the drums) */
-enum { PG_OSC, PG_FILT, PG_ENV, PG_LFO, PG_HOME, PG_PW, PG_KEY, PG_GLO, PG_REV, PG_DLY, PG_CHO, PG_DIS, PG_EQ, PG_SAVE, PG_SUN, PG_ROWS, PG_DRM, PG_SEQ, PG_ARP, PG_FM, PG_DRN, PG_UNI };
+enum { PG_OSC, PG_FILT, PG_ENV, PG_LFO, PG_HOME, PG_PW, PG_KEY, PG_GLO, PG_REV, PG_DLY, PG_CHO, PG_DIS, PG_EQ, PG_SAVE, PG_SUN, PG_ROWS, PG_DRM, PG_SEQ, PG_ARP, PG_FM, PG_DRN, PG_UNI, PG_PERF };
 
 #define SET_FIELDS \
     uint8_t v[4][4];                               /* OSC, FILTER, ENV, LFO knob values 0..100 (see DEF) */\
@@ -1333,11 +1333,12 @@ static void lfo_selectors(void)                         /* WAVE FORM: the six wa
 }
 
 static uint32_t kheld;                                  /* the pads held right now (for the SEL piano) */
+static int btn_held_save;                                /* SAVE is down (the perform screen's mute modifier) */
 
 /* the name of the chord that chord_notes gives for the pitch class pc: the quality only ("m7", "maj7", "7", "m7b5" ...) */
 static void chord_quality(int pc, char *q)
 {
-    int nt[5], n = chord_notes(48 + pc, nt), c = set.chord, iv[5];
+    int nt[5] = {0}, n = chord_notes(48 + pc, nt), c = set.chord, iv[5] = {0};
     for (int j = 0; j < n; j++) iv[j] = nt[j] - nt[0];
     q[0] = 0;
     const int th = n > 1 ? iv[1] : 0, fi = n > 2 ? iv[2] % 12 : 0;
@@ -2043,6 +2044,58 @@ static void gfx_rows(void)
         const int lvl = r == 3 ? fmst.lvl : r == 1 ? (lane_c_fm ? fmi[1].lvl : dn_p[DN_LVL]) : drm.lvl[r];
         cv_rect(168, y + 16, 62, 7, C_LINE);                                 /* the level */
         cv_rect(168, y + 16, 62 * lvl / 100, 7, r == arow ? C_HI : ORG);
+    }
+    cv_blit(0, 26);
+}
+
+/* ---- the perform screen: the four lanes, their steps and mutes, and four knobs for the lane selected ---- */
+static int perf_muted(int r) { return r == 1 && !lane_c_fm ? !dn_on : sq_mute[r]; }
+static void perf_toggle(int p)                          /* hold SAVE and press pad 1..4: lane A..D in or out, on the next bar while playing */
+{
+    const int r = ROW_ORD[p];
+    if (sq_run) pm_pend[r] ^= 1u; else perf_flip(r);
+}
+static uint32_t perf_mask(void) { uint32_t m = 0; for (int p = 0; p < 4; p++) if (!perf_muted(ROW_ORD[p])) m |= 1u << p; return m; }
+static void perf_ptrs(uint8_t *pp[4], const char *nm[4])   /* the four knobs of the lane selected */
+{
+    if (arow == 2) { uint8_t *u = drm.p[drm.kit][hdrum]; pp[0] = &u[0]; pp[1] = &u[1]; pp[2] = &u[3]; pp[3] = &drm.lvl[2]; nm[0] = "DECAY"; nm[1] = "TONE"; nm[2] = "FX"; nm[3] = "LEVEL"; }
+    else if (IS_DR) { pp[0] = &dn_p[DN_TONE]; pp[1] = &dn_p[DN_DL]; pp[2] = &dn_p[DN_RV]; pp[3] = &dn_p[DN_LVL]; nm[0] = "TONE"; nm[1] = "DELAY"; nm[2] = "REVERB"; nm[3] = "LEVEL"; }
+    else if (IS_FM) { pp[0] = &fmp.fb; pp[1] = &fmp.dl; pp[2] = &fmp.rv; pp[3] = arow == 1 ? &fmi[1].lvl : &fmst.lvl; nm[0] = "FEEDBK"; nm[1] = "DELAY"; nm[2] = "REVERB"; nm[3] = "LEVEL"; }
+    else { pp[0] = &set.v[1][0]; pp[1] = &set.v[1][1]; pp[2] = rev_send(); pp[3] = &drm.lvl[0]; nm[0] = "FILTER"; nm[1] = "RESO"; nm[2] = "REVERB"; nm[3] = "LEVEL"; }
+}
+static void gfx_perf(void)
+{
+    cv_begin(240, 120, C_BLACK);
+    for (int p = 0; p < 4; p++) {
+        const int r = ROW_ORD[p], mu = perf_muted(r), sel = r == arow;
+        const int y = 1 + 30 * p;
+        const uint16_t edge = sel ? C_HI : C_LINE;
+        cv_rect(2, y, 236, 28, sel ? FILL : C_BLACK);
+        cv_rect(2, y, 236, 1, edge); cv_rect(2, y + 27, 236, 1, edge); cv_rect(2, y, 1, 28, edge); cv_rect(237, y, 1, 28, edge);
+        char t[24], nm[20];
+        t[0] = row_letter(r); t[1] = 0;
+        cv_text(10, y + 7, &FONT_B, t, mu ? C_DIM : sel ? C_HI : C_GRAY);
+        if (r == 0) trim_name(&APRE(banks[0].cur), nm);
+        else if (r == 2) { nm[0] = 0; cat(nm, KITN[drm.kit]); cat(nm, " KIT"); }
+        else if (r == 1 && !lane_c_fm) { nm[0] = 0; cat(nm, "DRONE"); }
+        else { nm[0] = 0; cat(nm, r == 1 ? fmi[1].p.name : fmi[0].p.name); }
+        cv_text(34, y + 2, &FONT_B, nm, mu ? C_DIM : C_WHITE);
+        if (r == 1 && !lane_c_fm) {
+            cv_text(34, y + 17, &FONT_XS, dn_on ? "SOUNDING" : "OFF", dn_on ? C_HI : C_DIM);
+        } else {
+            for (int i = 0; i < 16; i++) {                                   /* the first bar of the pattern, and where it is now */
+                int on = 0;
+                if (r == 2) { const SqD *dd = sqdp(); const int s = i % dd->len; for (int j = 0; j < NDRUM; j++) if (DB(dd->d, j, s)) on = 1; }
+                else on = sq_cnt(r, i % sqm(r)->len) > 0;
+                const int head = sq_run && i == sq_stp[r] % 16;
+                cv_rect(34 + i * 8, y + 18, 6, 6, head ? C_WHITE : on ? (mu ? C_DIM : ORG) : C_LINE);
+            }
+        }
+        const int lvl = r == 3 ? fmst.lvl : r == 1 ? (lane_c_fm ? fmi[1].lvl : dn_p[DN_LVL]) : drm.lvl[r];
+        cv_rect(168, y + 4, 62, 7, C_LINE);
+        cv_rect(168, y + 4, 62 * lvl / 100, 7, mu ? C_DIM : sel ? C_HI : ORG);
+        if (pm_pend[r]) cv_text(168, y + 15, &FONT_XS, mu ? "IN NEXT" : "MUTE NEXT", C_HI);
+        else if (mu) cv_text(168, y + 15, &FONT_XS, "MUTED", RGB(230, 70, 60));
     }
     cv_blit(0, 26);
 }
@@ -2789,6 +2842,21 @@ static void draw_page(void)
         cells_end();
         break;
     }
+    case PG_PERF: {
+        char h[32], u[8];
+        uint8_t *pp[4]; const char *pn[4];
+        h[0] = 0;
+        if (btn_held_save) cat(h, "HOLD SAVE  PADS 1 2 3 4: MUTE");
+        else {
+            cat(h, "PERF "); num((int)bpm_now(), u); cat(h, u); cat(h, "  ");
+            if (sq_run) { num((int)(sq_pos / 16u % 100u) + 1, u); cat(h, u); cat(h, "."); num((int)(sq_pos % 16u / 4u) + 1, u); cat(h, u); } else cat(h, "STOP");
+        }
+        strip(h); gfx_perf(); cells_begin();
+        perf_ptrs(pp, pn);
+        for (int k = 0; k < 4; k++) { pct(*pp[k], t[k]); cell(k, pn[k], *pp[k], t[k]); }
+        cells_end();
+        break;
+    }
     case PG_DRM: {
         const uint8_t *u = drm.p[drm.kit][grp];
         cv_begin(240, 24, C_BLACK);
@@ -2882,6 +2950,7 @@ static void turn(int k, int d)
     case PG_ROWS:
         if (k == 0) knob(&drm.lvl[0], d); else if (k == 1) knob(&fmst.lvl, d); else if (k == 2) knob(lane_c_fm ? &fmi[1].lvl : &dn_p[DN_LVL], d); else if (k == 3) knob(&drm.lvl[2], d);
         break;
+    case PG_PERF: { uint8_t *pp[4]; const char *pn[4]; perf_ptrs(pp, pn); knob(pp[k], d); if (arow == 2) push_row(2, 1, hdrum); break; }
     case PG_DRM:
         knob(&drm.p[drm.kit][grp][k], d);
         push_row(2, 1, grp);                             /* hear what you are changing */
@@ -3052,10 +3121,15 @@ static void input(void)
     uint32_t keys = plat_keys(), btn = plat_buttons(), down = btn & ~old_btn;
     int changed_pre = 0;
     kheld = keys;
+    { const int sv = (btn >> B_SAVE) & 1u; if (sv != btn_held_save) { btn_held_save = sv; if (page == PG_PERF) redraw = 1; } }
     if (page == PG_KEY && keys != old_keys) redraw = 1;           /* the SEL piano shows the pads held */
     for (int k = 0; k < NKEYS; k++) {
         uint32_t bit = 1u << k;
         if ((keys & bit) && !(old_keys & bit)) {
+            if (page == PG_PERF && (btn & (1u << B_SAVE))) {        /* the perform screen: SAVE held, the first four pads mute the lanes */
+                if (k < 4) { perf_toggle(k); redraw = 1; }
+                continue;
+            }
             if (page == PG_SEQ && step_rec && arow == 2 && !(sq_run && sq_rec) && !ci_on) {          /* the drum grid: keys 1..16 are the steps of the sound being edited */
                 int st = wstep(k);                      /* white keys only: black keys do nothing here */
                 if (st >= 0 && st < 16) {
@@ -3129,8 +3203,9 @@ static void input(void)
         if (down & (1u << B_HOME)) { home_t0 = plat_ms(); home_down = 1; home_long = 0; }
         if (home_down && (btn & (1u << B_HOME)) && !home_long && plat_ms() - home_t0 >= 1000u) { home_long = 1; page = PG_SUN; }
         if (home_down && !(btn & (1u << B_HOME))) {
-            if (!home_long) {                           /* from anywhere: the lanes; from the lanes: the detail of the lane */
-                if (page == PG_ROWS) { page = PG_HOME; grp = 0; }
+            if (!home_long) {                           /* from anywhere: the lanes; from the lanes: the detail of the lane; held a little: the perform screen */
+                if (plat_ms() - home_t0 >= 400u) page = page == PG_PERF ? PG_ROWS : PG_PERF;
+                else if (page == PG_ROWS) { page = PG_HOME; grp = 0; }
                 else page = PG_ROWS;
             }
             home_down = 0;
@@ -3199,11 +3274,11 @@ static void input(void)
             if (n >= NPRE) n = 0;
             load_slot(n);
             message = "";
-            if (page != PG_HOME && page != PG_ROWS && page != PG_SEQ && page != PG_FM && page != PG_DRN) page = PG_ROWS;
+            if (page != PG_HOME && page != PG_ROWS && page != PG_SEQ && page != PG_FM && page != PG_DRN && page != PG_PERF) page = PG_ROWS;
             redraw = 1; changed_pre = 1;
         }
     }
-    if (down & (1u << B_SAVE)) {                        /* SAVE: name it and pick a slot; SAVE again stores it */
+    if ((down & (1u << B_SAVE)) && page != PG_PERF) {   /* SAVE: name it and pick a slot; SAVE again stores it */
         if (page == PG_SAVE) save_commit();
         else if (page == PG_SEQ) message = seq_save() == 0 ? "PATTERNS SAVED" : "SAVE FAILED";
         else if (IS_DR) { cfg_save(); message = "DRONE SAVED"; }
@@ -3219,7 +3294,7 @@ static void input(void)
     {                                                   /* SELECT: next group of four; ALGO: the type (pages with more to set) */
         int ds = plat_enc(EN_SELECT), da = plat_enc(EN_ALGO);
         if (da && page == PG_ROWS) { lane_c_switch(da > 0); redraw = 1; changed_pre = 1; }      /* ALGO: lane C's engine only; SELECT moves between the lanes */      /* ALGO moves between the lanes, but on lane C it chooses the engine (FM or drone) */
-        if (ds && page == PG_ROWS) { step_row(ds > 0 ? 1 : -1, 0); redraw = 1; changed_pre = 1; }
+        if (ds && (page == PG_ROWS || page == PG_PERF)) { step_row(ds > 0 ? 1 : -1, 0); redraw = 1; changed_pre = 1; }
         else if (ds && (page == PG_OSC || page == PG_PW || page == PG_FILT || page == PG_UNI)) {   /* EDIT: OSC, FILTER, PWM, UNISON in turn */
             int pos = page == PG_OSC ? 0 : page == PG_FILT ? 1 : page == PG_PW ? 2 : 3;
             pos += ds > 0 ? 1 : -1; pos = pos < 0 ? 0 : pos > 3 ? 3 : pos;
@@ -3272,7 +3347,7 @@ static void input(void)
         plat_lights_mid(oct_led, head & ~on);           /* the step playing, a little brighter than the beat marks */
     } else {
         plat_lights_mid(oct_led, 0);
-        plat_leds(btn | (step_rec ? 1u << B_SEQ : 0u), page == PG_KEY ? (keys | scale_mask()) : keys);   /* SEL lights the key's notes on the pad */
+        plat_leds(btn | (step_rec ? 1u << B_SEQ : 0u), page == PG_KEY ? (keys | scale_mask()) : page == PG_PERF && (btn & (1u << B_SAVE)) ? (keys | perf_mask()) : keys);   /* SEL lights the key's notes on the pad */
     }
 }
 
@@ -3336,6 +3411,13 @@ static void frame_inner(void)
         if (sq_run && sq_rec) sq_curs = sq_stp[arow];             /* recording: the screen follows the playhead, bar after bar */
         if (ls[0] != sq_stp[0] || ls[1] != sq_stp[1] || ls[2] != sq_stp[2] || ls[3] != sq_stp[3] || lr != sq_run + 2 * sq_rec + 4 * ci_idx) redraw = 1;
         ls[0] = sq_stp[0]; ls[1] = sq_stp[1]; ls[2] = sq_stp[2]; ls[3] = sq_stp[3]; lr = sq_run + 2 * sq_rec + 4 * ci_idx; (void)lm;
+    }
+    if (page == PG_PERF) {                               /* the playheads and the mutes move */
+        static uint32_t lsig;
+        const uint32_t sg = (uint32_t)(sq_stp[0] & 15) | (uint32_t)(sq_stp[1] & 15) << 4 | (uint32_t)(sq_stp[2] & 15) << 8 | (uint32_t)(sq_stp[3] & 15) << 12
+                          | (uint32_t)perf_mask() << 16 | (uint32_t)(sq_run ? 1 : 0) << 20 | (sq_pos / 4u & 0xfffu) << 21;
+        if (sg != lsig) redraw = 1;
+        lsig = sg;
     }
     if (page == PG_SUN) {
         static uint32_t last_sun;

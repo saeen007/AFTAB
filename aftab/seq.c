@@ -41,6 +41,13 @@ static volatile float sq_acc;                          /* samples into the step 
 static volatile int sq_stp[4];                         /* each lane's step now */
 static uint32_t sq_tick;                               /* external clock ticks since the start */
 static uint8_t sq_mute[4];
+static volatile uint8_t pm_pend[4];                    /* a mute change waiting for the next bar (the perform screen), by sequencer row */
+static void perf_flip(int r)                           /* a lane's mute; the drone's on and off */
+{
+    pm_pend[r] = 0;
+    if (r == 1 && !lane_c_fm) { if (dn_on) dn_on = 0; else { dn_on = 1; dn_snap = 1; } }
+    else sq_mute[r] ^= 1u;
+}
 static float row_acc[4] = {1.0f, 1.0f, 1.0f, 1.0f};             /* an accented step is louder */
 
 static void sq_def_pat(SqM *m) { m->len = 16; for (int s = 0; s < SQ_STEPS; s++) { m->f[s] = 0; for (int j = 0; j < SQ_POLY; j++) m->n[s][j] = 0; } }
@@ -149,6 +156,7 @@ static void seq_age(float q)                           /* q quarters of a step h
 
 static void seq_fire(void)                             /* a new step begins */
 {
+    if (sq_pos % 16u == 0u) for (int r = 0; r < 4; r++) if (pm_pend[r]) perf_flip(r);      /* a bar begins: the mutes waiting for it */
     for (int r = 0; r < 4; r++) {
         if (r == 2) continue;                           /* the drums are below */
         if (r == 1 && !lane_c_fm) continue;             /* lane C is in the sequencer only when it is an FM (the drone is not sequenced) */
