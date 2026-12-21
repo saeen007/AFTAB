@@ -1048,6 +1048,26 @@ static void strip(const char *title)
     cv_blit(0, 0);
 }
 
+static void lanes_title(void)                           /* LANES, the tempo, and a square (stopped) or a triangle with the bar and beat (playing) */
+{
+    char u[8], b[16];
+    int n = 0;
+    cv_begin(240, 24, C_BLACK);
+    cv_text(10, 2, &FONT_B, "LANES", C_GRAY);
+    num((int)bpm_now(), u);
+    cv_text(78, 2, &FONT_B, u, C_HI);
+    while (u[n]) n++;
+    cv_text(78 + 12 * n + 4, 4, &FONT_XS, "BPM", C_GRAY);
+    if (sq_run) {
+        const uint16_t g = RGB(93, 202, 165);
+        for (int c = 0; c < 7; c++) cv_rect(150 + 2 * c, 5 + c, 2, 13 - 2 * c, g);
+        b[0] = 0; num((int)(sq_pos / 16u % 100u) + 1, u); cat(b, u); cat(b, "."); num((int)(sq_pos % 16u / 4u) + 1, u); cat(b, u);
+        cv_text(168, 2, &FONT_B, b, g);
+    } else cv_rect(150, 5, 13, 13, RGB(120, 120, 120));
+    grp_dots();
+    cv_blit(0, 0);
+}
+
 static void cells_begin(void) { cv_begin(240, 90, C_BLACK); }
 static void cells_end(void) { cv_blit(0, 148); }
 
@@ -2790,16 +2810,7 @@ static void draw_page(void)
     }
     case PG_SAVE: draw_save(); break;
     case PG_ROWS: {
-        {
-            char h[32], u[8];
-            h[0] = 0;
-            if (btn_held_home) cat(h, "HOME + F G A B: MUTE");
-            else {
-                cat(h, "LANES "); num((int)bpm_now(), u); cat(h, u); cat(h, "  ");
-                if (sq_run) { num((int)(sq_pos / 16u % 100u) + 1, u); cat(h, u); cat(h, "."); num((int)(sq_pos % 16u / 4u) + 1, u); cat(h, u); } else cat(h, "STOP");
-            }
-            strip(h);
-        }
+        if (btn_held_home) strip("HOME + F G A B: MUTE"); else lanes_title();
         gfx_rows(); cells_begin();
         num(drm.lvl[0], t[0]); num(drm.lvl[2], t[2]); num(fmst.lvl, t[3]); num(lane_c_fm ? fmi[1].lvl : dn_p[DN_LVL], t[1]);
         cell(0, "LEVEL A", drm.lvl[0], t[0]); cell(1, "LEVEL B", fmst.lvl, t[3]); cell(2, "LEVEL C", lane_c_fm ? fmi[1].lvl : dn_p[DN_LVL], t[1]); cell(3, "LEVEL D", drm.lvl[2], t[2]);
