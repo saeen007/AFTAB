@@ -61,6 +61,8 @@ One mono bass voice for house, techno, acid, dreamwave, chillwave and minimal. A
 ## FM (lane C)
 Four operators with algorithms, feedback, vibrato, delay and reverb sends. Lane C draws on one 32-slot library: 1-8 original factory sounds, 9-16 minimal sounds (TICK, BLIP, SUBSINE, DUB FM, RIMFM, METAL, WARMHUM, ZAPLOW), 17-32 empty "INIT n" slots for your own sounds. Lane C keeps its own selected slot.
 
+**FM filter.** One filter shared by the whole FM lane sits after the operators. Press EDIT until the page says FILTER (the sixth: GLOBAL, the four operators, then FILTER), or turn SELECT. TYPE: OFF, LOWPASS, HIGHPASS or BANDPASS. CUTOFF, RESO and DRIVE (a soft saturation ahead of the filter). The curve on the screen shows the response. It is off by default, so no sound changes until you switch it on. It belongs to the lane, not to the sound: SAVE keeps it, but changing the FM sound does not change it, and a song does not store it yet.
+
 ## Drone (lane C)
 Keys set the root and the drone keeps sounding until you press PLAY/STOP or turn the DRONE switch off. Four EDIT pages:
 - **SOUND:** WAVE, TILT, ODD/EVEN, PARTIALS (more partials also open the top end).

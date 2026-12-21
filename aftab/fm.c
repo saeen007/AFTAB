@@ -41,6 +41,8 @@ typedef struct {
     uint8_t hn[8];                                       /* notes held, in order (MONO and UNISON go back to the one before) */
     int nh;
     float last_hz;                                       /* the last note's pitch: glide starts from there */
+    uint8_t ft, fcut, fres, fdrv;                        /* the shared filter: OFF LP HP BP, cutoff, resonance, drive */
+    float fic1, fic2, fcs;                               /* its state, and the cutoff as smoothed */
     uint8_t lvl, slot;                                   /* its level and the library slot it has loaded (lane B's own are kept in fmst) */
 } FmI;
 static FmI fmi[2];
@@ -97,7 +99,7 @@ static void fm_apply(FmI *f)                               /* the screen's setti
 
 static void fm_init(void)
 {
-    for (int k = 0; k < 2; k++) { FmI *f = &fmi[k]; f->poly = 1; f->legato = 0; f->glide = 0; f->nh = 0; f->last_hz = 0.0f; f->lvl = 80; f->slot = 0; f->lfo_ph = 0.0f; f->age = 0; }
+    for (int k = 0; k < 2; k++) { FmI *f = &fmi[k]; f->poly = 1; f->legato = 0; f->glide = 0; f->nh = 0; f->last_hz = 0.0f; f->lvl = 80; f->slot = 0; f->lfo_ph = 0.0f; f->age = 0; f->ft = 0; f->fcut = 100; f->fres = 20; f->fdrv = 0; f->fic1 = f->fic2 = 0.0f; f->fcs = -1.0f; }
     for (int i = 0; i <= FM_TAB; i++) fm_tab[i] = fm_sinf(6.2831853f * (float)i / (float)FM_TAB);
     for (int k = 0; k < 2; k++) {
         FmI *f = &fmi[k];
@@ -231,6 +233,29 @@ static inline float fm_wave(float x)                     /* x in turns, any valu
     return fm_tab[i] + (fm_tab[i + 1] - fm_tab[i]) * f;
 }
 
+static float fm_flt_hz(int c) { return 30.0f * fm_exp2f(0.09f * (float)c); }        /* cutoff 0..100 -> 30 Hz to about 15 kHz */
+static void fm_filter(FmI *f, float *out, int n)             /* one filter on the sum of the voices: a state variable filter (LP, HP or BP) with a soft drive */
+{
+    if (!f->ft) { f->fic1 = f->fic2 = 0.0f; f->fcs = -1.0f; return; }
+    const float tgt = fm_flt_hz(f->fcut);
+    if (f->fcs < 0.0f) f->fcs = tgt; else f->fcs += (tgt - f->fcs) * 0.35f;      /* the cutoff glides between blocks: no zipper */
+    float fc = f->fcs; if (fc > 0.40f * SR) fc = 0.40f * SR;
+    const float w = 3.14159265f * fc / SR, g = fm_sinf(w) / fm_sinf(w + 1.5707963f);   /* tan(w) */
+    const float k = 2.0f - 1.92f * (float)f->fres / 100.0f;
+    const float a1 = 1.0f / (1.0f + g * (g + k)), a2 = g * a1, a3 = g * a2;
+    const float dg = 1.0f + 5.0f * (float)f->fdrv / 100.0f, dn = 1.0f / (dg > 1.0f ? 1.0f + 0.5f * (dg - 1.0f) : 1.0f);
+    float ic1 = f->fic1, ic2 = f->fic2;
+    for (int i = 0; i < n; i++) {
+        float x = out[i];
+        if (dg > 1.0f) { x *= dg; x = x / (1.0f + (x < 0.0f ? -x : x)) * 1.6f * dn; }
+        const float v3 = x - ic2, v1 = a1 * ic1 + a2 * v3, v2 = ic2 + a2 * ic1 + a3 * v3;
+        ic1 = 2.0f * v1 - ic1; ic2 = 2.0f * v2 - ic2;
+        out[i] = f->ft == 1 ? v2 : f->ft == 2 ? x - k * v1 - v2 : k * v1;
+    }
+    if (!(ic1 > -8.0f && ic1 < 8.0f && ic2 > -8.0f && ic2 < 8.0f)) ic1 = ic2 = 0.0f;   /* never let it blow up */
+    f->fic1 = ic1; f->fic2 = ic2;
+}
+
 static void fm_render(FmI *f, float *out, int n)
 {
     for (int i = 0; i < n; i++) out[i] = 0.0f;
@@ -276,6 +301,7 @@ static void fm_render(FmI *f, float *out, int n)
             }
         }
     }
+    fm_filter(f, out, n);
 }
 #undef fmp
 #undef fvs

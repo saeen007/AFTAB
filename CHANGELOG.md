@@ -6,6 +6,7 @@ Work in progress is listed under **Unreleased** until a version is cut.
 ## 1.3.1 - 2026-12-22
 
 ### Added
+- FM: one shared filter for the lane, on a new FILTER page (EDIT, after operator 4): TYPE (OFF, LOWPASS, HIGHPASS, BANDPASS), CUTOFF, RESO and DRIVE, with a curve of its response. Off by default; SAVE on lane C keeps it. A song does not store it yet.
 - Drone: 11 new waves after HOLLOW: BRASS, FLUTE, CLARINET (odd partials), ACCORDION, BOWL, BELL, SUPER (a wide bright wash), OOH, AAH, SQUARE and TRIANGLE. They are on the WAVE knob of the drone SOUND page, and every older drone sound stays as it was. Still to come: waves with truly inharmonic partials (a real bell or bowl) and a morph between two waves.
 
 ### Fixed

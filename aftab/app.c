@@ -715,6 +715,7 @@ static void cfg_load(void)
     if (acfg.dr[DN_X_LVL] > 100) acfg.dr[DN_X_LVL] = 80;
     if ((acfg.dr[DN_X_MODE] & 3) > 2) acfg.dr[DN_X_MODE] = 1;
     if (acfg.dr[DN_X_GLIDE] > 100) acfg.dr[DN_X_GLIDE] = 0;
+    if (acfg.dr[37] > 3 || acfg.dr[38] > 100 || acfg.dr[39] > 100 || acfg.dr[31] > 100 || !(acfg.dr[37] | acfg.dr[38] | acfg.dr[39] | acfg.dr[31])) { acfg.dr[37] = 0; acfg.dr[38] = 100; acfg.dr[39] = 20; acfg.dr[31] = 0; }     /* the FM filter: off, open */
     dn_p[DN_DET2] = 50; dn_p[DN_SUB] = 0; dn_p[DN_RATE] = 50; dn_p[DN_MORPH] = 0; dn_p[DN_TREM] = 0; dn_p[DN_VIB] = 0; dn_p[DN_MRATE] = 40; dn_p[DN_NOISE] = 0; dn_p[DN_HOLD] = 0;      /* the controls taken away stay at neutral */
     if (dn_p[DN_ROOT] < 24 || dn_p[DN_ROOT] > 96) dn_p[DN_ROOT] = DN_DEF[DN_ROOT];
     dn_change(); while (dn_bi < DN_TAB) dn_build_step();
@@ -776,6 +777,7 @@ void app_init(void)
     fm_load_slot(&fmi[0], fmst.cur);
     lane_c_fm = acfg.dr[DN_X_ENG] ? 1 : 0;                                  /* lane C: its engine, and the second FM's slot, level and voice settings */
     fmi[1].lvl = acfg.dr[DN_X_LVL];
+    fmi[1].ft = acfg.dr[37]; fmi[1].fcut = acfg.dr[38]; fmi[1].fres = acfg.dr[39]; fmi[1].fdrv = acfg.dr[31];
     fmi[1].poly = acfg.dr[DN_X_MODE] & 3; fmi[1].legato = (acfg.dr[DN_X_MODE] >> 2) & 1; fmi[1].glide = acfg.dr[DN_X_GLIDE];
     fm_load_slot(&fmi[1], acfg.dr[DN_X_SLOT]);
     fx_init();
@@ -1723,7 +1725,7 @@ static void draw_wave(int playing_now)
 /* ---- effects pages: SELECT turns to the next group of four, ALGO changes the type ---- */
 static int grp_lit(void) { return grp; }
 static char name_at(const char *s, int i) { for (int j = 0; j <= i; j++) if (!s[j]) return ' '; return s[i]; }       /* a name's letter i (a short one is read no further than its end) */
-static int page_ngrp(void) { return page == PG_SONG ? 2 : page == PG_BASS ? 4 : page == PG_DRN ? 4 : page == PG_FM ? 9 : page == PG_OSC ? 1 : page == PG_ENV ? 2 : page == PG_LFO ? 2 : page == PG_DRM ? NDRUM : page == PG_SEQ ? 3 : page == PG_ARP ? 3 : page == PG_GLO ? 4 : page == PG_REV || page == PG_CHO || page == PG_DIS || page == PG_EQ ? 2 : 1; }
+static int page_ngrp(void) { return page == PG_SONG ? 2 : page == PG_BASS ? 4 : page == PG_DRN ? 4 : page == PG_FM ? 10 : page == PG_OSC ? 1 : page == PG_ENV ? 2 : page == PG_LFO ? 2 : page == PG_DRM ? NDRUM : page == PG_SEQ ? 3 : page == PG_ARP ? 3 : page == PG_GLO ? 4 : page == PG_REV || page == PG_CHO || page == PG_DIS || page == PG_EQ ? 2 : 1; }
 static int page_ntype(void) { return page == PG_FM ? 8 : page == PG_ARP ? ARP_N : page == PG_REV ? 3 : page == PG_DLY ? 4 : page == PG_CHO ? 2 : page == PG_DIS ? 5 : page == PG_EQ ? 2 : page == PG_FILT ? FT_N : page == PG_DRM ? NKIT : 1; }
 /* the send the REV and DLY pages edit: the lane being edited's own (the synth, the FM, the drums) */
 static uint8_t *rev_send(void) { return IS_DR ? &dn_p[DN_RV] : arow == 2 ? &drm.lvl[1] : IS_FM ? &fmp.rv : IS_BASS ? &bp.rv : &rowset[srow].rv[4]; }
@@ -2143,6 +2145,24 @@ static void draw_sun(uint32_t ms)
 }
 
 /* ---- the FM page: the algorithm drawn as boxes (an operator feeds the ones it points to; the bottom row is heard), and a list of the four ---- */
+static void gfx_fmflt(void)                         /* the FM filter: its response, the cutoff marked */
+{
+    const int ft = UIF->ft;
+    const float k = 2.0f - 1.92f * (float)UIF->fres / 100.0f, cut = (float)UIF->fcut;
+    cv_begin(240, 120, C_BLACK);
+    for (int x = 0; x < 240; x += 4) cv_rect(x, 110, 2, 1, C_DIM);
+    if (ft) {
+        for (int x = 0; x < 232; x++) {
+            const float r = fm_exp2f(((float)x / 231.0f * 9.0f - 0.09f * cut)), r2 = r * r;       /* the frequency over the cutoff */
+            const float den = (1.0f - r2) * (1.0f - r2) + k * k * r2;
+            float m = ft == 1 ? 1.0f : ft == 2 ? r2 : k * r;
+            m = m / fm_sqrtf(den + 1e-9f);
+            int h = (int)(m * 38.0f); if (h > 100) h = 100; if (h < 1) h = 1;
+            cv_rect(4 + x, 110 - h, 1, h, x == (int)(0.09f * cut / 9.0f * 231.0f) ? C_HI : C_GRAY);
+        }
+    } else cv_text(70, 50, &FONT_B, "FILTER OFF", C_DIM);
+    cv_blit(0, 26);
+}
 static void gfx_fm(void)
 {
     const uint8_t *md = FM_MOD[fmp.algo & 7], car = FM_CAR[fmp.algo & 7];
@@ -3088,12 +3108,17 @@ static void draw_page(void)
         cv_text(10, 2, &FONT_B, "FM", C_WHITE);
         cv_text(40, 2, &FONT_B, fmp.name, C_HI);
         h[0] = 0;
-        if (grp == 0) cat(h, "GLOBAL"); else { cat(h, "OP"); h[2] = (char)('0' + (grp - 1) / 2 + 1); h[3] = ' '; h[4] = 0; cat(h, KN[(grp - 1) % 2]); }
+        if (grp == 0) cat(h, "GLOBAL"); else if (grp == 9) cat(h, "FILTER"); else { cat(h, "OP"); h[2] = (char)('0' + (grp - 1) / 2 + 1); h[3] = ' '; h[4] = 0; cat(h, KN[(grp - 1) % 2]); }
         cv_text(120, 2, &FONT_B, h, C_WHITE);
         grp_dots();
         cv_blit(0, 0);
-        gfx_fm(); cells_begin();
-        if (grp == 0) {
+        if (grp == 9) gfx_fmflt(); else gfx_fm();
+        cells_begin();
+        if (grp == 9) {
+            pct(UIF->fcut, t[1]); pct(UIF->fres, t[2]); pct(UIF->fdrv, t[3]);
+            pick_cell(0, "TYPE", UIF->ft, 3, UIF->ft == 0 ? "OFF" : UIF->ft == 1 ? "LOWPASS" : UIF->ft == 2 ? "HIGHPASS" : "BANDPASS");
+            cell(1, "CUTOFF", UIF->fcut, t[1]); cell(2, "RESO", UIF->fres, t[2]); cell(3, "DRIVE", UIF->fdrv, t[3]);
+        } else if (grp == 0) {
             pct(fmp.fb, t[0]); pct(fmp.vib, t[1]); pct(fmp.dl, t[2]); pct(fmp.rv, t[3]);
             cell(0, "FEEDBK", fmp.fb, t[0]); cell(1, "VIBRATO", fmp.vib, t[1]); cell(2, "DLY SEND", fmp.dl, t[2]); cell(3, "REV SEND", fmp.rv, t[3]);
         } else {
@@ -3190,7 +3215,8 @@ static void turn(int k, int d)
     case PG_SEQ: seq_turn(k, d); break;
     case PG_DRN: drn_turn(k, d); break;
     case PG_FM:
-        if (grp == 0) { if (k == 0) knob(&fmp.fb, d); else if (k == 1) knob(&fmp.vib, d); else if (k == 2) knob(&fmp.dl, d); else knob(&fmp.rv, d); }
+        if (grp == 9) { if (k == 0) pick(&UIF->ft, d, 3); else if (k == 1) knob(&UIF->fcut, d); else if (k == 2) knob(&UIF->fres, d); else knob(&UIF->fdrv, d); }
+        else if (grp == 0) { if (k == 0) knob(&fmp.fb, d); else if (k == 1) knob(&fmp.vib, d); else if (k == 2) knob(&fmp.dl, d); else knob(&fmp.rv, d); }
         else {
             FmOp *o = &fmp.op[(grp - 1) / 2];
             if ((grp - 1) % 2 == 0) { if (k == 0) pick(&o->ratio, d, FM_NR - 1); else if (k == 1) knob(&o->level, d); else if (k == 2) knob(&o->fine, d); }
@@ -3442,12 +3468,12 @@ static void input(void)
     } else if ((down & (1u << B_LFO)) && IS_BASS) {  /* LFO: the bass's motion page */
         grp = 3; page = PG_BASS; focus = -1; lcd_fill(0, 0, 240, 240, C_BLACK);
     } else if ((down & (1u << B_EDIT)) && IS_FM) {         /* FM: EDIT steps GLOBAL, then each operator's TONE */
-        static const uint8_t TG[5] = {0, 1, 3, 5, 7};
+        static const uint8_t TG[6] = {0, 1, 3, 5, 7, 9};
         int nx = 0;
-        if (page == PG_FM) for (int i = 0; i < 5; i++) if (TG[i] == grp) nx = i + 1;
-        grp = TG[nx % 5]; page = PG_FM; focus = -1; lcd_fill(0, 0, 240, 240, C_BLACK);
+        if (page == PG_FM) for (int i = 0; i < 6; i++) if (TG[i] == grp) nx = i + 1;
+        grp = TG[nx % 6]; page = PG_FM; focus = -1; lcd_fill(0, 0, 240, 240, C_BLACK);
     } else if ((down & (1u << B_ENV)) && IS_FM) {   /* ENV: each operator's envelope */
-        int nx = page == PG_FM && grp >= 2 && (grp & 1) == 0 ? grp + 2 : 2;
+        int nx = page == PG_FM && grp >= 2 && grp <= 8 && (grp & 1) == 0 ? grp + 2 : 2;
         grp = nx > 8 ? 2 : nx; page = PG_FM; focus = -1; lcd_fill(0, 0, 240, 240, C_BLACK);
     } else if ((down & (1u << B_LFO)) && IS_FM) {   /* LFO: the vibrato, on the global page */
         grp = 0; page = PG_FM; focus = -1; lcd_fill(0, 0, 240, 240, C_BLACK);
@@ -3557,7 +3583,7 @@ static void input(void)
         else if (IS_BASS) message = bass_save() == 0 ? "BASS SAVED" : "SAVE FAILED";
         else if (IS_FM) {
             fmst.p[UIF->slot] = fmp; fm_voice_pack(&fmi[0]);
-            if (arow == 1) { acfg.dr[DN_X_SLOT] = fmi[1].slot; acfg.dr[DN_X_LVL] = fmi[1].lvl; acfg.dr[DN_X_MODE] = (uint8_t)(fmi[1].poly | fmi[1].legato << 2); acfg.dr[DN_X_GLIDE] = fmi[1].glide; cfg_save(); }
+            if (arow == 1) { acfg.dr[DN_X_SLOT] = fmi[1].slot; acfg.dr[DN_X_LVL] = fmi[1].lvl; acfg.dr[DN_X_MODE] = (uint8_t)(fmi[1].poly | fmi[1].legato << 2); acfg.dr[DN_X_GLIDE] = fmi[1].glide; acfg.dr[37] = fmi[1].ft; acfg.dr[38] = fmi[1].fcut; acfg.dr[39] = fmi[1].fres; acfg.dr[31] = fmi[1].fdrv; cfg_save(); }
             message = plat_store_save(OBJ_FM, &fmst, sizeof fmst) == 0 ? "FM SAVED" : "SAVE FAILED";
         }
         else if (arow == 2) save_drums();
