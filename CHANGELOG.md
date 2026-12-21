@@ -3,7 +3,7 @@
 Versions follow `MAJOR.MINOR.PATCH`. Each release is a git tag and a GitHub Release with `aftab.fwsc`.
 Work in progress is listed under **Unreleased** until a version is cut.
 
-## Unreleased
+## 1.2.0 - 2026-12-21
 
 ### Changed
 - Holding HOME on the lanes page: the four knobs now are the selected lane's own HOME knobs (instead of staying on LEVEL), and the screen shows them. Letting go goes back to the levels; if you turned a knob, it does not open the lane's page.
