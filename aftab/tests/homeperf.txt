@@ -1,0 +1,38 @@
+wait 600
+tap HOME
+wait 300
+tap HOME
+wait 300
+shot a1.png
+wait 100
+shot a2.png
+press HOME
+wait 500
+shot b1.png
+wait 100
+shot b2.png
+key 2 down
+wait 100
+key 2 up
+spin K1 6
+wait 200
+shot c1.png
+wait 100
+shot c2.png
+release HOME
+wait 300
+shot d1.png
+wait 100
+shot d2.png
+press GLO
+wait 1200
+shot e1.png
+wait 100
+shot e2.png
+release GLO
+wait 300
+tap GLO
+wait 300
+shot f1.png
+wait 100
+shot f2.png

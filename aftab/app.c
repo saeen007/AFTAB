@@ -3142,18 +3142,9 @@ static void input(void)
     if ((down & (1u << B_LFO)) && !IS_FM) {          /* LFO: LFO 1, and each press after the next LFO */
         page = PG_LFO;
     }
-    {                                                   /* HOME: a short press swaps the lanes and the detail; a second held makes the sun */
-        static uint32_t home_t0;
-        static int home_down, home_long;
-        if (down & (1u << B_HOME)) { home_t0 = plat_ms(); home_down = 1; home_long = 0; }
-        if (home_down && (btn & (1u << B_HOME)) && !home_long && plat_ms() - home_t0 >= 1000u) { home_long = 1; page = PG_SUN; }
-        if (home_down && !(btn & (1u << B_HOME))) {
-            if (!home_long) {                           /* from anywhere: the lanes; from the lanes: the detail of the lane;  */
-                if (page == PG_ROWS) { page = PG_HOME; grp = 0; }
-                else page = PG_ROWS;
-            }
-            home_down = 0;
-        }
+    if (down & (1u << B_HOME)) {                        /* HOME: from anywhere the lanes; from the lanes the detail of the lane */
+        if (page == PG_ROWS) { page = PG_HOME; grp = 0; }
+        else page = PG_ROWS;
     }
     if (down & (1u << B_FX))                            /* FX: reverb, delay, chorus, distortion, EQ, round again */
         page = page == PG_REV ? PG_DLY : page == PG_DLY ? PG_CHO : page == PG_CHO ? PG_DIS : page == PG_DIS ? PG_EQ : PG_REV;
@@ -3194,7 +3185,16 @@ static void input(void)
         rec_hold = 0;
     }
     if (down & (1u << B_SEL)) page = page == PG_KEY ? PG_ROWS : PG_KEY;
-    if (down & (1u << B_GLO)) page = page == PG_GLO ? PG_ROWS : PG_GLO;
+    {                                                   /* GLO: a short press opens it or closes it; held for a second it makes the sun */
+        static uint32_t glo_t0;
+        static int glo_down, glo_long;
+        if (down & (1u << B_GLO)) { glo_t0 = plat_ms(); glo_down = 1; glo_long = 0; }
+        if (glo_down && (btn & (1u << B_GLO)) && !glo_long && plat_ms() - glo_t0 >= 1000u) { glo_long = 1; page = PG_SUN; }
+        if (glo_down && !(btn & (1u << B_GLO))) {
+            if (!glo_long) page = page == PG_GLO ? PG_ROWS : PG_GLO;
+            glo_down = 0;
+        }
+    }
     if ((down & (1u << B_OCTDN)) && set.octave > -3) set.octave--;
     if ((down & (1u << B_OCTUP)) && set.octave < 2) set.octave++;
     if (pg0 == PG_FM && page != PG_FM) grp = 0;
