@@ -486,6 +486,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         fxl[i] = dryl[i] + wl; fxr[i] = dryr[i] + wr;
     }
     click_render(fxl, fxr, (int)n);
+    jingle_render(fxl, fxr, (int)n);
     for (uint32_t i = 0; i < n; i++) { pdbus[i] = dbus[i]; prbus[i] = rbus[i]; }
     jp_pn = (int)n;                                     /* the next block's job takes these to the delay and reverb */
     {
@@ -3306,7 +3307,7 @@ void app_ui_init(void)
     static int started;
     lcd_fill(0, 0, 240, 240, C_BLACK);
     redraw = 1;
-    if (!started) { started = 1; intro_on = 1; intro_t0 = plat_ms(); }   /* only the first time: not on every screen restore */
+    if (!started) { started = 1; intro_on = 1; intro_t0 = plat_ms(); jg_go = 1; }   /* only the first time: not on every screen restore */
 }
 
 static void frame_inner(void)

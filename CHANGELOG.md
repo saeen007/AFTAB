@@ -6,6 +6,7 @@ Work in progress is listed under **Unreleased** until a version is cut.
 ## Unreleased
 
 ### Added
+- A startup sound: a warm chord (E major 9th) swells in from detuned saws, with two bells on top, played once at power-up with the sun animation.
 - Perform view on the lanes page (the page HOME takes you to): each lane shows its name, the first bar of its steps with a moving playhead, its level and its mute, with LEVEL A to D on the knobs as before. Hold SAVE and press pad 1 to 4 to mute or unmute lane A to D (while playing it happens on the next bar, and the drone starts or stops). A tap of SAVE by itself still opens the save page, on release. The pads still play notes when SAVE is not held.
 - Step recording switch: hold SEQ and tap REC. It is off at power-up, so pads on the SEQ page just play the sound; with it on they write notes and chords at the cursor, and the drum pads toggle steps. A STEP tag shows in the corner and the SEQ light stays on.
 

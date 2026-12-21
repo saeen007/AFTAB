@@ -228,6 +228,66 @@ static void click_render(float *l, float *r, int n)    /* adds the metronome cli
     }
     ck_off = -1;
 }
+/* the startup sound: a warm chord (E major 9th) swells in from detuned saws, with two bells on top; played once at power-up */
+#define JG_NP 5
+#define JG_NB 2
+static const float JG_PHZ[JG_NP] = {164.81f, 207.65f, 246.94f, 311.13f, 369.99f};     /* E3 G#3 B3 D#4 F#4 */
+static const float JG_DET[4] = {-0.006f, -0.002f, 0.002f, 0.006f};                    /* each note is four saws, a little apart */
+static const float JG_BHZ[JG_NB] = {659.25f, 987.77f};                                /* the bells: E5, then B5 */
+static const uint16_t JG_BMS[JG_NB] = {900, 1300};
+static const float JG_BAMP[JG_NB] = {0.32f, 0.25f};
+#define JG_ATT 0.9f                                    /* seconds to swell in */
+#define JG_TAU 1.4f                                    /* then it falls by 1/e in this many */
+#define JG_PAD 0.22f                                   /* the chord's level */
+static volatile uint8_t jg_go;                         /* the app asks for it once */
+static uint8_t jg_run;
+static uint32_t jg_pos;
+static float jg_pph[JG_NP][4], jg_plp[JG_NP], jg_pe, jg_pd, jg_la;
+static float jg_env[JG_NB], jg_ph[JG_NB], jg_ph2[JG_NB], jg_bd;
+static float jg_sinw(float x) { return fm_sin_pi(x > 3.14159265f ? x - 6.2831853f : x); }
+static void jingle_render(float *l, float *r, int n)
+{
+    if (jg_go) {
+        jg_go = 0; jg_run = 1; jg_pos = 0; jg_pe = 0.0f;
+        for (int v = 0; v < JG_NP; v++) { jg_plp[v] = 0.0f; for (int j = 0; j < 4; j++) jg_pph[v][j] = 0.13f * (float)j; }
+        for (int v = 0; v < JG_NB; v++) { jg_env[v] = 0.0f; jg_ph[v] = jg_ph2[v] = 0.0f; }
+        jg_pd = fm_expf(-1.0f / (JG_TAU * SR)); jg_bd = fm_expf(-1.0f / (0.9f * SR));
+        jg_la = fm_expf(-6.2831853f * 1800.0f / SR);   /* the chord's one-pole low-pass, 1.8 kHz */
+    }
+    if (!jg_run) return;
+    const uint32_t att = (uint32_t)(JG_ATT * SR);
+    for (int i = 0; i < n; i++, jg_pos++) {
+        float acc = 0.0f;
+        if (jg_pos < att) jg_pe = (float)jg_pos / (float)att; else jg_pe *= jg_pd;
+        if (jg_pe > 1e-4f) {
+            float pad = 0.0f;
+            for (int v = 0; v < JG_NP; v++) {
+                float s = 0.0f;
+                for (int j = 0; j < 4; j++) {
+                    float p = jg_pph[v][j] + JG_PHZ[v] * (1.0f + JG_DET[j]) / SR;
+                    if (p >= 1.0f) p -= 1.0f;
+                    jg_pph[v][j] = p;
+                    s += 2.0f * p - 1.0f;
+                }
+                jg_plp[v] = (1.0f - jg_la) * (s * 0.25f) + jg_la * jg_plp[v];
+                pad += jg_plp[v];
+            }
+            acc += JG_PAD * jg_pe * pad;
+        }
+        for (int v = 0; v < JG_NB; v++) {
+            const uint32_t on = (uint32_t)JG_BMS[v] * (uint32_t)(SR / 1000.0f);
+            if (jg_pos == on) { jg_env[v] = 1.0f; jg_ph[v] = jg_ph2[v] = 0.0f; }
+            if (jg_env[v] < 1e-4f) continue;
+            const float e = jg_env[v], at = fm_minf(1.0f, (float)(jg_pos - on) * (1.0f / (0.004f * SR)));
+            acc += JG_BAMP[v] * e * at * (jg_sinw(jg_ph[v]) + 0.35f * e * e * jg_sinw(jg_ph2[v]));      /* a bell: a high partial that dies faster */
+            jg_ph[v] += 6.2831853f * JG_BHZ[v] / SR; if (jg_ph[v] > 6.2831853f) jg_ph[v] -= 6.2831853f;
+            jg_ph2[v] += 6.2831853f * JG_BHZ[v] * 2.76f / SR; if (jg_ph2[v] > 6.2831853f) jg_ph2[v] -= 6.2831853f;
+            jg_env[v] *= jg_bd;
+        }
+        l[i] += acc; r[i] += acc;
+    }
+    if (jg_pos > (uint32_t)(4.8f * SR)) jg_run = 0;
+}
 static void seq_tick(void)                             /* a MIDI clock tick (24 to a beat, 6 to a step) */
 {
     if (ci_on && ++ci_tk % 24u == 0) ci_beat(0);

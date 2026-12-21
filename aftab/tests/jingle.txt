@@ -1,0 +1,3 @@
+wav jingle.wav
+wait 5200
+wavstop
