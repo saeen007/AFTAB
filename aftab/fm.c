@@ -72,7 +72,7 @@ static void fm_voice_unpack(FmI *f)
     else { fm_poly = 1; fm_legato = 0; fm_glide = 0; }      /* a store from before: the old way, four voices */
 }
 
-static float fm_ta(int v) { float x = (float)v / 100.0f; return 0.001f + x * x * x * 4.0f; }
+static float fm_ta(int v) { float x = (float)v / 100.0f; return 0.003f + x * x * x * 4.0f; }
 static float fm_td(int v) { float x = (float)v / 100.0f; return 0.01f + x * x * 6.0f; }
 
 static void fm_apply(FmI *f)                               /* the screen's settings into what the voices use */
@@ -176,8 +176,9 @@ static void fm_start_v(FmI *f, FmV *v, int note, float hz, float start, int uni)
 {
     v->note = note; v->gate = 1; v->age = ++fm_age;
     v->hz = hz; v->ghz = start;
-    for (int o = 0; o < 4; o++) { v->st[o] = 1; v->ph[o] = uni ? 0.25f * (float)uni : 0.0f; }
-    v->z = 0.0f;
+    const int live = fm_voice_on(f, v);                  /* still sounding (a repeated or stolen note): its phase and feedback carry on, or the wave would jump */
+    for (int o = 0; o < 4; o++) { v->st[o] = 1; if (!live) v->ph[o] = uni ? 0.25f * (float)uni : 0.0f; }
+    if (!live) v->z = 0.0f;
 }
 static void fm_mono_note(FmI *f, int note, int keep)            /* MONO: voice 1; UNISON: all four, a little apart. keep: the same notes carry on (LEGATO) */
 {
