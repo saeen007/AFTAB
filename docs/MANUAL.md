@@ -79,9 +79,9 @@ The drone is not sequenced; REC on it shows "DRONE IS NOT SEQUENCED".
 KICK, SNR, CLP, CH, OH, LT, MT, HT, RIM, COW, CRSH. Knobs: DECAY, TONE, LEVEL, FX. The HOME page follows the drum you last played.
 
 ## Sequencer
-SEQ pages: STEP / NOTE / CLR NOTE / FLAG; SWING / LENGTH / RANDOM / PATTERN; ALL PAT / BAR; and, on the melodic lanes, STEP / LENGTH / ACCENT. **Note length:** to make a sustained note while step entering, put a note on a step, press SELECT to the last page, and turn LENGTH: DEF is the usual short note, then 1, 2, 3 ... steps, up to the whole pattern. Longer than 15 steps is saved as a tie with an end mark on the step where it stops (the same as a note held while recording). The note stops early if another note comes first. The piano roll shows the length. The piano roll shows the lane's notes. Held-note lengths are quantised. Lane C is skipped when it is the drone.
+SEQ pages: 1 STEP / NOTE / CLR NOTE / GATE (drums: STEP / SOUND / CLR NOTE / HIT); 2 SWING / LENGTH / FLAG / PATTERN; 3 ALL PAT / BAR / METRO / RANDOM. **Note length (GATE, page 1):** to make a sustained note while step entering, put a note on a step and turn GATE: DEF is the usual short note, then 1, 2, 3 ... steps, up to the whole pattern. Longer than 15 steps is saved as a tie with an end mark on the step where it stops (the same as a note held while recording). The note stops early if another note comes first. FLAG (page 2) sets the step's accent or tie. LENGTH on page 2 is the length of the pattern. The piano roll shows the length. The piano roll shows the lane's notes. Held-note lengths are quantised. Lane C is skipped when it is the drone.
 
-RANDOM (page 2) fills the lane's pattern with a random one. Mute a lane from the lanes page (hold HOME and press F, G, A or B).
+RANDOM (page 3) fills the lane's pattern with a random one. Mute a lane from the lanes page (hold HOME and press F, G, A or B).
 
 ## Arpeggiator
 Rate, gate, octaves, chance, key, scale and chord.

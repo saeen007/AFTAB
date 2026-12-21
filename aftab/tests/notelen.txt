@@ -39,60 +39,60 @@ spin K2 1
 wait 20
 spin K2 1
 wait 20
-spin SELECT 1
-wait 50
+spin SELECT -1
+wait 100
+spin K4 1
+wait 20
+spin K4 1
+wait 20
+spin K4 1
+wait 20
+spin K4 1
+wait 20
+shot ln4.png
+shot ln4.png
+spin K4 1
+wait 20
+spin K4 1
+wait 20
+spin K4 1
+wait 20
+spin K4 1
+wait 20
+spin K4 1
+wait 20
+spin K4 1
+wait 20
+spin K4 1
+wait 20
+spin K4 1
+wait 20
+spin K4 1
+wait 20
+spin K4 1
+wait 20
+spin K4 1
+wait 20
+spin K4 1
+wait 20
+spin K4 1
+wait 20
+spin K4 1
+wait 20
+spin K4 1
+wait 20
+spin K4 1
+wait 20
+shot ln20.png
+shot ln20.png
 spin SELECT 1
 wait 100
-shot ln0.png
-shot ln0.png
-spin K2 1
-wait 20
-spin K2 1
-wait 20
-spin K2 1
-wait 20
-spin K2 1
-wait 20
-shot ln4.png
-shot ln4.png
-spin K2 1
-wait 20
-spin K2 1
-wait 20
-spin K2 1
-wait 20
-spin K2 1
-wait 20
-spin K2 1
-wait 20
-spin K2 1
-wait 20
-spin K2 1
-wait 20
-spin K2 1
-wait 20
-spin K2 1
-wait 20
-spin K2 1
-wait 20
-spin K2 1
-wait 20
-spin K2 1
-wait 20
-spin K2 1
-wait 20
-spin K2 1
-wait 20
-spin K2 1
-wait 20
-spin K2 1
-wait 20
-shot ln20.png
-shot ln20.png
 spin K3 1
 wait 50
-shot ln20a.png
-shot ln20a.png
+shot fl.png
+shot fl.png
+spin SELECT -1
+wait 100
 wav ln.wav
 tap PLAY
 wait 8500

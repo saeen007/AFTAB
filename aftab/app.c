@@ -1729,7 +1729,7 @@ static void draw_wave(int playing_now)
 /* ---- effects pages: SELECT turns to the next group of four, ALGO changes the type ---- */
 static int grp_lit(void) { return grp; }
 static char name_at(const char *s, int i) { for (int j = 0; j <= i; j++) if (!s[j]) return ' '; return s[i]; }       /* a name's letter i (a short one is read no further than its end) */
-static int page_ngrp(void) { return page == PG_SONG ? 2 : page == PG_BASS ? 4 : page == PG_DRN ? 4 : page == PG_FM ? 10 : page == PG_OSC ? 1 : page == PG_ENV ? 2 : page == PG_LFO ? 2 : page == PG_DRM ? NDRUM : page == PG_SEQ ? (arow == 2 ? 3 : 4) : page == PG_ARP ? 3 : page == PG_GLO ? 4 : page == PG_REV || page == PG_CHO || page == PG_DIS || page == PG_EQ ? 2 : 1; }
+static int page_ngrp(void) { return page == PG_SONG ? 2 : page == PG_BASS ? 4 : page == PG_DRN ? 4 : page == PG_FM ? 10 : page == PG_OSC ? 1 : page == PG_ENV ? 2 : page == PG_LFO ? 2 : page == PG_DRM ? NDRUM : page == PG_SEQ ? 3 : page == PG_ARP ? 3 : page == PG_GLO ? 4 : page == PG_REV || page == PG_CHO || page == PG_DIS || page == PG_EQ ? 2 : 1; }
 static int page_ntype(void) { return page == PG_FM ? 8 : page == PG_ARP ? ARP_N : page == PG_REV ? 3 : page == PG_DLY ? 4 : page == PG_CHO ? 2 : page == PG_DIS ? 5 : page == PG_EQ ? 2 : page == PG_FILT ? FT_N : page == PG_DRM ? NKIT : 1; }
 /* the send the REV and DLY pages edit: the lane being edited's own (the synth, the FM, the drums) */
 static uint8_t *rev_send(void) { return IS_DR ? &dn_p[DN_RV] : arow == 2 ? &drm.lvl[1] : IS_FM ? &fmp.rv : IS_BASS ? &bp.rv : &rowset[srow].rv[4]; }
@@ -2574,17 +2574,9 @@ static void seq_cells(void)
 {
     char t[4][8];
     int on, acc, fl;
-    if (grp == 3 && arow == 2) grp = 0;                  /* the drums have no note length */
     seq_cell_val(sq_curs, &on, &acc);
     cells_begin();
-    if (grp == 3) {                                      /* NOTE LENGTH: how long the note on this step sounds, in steps */
-        const int has = sq_cnt(arow, sq_curs) > 0;
-        num(sq_curs + 1, t[0]);
-        cell(0, "STEP", sq_curs * 100 / 63, t[0]);
-        if (has) sq_len_str(arow, sq_curs, t[1]); else { t[1][0] = '-'; t[1][1] = 0; }
-        cell(1, "LENGTH", has ? sq_len_idx(arow, sq_curs) * 100 / SQLEN(arow) : 0, t[1]);
-        switch_cell(2, "ACCENT", sqm(arow)->f[sq_curs] & 1, sqm(arow)->f[sq_curs] & 1 ? "ON" : "OFF");
-    } else if (grp == 0) {
+    if (grp == 0) {
         num(sq_curs + 1, t[0]);
         if (arow == 2) {
             cell(0, "STEP", sq_curs * 100 / 63, t[0]);
@@ -2592,20 +2584,20 @@ static void seq_cells(void)
             button_cell(2, "CLR NOTE", 0);
             cell(3, "HIT", on ? acc ? 100 : 60 : 0, on ? acc ? "ACC" : "ON" : "OFF");
         } else {
-            fl = sqm(arow)->f[sq_curs] & 3;
             note_name(sq_top(arow, sq_curs), t[1]);
             if (sq_cnt(arow, sq_curs) > 1) { t[1][0] = 'x'; t[1][1] = (char)('0' + sq_cnt(arow, sq_curs)); t[1][2] = 0; }   /* a chord: its size */
             cell(0, "STEP", sq_curs * 100 / 63, t[0]);
             cell(1, sq_cnt(arow, sq_curs) > 1 ? "CHORD" : "NOTE", sq_top(arow, sq_curs) * 100 / 127, t[1]);
             button_cell(2, "CLR NOTE", 0);
-            cell(3, "FLAG", fl * 33, fl == 0 ? "-" : fl == 1 ? "ACC" : fl == 2 ? "TIE" : "A+T");
+            if (sq_cnt(arow, sq_curs)) sq_len_str(arow, sq_curs, t[3]); else { t[3][0] = '-'; t[3][1] = 0; }
+            cell(3, "GATE", sq_cnt(arow, sq_curs) ? sq_len_idx(arow, sq_curs) * 100 / SQLEN(arow) : 0, t[3]);      /* how many steps the note sounds */
         }
     } else if (grp == 1) {
         int bpm = (int)(bpm_now() + 0.5f);
         num(bpm, t[0]); num(SQSW, t[1]); cat(t[1], "%"); num(SQLEN(arow), t[2]);
         cell(0, "SWING", SQSW, t[1]);
         cell(1, "LENGTH", (SQLEN(arow) - 1) * 100 / 63, t[2]);
-        button_cell(2, "RANDOM", 1);
+        if (arow != 2) { fl = sqm(arow)->f[sq_curs] & 3; cell(2, "FLAG", fl * 33, fl == 0 ? "-" : fl == 1 ? "ACC" : fl == 2 ? "TIE" : "A+T"); }   /* the step's flag: accent, tie */
         num(SQCUR(arow) + 1, t[3]);
         cell(3, "PATTERN", SQCUR(arow) * 100 / 15, t[3]);
     } else {                             /* one pattern for every lane together */
@@ -2615,6 +2607,7 @@ static void seq_cells(void)
         cell(0, "ALL PAT", sq_all * 100 / 15, t[0]);
         cell(1, "BAR", sq_curs / 16 * 100 / 3, t[1]);
         switch_cell(2, "METRO", sq_metro, sq_metro ? "ON" : "OFF");
+        button_cell(3, "RANDOM", 1);
     }
     cells_end();
 }
@@ -2666,13 +2659,7 @@ static void seq_turn(int k, int d)
     int s = d > 0 ? 1 : -1;
     sq_clamp();
     const int L = SQLEN(arow);
-    if (grp == 3 && arow == 2) grp = 0;
-    if (grp == 3) {
-        if (k == 0) sq_curs = sq_curs + d < 0 ? 0 : sq_curs + d >= L ? L - 1 : sq_curs + d;
-        else if (sq_cnt(arow, sq_curs) == 0) message = "NO NOTE ON THIS STEP";
-        else if (k == 1) { sq_set_len(arow, sq_curs, sq_len_idx(arow, sq_curs) + s); redraw = 1; }
-        else if (k == 2) sqm(arow)->f[sq_curs] = (uint8_t)((sqm(arow)->f[sq_curs] & ~1) | (s > 0 ? 1 : 0));
-    } else if (grp == 0) {
+    if (grp == 0) {
         if (k == 0) sq_curs = sq_curs + d < 0 ? 0 : sq_curs + d >= L ? L - 1 : sq_curs + d;
         else if (k == 1) {
             if (arow == 2) { int l = sq_lane + s; sq_lane = l < 0 ? 0 : l >= NDRUM ? NDRUM - 1 : l; push_row(2, 1, sq_lane); }
@@ -2698,15 +2685,13 @@ static void seq_turn(int k, int d)
                 v = v < 0 ? 0 : v > 2 ? 2 : v;
                 sq_dput(sq_lane, sq_curs, v > 0, v == 2);
                 if (v) push_row(2, 1, sq_lane);
-            } else {
-                int f = (sqm(arow)->f[sq_curs] & 3) + s;
-                sqm(arow)->f[sq_curs] = (uint8_t)((sqm(arow)->f[sq_curs] & ~3) | (f < 0 ? 0 : f > 3 ? 3 : f));
-            }
+            } else if (sq_cnt(arow, sq_curs) == 0) message = "NO NOTE ON THIS STEP";
+            else { sq_set_len(arow, sq_curs, sq_len_idx(arow, sq_curs) + s); redraw = 1; }        /* GATE: how many steps the note sounds */
         }
     } else if (grp == 1) {
         if (k == 0) knob(&SQSW, d);
         else if (k == 1) { int l = SQLEN(arow) + d; SQLEN(arow) = (uint8_t)(l < 1 ? 1 : l > SQ_STEPS ? SQ_STEPS : l); sq_clamp(); }
-        else if (k == 2) { pb_k = 2; pb_t = plat_ms(); seq_random(); message = "RANDOM"; }
+        else if (k == 2) { if (arow != 2) { int f = (sqm(arow)->f[sq_curs] & 3) + s; sqm(arow)->f[sq_curs] = (uint8_t)((sqm(arow)->f[sq_curs] & ~3) | (f < 0 ? 0 : f > 3 ? 3 : f)); } }     /* FLAG: accent, tie */
         else { int p = SQCUR(arow) + s; SQCUR(arow) = (uint8_t)(p < 0 ? 0 : p >= SQ_NPAT ? SQ_NPAT - 1 : p); sq_clamp(); }
     } else {
         if (k == 0) {                                   /* every lane to the same pattern */
@@ -2722,6 +2707,7 @@ static void seq_turn(int k, int d)
             sq_curs = b * 16 + sq_curs % 16;
             sq_clamp();
         } else if (k == 2) sq_metro = (uint8_t)(d > 0 ? 1 : 0);        /* the metronome: turn right for on, left for off */
+        else { pb_k = 3; pb_t = plat_ms(); seq_random(); message = "RANDOM"; }
     }
 }
 static float rec_q0[NKEYS];                            /* where each recorded key went down (quarters of a step) */
