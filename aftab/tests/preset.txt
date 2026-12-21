@@ -1,4 +1,6 @@
 wait 4500
+tap HOME
+wait 100
 spin K1 5
 wait 80
 tap SAVE

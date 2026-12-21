@@ -28,6 +28,9 @@ spin K3 1
 wait 80
 shot lfo_noise.png
 tap HOME
+wait 100
+tap HOME
+wait 100
 tap SAVE
 wait 200
 tap SAVE
