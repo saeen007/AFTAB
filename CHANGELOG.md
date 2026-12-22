@@ -6,6 +6,7 @@ Work in progress is listed under **Unreleased** until a version is cut.
 ## 1.7.0 - 2026-12-23
 
 ### Added
+- Three more bass models: PLUCK (a saw that dulls as the note dies), HOOVER (three saws, the pitch settling down) and SUPERSAW (five saws spread around the note), with 6 new sounds (38 now): PLUCK, PLUCKSUB, HOOVER, HOOVERLO, SUPERSAW, SAWWALL. Libraries saved before keep their sounds and get the new ones added.
 - Four more live effects on the black keys while HOME is held: gater (D#4, chops the mix in sixteenths), pump (A#4, a beat-synced duck), riser (C#5, a high-pass and noise sweep that climbs while held) and lo-fi (F#5, sample-rate and bit crush). The gater and pump follow the tempo.
 - Three more: note repeat (F#4, the last notes and drums again every half step while the sequencer runs), stutter (G#4, loops the last 32nd of the mix) and tape stop (D#5, the mix slows to a halt in half a second). Stutter and tape stop share a 12.8 KB buffer and play in mono while on.
 

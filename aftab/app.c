@@ -1515,6 +1515,7 @@ static void gfx_env(void)
     cv_blit(0, 26);
 }
 
+static const char *bp_nm(void) { static char b[9]; for (int i = 0; i < 8; i++) b[i] = bp.name[i]; b[8] = 0; return b; }      /* the bass sound's name: eight letters fill it, with no end mark of its own */
 static void gfx_bass(void)                              /* the bass: the filter's envelope (page 1), or the amp's (page 2) */
 {
     static const char *const ST[4] = {"A", "D", "S", "R"};
@@ -1583,12 +1584,15 @@ static void gfx_bass(void)                              /* the bass: the filter'
             else if (md == 6) { const float sl = f * (1.0f + wv * 6.0f * 0.65f); v = 2.0f * (sl - (float)(int)sl) - 1.0f; }
             else if (md == 7) { const float fa = 0.05f + wv * 7.0f; v = fm_sinf(fa * fm_sinf(6.2831853f * f)) / (fa < 1.0f ? fa : 1.0f); }
             else if (md == 8) v = f < 0.5f - 0.45f * wv * 0.5f ? 1.0f : -1.0f;
+            else if (md == 9) { const float c = 0.02f + (0.05f + 0.9f * wv) * (1.0f - (float)x / 240.0f); v = (2.0f * f - 1.0f) * c * 2.5f + fm_sinf(6.2831853f * f) * (1.0f - c) * 0.8f; v *= 1.0f - 0.5f * (float)x / 240.0f; }
+            else if (md == 10) { const float d = 0.002f + 0.03f * wv, a = ph * (1.0f + 5.0f * d), b = ph * (1.0f - 6.5f * d); v = ((f + (a - (float)(int)a) + (b - (float)(int)b)) - 1.5f) * 0.7f; }
+            else if (md == 11) { float sm = f; const float d = 0.001f + 0.02f * wv; for (int q = 0; q < 4; q++) { const float p = ph * (1.0f + (q == 0 ? -d : q == 1 ? -0.4f * d : q == 2 ? 0.4f * d : d) * 10.0f); sm += p - (float)(int)p; } v = (sm - 2.5f) * 0.4f; }
             else v = fm_sinf(6.2831853f * (f + wv * 6.0f * 0.15915f * fm_sinf(6.2831853f * f)));
             const int y = 58 - (int)(v * 44.0f);
             if (x) thick(x - 1, last, x, y, ORG);
             last = y;
         }
-        cv_text(4, base + 6, &FONT_XS, md == 0 ? "A SAW THAT TURNS INTO A SQUARE" : md == 1 ? "A SINE, SOFTLY CLIPPED" : md == 2 ? "TWO SAWS AND A TRIANGLE" : md == 3 ? "TWO SAWS BEATING AGAINST EACH OTHER" : md == 4 ? "A SINE BENT BY A SINE" : md == 5 ? "A SINE THAT FALLS IN PITCH" : md == 6 ? "A SAW RESTARTED BY A MASTER" : md == 7 ? "A SINE FOLDED OVER ITSELF" : "A PULSE WITH A SWINGING WIDTH", C_GRAY);
+        cv_text(4, base + 6, &FONT_XS, md == 0 ? "A SAW THAT TURNS INTO A SQUARE" : md == 1 ? "A SINE, SOFTLY CLIPPED" : md == 2 ? "TWO SAWS AND A TRIANGLE" : md == 3 ? "TWO SAWS BEATING AGAINST EACH OTHER" : md == 4 ? "A SINE BENT BY A SINE" : md == 5 ? "A SINE THAT FALLS IN PITCH" : md == 6 ? "A SAW RESTARTED BY A MASTER" : md == 7 ? "A SINE FOLDED OVER ITSELF" : md == 9 ? "A SAW THAT DULLS AS THE NOTE DIES" : md == 10 ? "THREE SAWS, THE PITCH SETTLING DOWN" : md == 11 ? "FIVE SAWS SPREAD AROUND THE NOTE" : "A PULSE WITH A SWINGING WIDTH", C_GRAY);
     } else {                                            /* the motion: the cutoff wobbling with the tempo */
         const float cyc = BSW ? BS_WOB[BSW] * 4.0f : 0.0f, amp = (float)bp.wdep / 100.0f * 40.0f;
         int last = 58;
@@ -2389,7 +2393,7 @@ static void gfx_rows(void)
         if (r == 0) trim_name(&APRE(banks[0].cur), nm);
         else if (r == 2) { nm[0] = 0; cat(nm, KITN[drm.kit]); cat(nm, " KIT"); }
         else if (r == 1 && !lane_c_fm) { nm[0] = 0; cat(nm, "DRONE"); }
-        else { nm[0] = 0; cat(nm, r == 1 ? fmi[1].p.name : bp.name); }
+        else { nm[0] = 0; cat(nm, r == 1 ? fmi[1].p.name : bp_nm()); }
         cv_text(34, y + 2, &FONT_B, nm, mu ? C_DIM : C_WHITE);
         if (r == 1 && !lane_c_fm) {
             cv_text(34, y + 17, &FONT_XS, dn_on ? "SOUNDING" : "OFF", dn_on ? C_HI : C_DIM);
@@ -3314,7 +3318,7 @@ static void draw_page(void)
     case PG_BASS:
         cv_begin(240, 24, C_BLACK);
         cv_text(10, 2, &FONT_B, "BASS", C_WHITE);
-        cv_text(58, 2, &FONT_B, bp.name, C_HI);
+        cv_text(58, 2, &FONT_B, bp_nm(), C_HI);
         cv_text(150, 2, &FONT_B, grp == 1 ? "FLT" : grp == 3 ? "AMP" : grp == 2 ? "FEEL" : grp == 4 ? "MOTION" : "OSC", C_WHITE);
         grp_dots();
         cv_blit(0, 0);
