@@ -1462,7 +1462,7 @@ static void gfx_bass(void)                              /* the bass: the filter'
     } else if (grp == 0) {                              /* the oscillator: one trace of the model's wave (the reese's two saws drawn pulling apart) */
         const int md = BSMOD;
         const float wv = (float)bp.wave / 100.0f, ncyc = md == 3 ? 9.0f : 3.0f, h = 1.0f + 5.0f * wv, det = 1.0f + (3.0f + wv * 40.0f) * 0.0058f * 0.1f * 8.0f;
-        int last = 58;
+        int last = 58; float cp = 0.0f;
         cv_rect(0, 58, 240, 1, C_LINE);
         for (int x = 0; x < 240; x++) {
             const float ph = (float)x / 240.0f * ncyc, f = ph - (float)(int)ph;
@@ -1471,12 +1471,16 @@ static void gfx_bass(void)                              /* the bass: the filter'
             else if (md == 1) v = fm_tanhf(fm_sinf(6.2831853f * f) * h) / fm_tanhf(h);
             else if (md == 2) v = (2.0f * f - 1.0f) * (1.0f - wv) + (4.0f * (f < 0.5f ? 0.5f - f : f - 0.5f) - 1.0f) * wv;
             else if (md == 3) { const float p1 = ph * det, p2 = ph / det; v = ((p1 - (float)(int)p1) + (p2 - (float)(int)p2)) - 1.0f; }
+            else if (md == 5) { cp += (3.0f / 240.0f) * fm_exp2f(wv * 2.0f * fm_expf(-(float)x / 60.0f)); v = fm_sinf(6.2831853f * (cp - (float)(int)cp)); }
+            else if (md == 6) { const float sl = f * (1.0f + wv * 6.0f * 0.65f); v = 2.0f * (sl - (float)(int)sl) - 1.0f; }
+            else if (md == 7) { const float fa = 0.05f + wv * 7.0f; v = fm_sinf(fa * fm_sinf(6.2831853f * f)) / (fa < 1.0f ? fa : 1.0f); }
+            else if (md == 8) v = f < 0.5f - 0.45f * wv * 0.5f ? 1.0f : -1.0f;
             else v = fm_sinf(6.2831853f * (f + wv * 6.0f * 0.15915f * fm_sinf(6.2831853f * f)));
             const int y = 58 - (int)(v * 44.0f);
             if (x) thick(x - 1, last, x, y, ORG);
             last = y;
         }
-        cv_text(4, base + 6, &FONT_XS, md == 0 ? "A SAW THAT TURNS INTO A SQUARE" : md == 1 ? "A SINE, SOFTLY CLIPPED" : md == 2 ? "TWO SAWS AND A TRIANGLE" : md == 3 ? "TWO SAWS BEATING AGAINST EACH OTHER" : "A SINE BENT BY A SINE", C_GRAY);
+        cv_text(4, base + 6, &FONT_XS, md == 0 ? "A SAW THAT TURNS INTO A SQUARE" : md == 1 ? "A SINE, SOFTLY CLIPPED" : md == 2 ? "TWO SAWS AND A TRIANGLE" : md == 3 ? "TWO SAWS BEATING AGAINST EACH OTHER" : md == 4 ? "A SINE BENT BY A SINE" : md == 5 ? "A SINE THAT FALLS IN PITCH" : md == 6 ? "A SAW RESTARTED BY A MASTER" : md == 7 ? "A SINE FOLDED OVER ITSELF" : "A PULSE WITH A SWINGING WIDTH", C_GRAY);
     } else {                                            /* the motion: the cutoff wobbling with the tempo */
         const float cyc = BSW ? BS_WOB[BSW] * 4.0f : 0.0f, amp = (float)bp.wdep / 100.0f * 40.0f;
         int last = 58;

@@ -6,8 +6,8 @@ Work in progress is listed under **Unreleased** until a version is cut.
 ## 1.5.0 - 2026-12-22
 
 ### Added
-- Bass models: ANALOG (as before), SUB, WARM, REESE and FM 2OP. Turn ALGO on the bass lane, or use the new OSC page (the first page of EDIT; filter, amp and feel follow): MODEL and the model's own tone knob (WAVE, HARM, TRIANGLE, DETUNE, INDEX), with a picture of the wave. The title of the bass HOME page shows the model.
-- 8 new bass sounds (24 now): SINESUB, SUBHARM, WARMTRI, REESE, DNBREESE, WOBBLE, FMBASS, FMPLUCK. Your saved bass sounds are kept; the new ones are added after them. Songs store the model.
+- Bass models: ANALOG (as before), SUB, WARM, REESE, FM 2OP, 808 (a sine with a falling pitch), SYNC (hard-synced saw), FOLD (a folded sine) and PWM (a pulse with a swinging width). Turn ALGO on the bass lane, or use the new OSC page (the first page of EDIT; filter, amp and feel follow): MODEL and the model's own tone knob (WAVE, HARM, TRIANGLE, DETUNE, INDEX, DROP, SYNC, FOLD, WIDTH), with a picture of the wave. The title of the bass HOME page shows the model.
+- 16 new bass sounds (32 now): SINESUB, SUBHARM, WARMTRI, REESE, DNBREESE, WOBBLE, FMBASS, FMPLUCK, 808BOOM, 808LONG, SYNCBITE, SYNCSWEP, FOLDSUB, FOLDBITE, PWMBASS, PWMWARM. Your saved bass sounds are kept; the new ones are added after them. Songs store the model.
 
 ## 1.4.1 - 2026-12-22
 
