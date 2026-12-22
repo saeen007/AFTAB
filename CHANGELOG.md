@@ -7,6 +7,7 @@ Work in progress is listed under **Unreleased** until a version is cut.
 
 ### Changed
 - Bass EDIT now steps OSC, FILTER (envelope), FEEL. The amp envelope is on ENV and the motion page on LFO SELECT stays within the group, like the other lanes: OSC, FILTER and FEEL after EDIT; the amp and motion pages stand alone.
+- Bass OSC page now also has CUTOFF and RESO (the HOME screen is unchanged).
 
 ### Added
 - Bass models: ANALOG (as before), SUB, WARM, REESE, FM 2OP, 808 (a sine with a falling pitch), SYNC (hard-synced saw), FOLD (a folded sine) and PWM (a pulse with a swinging width). Turn ALGO on the bass lane, or use the new OSC page (the first page of EDIT; filter, amp and feel follow): MODEL and the model's own tone knob (WAVE, HARM, TRIANGLE, DETUNE, INDEX, DROP, SYNC, FOLD, WIDTH), with a picture of the wave. The title of the bass HOME page shows the model.

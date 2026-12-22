@@ -3206,6 +3206,7 @@ static void draw_page(void)
         if (grp == 0) {
             pct(bp.wave, t[1]);
             pick_cell(0, "MODEL", BSMOD, BS_NMOD - 1, BS_MODN[BSMOD]); cell(1, BS_TONEN[BSMOD], bp.wave, t[1]);
+            hz_txt(bs_cut_hz(bp.cut), t[2]); pct(bp.res, t[3]); cell(2, "CUTOFF", bp.cut, t[2]); cell(3, "RESO", bp.res, t[3]);
         } else if (grp == 1) {
             sgn((int)bp.eamt * 2 - 100, "%", t[0]); fmt_time(bs_tf(bp.fdec), t[1]); pct(bp.ktrk, t[2]); pct(bp.click, t[3]);
             cell(0, "ENV AMT", bp.eamt, t[0]); cell(1, "DECAY", bp.fdec, t[1]); cell(2, "KEYTRK", bp.ktrk, t[2]); cell(3, "CLICK", bp.click, t[3]);
@@ -3286,7 +3287,7 @@ static void turn(int k, int d)
         }
         break;
     case PG_BASS:
-        if (grp == 0) { if (k == 0) { int m = BSMOD + (d > 0 ? 1 : -1); m = m < 0 ? 0 : m >= BS_NMOD ? BS_NMOD - 1 : m; bp.wob = (uint8_t)((bp.wob & 7) | (m << 3)); } else if (k == 1) knob(&bp.wave, d); }
+        if (grp == 0) { if (k == 0) { int m = BSMOD + (d > 0 ? 1 : -1); m = m < 0 ? 0 : m >= BS_NMOD ? BS_NMOD - 1 : m; bp.wob = (uint8_t)((bp.wob & 7) | (m << 3)); } else if (k == 1) knob(&bp.wave, d); else if (k == 2) knob(&bp.cut, d); else knob(&bp.res, d); }
         else if (grp == 1) { uint8_t *e[4] = {&bp.eamt, &bp.fdec, &bp.ktrk, &bp.click}; knob(e[k], d); }
         else if (grp == 2) { if (k == 2) pick(&bp.oct, d, 2); else { uint8_t *e[4] = {&bp.duck, &bp.dtime, 0, &bp.tape}; knob(e[k], d); } }
         else if (grp == 4) { if (k == 1) pick(&bp.slide, d, 1); else if (k == 2) { int w = BSW + (d > 0 ? 1 : -1); w = w < 0 ? 0 : w > 4 ? 4 : w; bp.wob = (uint8_t)((bp.wob & ~7) | w); } else knob(k == 0 ? &bp.gl : &bp.wdep, d); }
