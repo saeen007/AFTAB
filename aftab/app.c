@@ -760,7 +760,7 @@ void app_init(void)
         for (int d = 0; d < NDRUM; d++)
             for (int i = 0; i < 4; i++) drm.p[k][d][i] = banks[0].dp[k][d][i];
     rowset[0] = APRE(banks[0].cur).s;
-    seq_load();
+    seq_clean();
     fm_init();
     bass_init();
     song_init();
@@ -821,25 +821,112 @@ static void lane_c_switch(int fm)                       /* lane C: the second FM
 #define SG_N 8
 #define SG_MAGIC 0x534F4E32u
 typedef struct { uint32_t magic; uint8_t used, bpm, swing, pre, bslot, fslot, kit, lcm, dron; uint8_t cur[4], lvl[4], mute[4], dlvl[3]; char name[8]; } SongHd;
-typedef struct { SongHd h; Set snd; BassP bass; FmPatch fm; uint8_t dk[NDRUM][4]; SqM pm[3]; SqD pd; } SongF;     /* a song as one store object */
-_Static_assert(sizeof(SongF) <= PLAT_STORE_MAX, "a song must fit one store object");
-static SongF sgf PLAT_POOL;                             /* the song being written or read */
+typedef struct { SongHd h; Set snd; BassP bass; FmPatch fm; uint8_t dk[NDRUM][4]; } SongF;     /* a song: this, then the patterns it uses, packed */
+typedef struct { SongHd h; Set snd; BassP bass; FmPatch fm; uint8_t dk[NDRUM][4]; SqM pm[3]; SqD pd; } SongOld;   /* the first songs: one pattern a lane, fixed size */
+#define SG_MAGIC3 0x534F4E33u
+_Static_assert(sizeof(SongOld) <= PLAT_STORE_MAX && sizeof(SongF) + 64 < PLAT_STORE_MAX, "a song must fit one store object");
+static union { SongF f; SongOld o; uint8_t b[PLAT_STORE_MAX]; } sgu PLAT_POOL;     /* the song being written or read */
+#define sgf (sgu.f)
 static struct { uint8_t used, bpm; char name[8]; } sg_ix[SG_N];     /* what each slot holds, for the screen */
 static uint8_t sg_sel, sg_pos;
 static char sg_nm[8];
 static int sq_ok_m(const SqM *m) { if (m->len < 1 || m->len > SQ_STEPS) return 0; for (int s = 0; s < SQ_STEPS; s++) for (int j = 0; j < SQ_POLY; j++) if (m->n[s][j] > 127) return 0; return 1; }
-static int song_ok(const SongF *f)
+static int song_ok(const SongF *f, int old)
 {
     const SongHd *s = &f->h;
-    if (s->magic != SG_MAGIC || s->used != 1) return 0;
+    if (s->magic != (old ? SG_MAGIC : SG_MAGIC3) || s->used != 1) return 0;
     if (s->bpm < 40 || s->bpm > 240 || s->swing > 100 || s->pre >= NPRE || s->bslot >= BS_NP || s->fslot >= FM_NSLOT || s->kit >= NKIT || s->lcm > 1 || s->dron > 1) return 0;
     for (int r = 0; r < 4; r++) if (s->cur[r] >= SQ_NPAT || s->lvl[r] > 100 || s->mute[r] > 1) return 0;
     for (int j = 0; j < 3; j++) if (s->dlvl[j] > 100) return 0;
     for (int j = 0; j < 8; j++) if ((uint8_t)s->name[j] > 126) return 0;
     if (!set_ok(&f->snd) || !bass_p_ok(&f->bass) || !fm_patch_ok(&f->fm)) return 0;
     for (int d = 0; d < NDRUM; d++) for (int i = 0; i < 4; i++) if (f->dk[d][i] > 100) return 0;
-    for (int i = 0; i < 3; i++) if (!sq_ok_m(&f->pm[i])) return 0;
-    return f->pd.len >= 1 && f->pd.len <= SQ_STEPS;
+    if (old) { const SongOld *o = (const SongOld *)f; for (int i = 0; i < 3; i++) if (!sq_ok_m(&o->pm[i])) return 0; return o->pd.len >= 1 && o->pd.len <= SQ_STEPS; }
+    return 1;
+}
+
+/* the patterns a song uses, packed: per synth lane (A, B, C) a count, then for each pattern its number, length, the steps it reaches (a step is one
+ * byte: the notes in it and whether it has flags, then the notes, then the flags); then the drums the same way, a bit a step. Empty patterns are left out. */
+static const uint8_t SG_R[3] = {0, 1, 3};
+static int sg_enc(void)                                 /* the length written, or -1 when it will not fit */
+{
+    uint8_t *b = sgu.b; int n = (int)sizeof(SongF);
+#define NEED(k) do { if (n + (k) > (int)PLAT_STORE_MAX) return -1; } while (0)
+    for (int m = 0; m < 3; m++) {
+        int r = SG_R[m], cp = n, cnt = 0;
+        NEED(1); b[n++] = 0;
+        for (int p = 0; p < SQ_NPAT; p++) {
+            if (sq_empty(r, p) && p != SQCUR(r)) continue;
+            const SqM *q = sqm_at(r, p); int span = q->len;
+            for (int s = SQ_STEPS - 1; s >= span; s--) { int u = q->f[s]; for (int j = 0; j < SQ_POLY; j++) if (q->n[s][j]) u = 1; if (u) { span = s + 1; break; } }
+            NEED(3); b[n++] = (uint8_t)p; b[n++] = q->len; b[n++] = (uint8_t)span;
+            for (int s = 0; s < span; s++) {
+                int c = 0; NEED(2 + SQ_POLY);
+                int h = n++;
+                for (int j = 0; j < SQ_POLY; j++) if (q->n[s][j]) b[n++] = q->n[s][j], c++;
+                b[h] = (uint8_t)(c | (q->f[s] ? 8 : 0));
+                if (q->f[s]) b[n++] = q->f[s];
+            }
+            cnt++;
+        }
+        b[cp] = (uint8_t)cnt;
+    }
+    {
+        int cp = n, cnt = 0;
+        NEED(1); b[n++] = 0;
+        for (int p = 0; p < SQ_NPAT; p++) {
+            if (sq_empty(2, p) && p != SQCUR(2)) continue;
+            const SqD *q = &sqd.p[p]; int span = q->len;
+            for (int s = SQ_STEPS - 1; s >= span; s--) { int u = 0; for (int i = 0; i < NDRUM; i++) if (DB(q->d, i, s) || DB(q->da, i, s)) u = 1; if (u) { span = s + 1; break; } }
+            int nb = (span + 7) / 8;
+            NEED(3 + 2 * NDRUM * nb); b[n++] = (uint8_t)p; b[n++] = q->len; b[n++] = (uint8_t)nb;
+            for (int i = 0; i < NDRUM; i++) for (int w = 0; w < 2; w++) for (int k = 0; k < nb; k++) b[n++] = (uint8_t)((w ? q->da[i][k >> 2] : q->d[i][k >> 2]) >> ((k & 3) * 8));
+            cnt++;
+        }
+        b[cp] = (uint8_t)cnt;
+    }
+#undef NEED
+    return n;
+}
+static int sg_dec(int total, int apply)                 /* the packed patterns back into the sequencer; apply 0 only checks them. 1: sound */
+{
+    const uint8_t *b = sgu.b; int n = (int)sizeof(SongF);
+#define NEED(k) do { if (n + (k) > total) return 0; } while (0)
+    for (int m = 0; m < 3; m++) {
+        NEED(1); int cnt = b[n++];
+        if (cnt > SQ_NPAT) return 0;
+        while (cnt--) {
+            NEED(3); int p = b[n++], len = b[n++], span = b[n++];
+            if (p >= SQ_NPAT || len < 1 || len > SQ_STEPS || span < len || span > SQ_STEPS) return 0;
+            SqM *q = apply ? sqm_at(SG_R[m], p) : 0;
+            for (int s = 0; s < span; s++) {
+                NEED(1); int h = b[n++], c = h & 7, fl = h & 8;
+                if (c > SQ_POLY || (h & 0xF0)) return 0;
+                NEED(c + (fl ? 1 : 0));
+                for (int j = 0; j < c; j++) { if (b[n + j] > 127) return 0; if (q) q->n[s][j] = b[n + j]; }
+                n += c;
+                if (fl) { if (q) q->f[s] = b[n]; n++; }
+            }
+            if (q) q->len = (uint8_t)len;
+        }
+    }
+    NEED(1); int cnt = b[n++];
+    if (cnt > SQ_NPAT) return 0;
+    while (cnt--) {
+        NEED(3); int p = b[n++], len = b[n++], nb = b[n++];
+        if (p >= SQ_NPAT || len < 1 || len > SQ_STEPS || nb > 8 || nb * 8 < len) return 0;
+        NEED(2 * NDRUM * nb);
+        if (apply) {
+            SqD *q = &sqd.p[p]; q->len = (uint8_t)len;
+            for (int i = 0; i < NDRUM; i++) for (int w = 0; w < 2; w++) {
+                uint32_t *d = w ? q->da[i] : q->d[i]; d[0] = d[1] = 0;
+                for (int k = 0; k < nb; k++) d[k >> 2] |= (uint32_t)b[n + k] << ((k & 3) * 8);
+                n += nb;
+            }
+        } else n += 2 * NDRUM * nb;
+    }
+#undef NEED
+    return 1;
 }
 static void song_default_name(int i, char *n) { const char *w = "SONG "; for (int j = 0; j < 5; j++) n[j] = w[j]; n[5] = (char)('0' + (i + 1) / 10); n[6] = (char)('0' + (i + 1) % 10); n[7] = 0; }
 static void song_select(int i)                          /* the slot on the screen, and its name to edit */
@@ -852,7 +939,7 @@ static void song_init(void)                             /* which slots hold a so
     for (int i = 0; i < SG_N; i++) {
         SongHd h;
         sg_ix[i].used = 0;
-        if (plat_store_head(OBJ_SONG + i, &h, sizeof h) == (int)sizeof h && h.magic == SG_MAGIC && h.used == 1 && h.bpm >= 40 && h.bpm <= 240) {
+        if (plat_store_head(OBJ_SONG + i, &h, sizeof h) == (int)sizeof h && (h.magic == SG_MAGIC || h.magic == SG_MAGIC3) && h.used == 1 && h.bpm >= 40 && h.bpm <= 240) {
             sg_ix[i].used = 1; sg_ix[i].bpm = h.bpm;
             for (int j = 0; j < 8; j++) sg_ix[i].name[j] = (uint8_t)h.name[j] > 126 ? ' ' : h.name[j];
         }
@@ -870,8 +957,10 @@ static int song_store(void)                             /* copy the groove as it
     for (int j = 0; j < 8; j++) s->name[j] = sg_nm[j];
     sgf.snd = rowset[0]; sgf.bass = bp; sgf.fm = fmi[1].p;
     for (int d = 0; d < NDRUM; d++) for (int i = 0; i < 4; i++) sgf.dk[d][i] = drm.p[drm.kit][d][i];
-    sgf.pm[0] = *sqm_at(0, SQCUR(0)); sgf.pm[1] = *sqm_at(1, SQCUR(1)); sgf.pm[2] = *sqm_at(3, SQCUR(3)); sgf.pd = sqd.p[SQCUR(2)];
-    if (plat_store_save(OBJ_SONG + sg_sel, &sgf, sizeof sgf) != 0) return -1;
+    s->magic = SG_MAGIC3;
+    int len = sg_enc();
+    if (len < 0) return -2;
+    if (plat_store_save(OBJ_SONG + sg_sel, sgu.b, (uint32_t)len) != 0) return -1;
     sg_ix[sg_sel].used = 1; sg_ix[sg_sel].bpm = s->bpm;
     for (int j = 0; j < 8; j++) sg_ix[sg_sel].name[j] = sg_nm[j];
     return 0;
@@ -889,8 +978,11 @@ static int song_delete(void)
 static int song_load(void)                              /* the groove back as it was saved: 1 done, 0 an empty slot, -1 a slot that cannot be read */
 {
     if (!sg_ix[sg_sel].used) return 0;
-    if (plat_store_load(OBJ_SONG + sg_sel, &sgf, sizeof sgf) != (int)sizeof sgf || !song_ok(&sgf)) return -1;
+    int got = plat_store_load(OBJ_SONG + sg_sel, sgu.b, PLAT_STORE_MAX);
+    int old = got == (int)sizeof(SongOld) && sgf.h.magic == SG_MAGIC;
+    if (got < (int)sizeof(SongF) || !song_ok(&sgf, old) || (!old && (sgf.h.magic != SG_MAGIC3 || !sg_dec(got, 0)))) return -1;
     const SongHd *s = &sgf.h;
+    seq_clean();
     for (int r = 0; r < 4; r++) if (r != 2) seq_release(r);
     lane_c_switch(s->lcm);
     ACUR = s->pre; rowset[0] = sgf.snd; apply_row(0);
@@ -902,7 +994,9 @@ static int song_load(void)                              /* the groove back as it
     for (int d = 0; d < NDRUM; d++) for (int i = 0; i < 4; i++) drm.p[drm.kit][d][i] = sgf.dk[d][i];
     drm.lvl[0] = s->lvl[0]; fmst.lvl = s->lvl[1]; if (s->lcm) fmi[1].lvl = s->lvl[2]; else dn_p[DN_LVL] = s->lvl[2]; drm.lvl[2] = s->lvl[3];
     for (int r = 0; r < 4; r++) { SQCUR(r) = s->cur[r]; sq_mute[r] = s->mute[r]; pm_pend[r] = 0; }
-    *sqm_at(0, s->cur[0]) = sgf.pm[0]; *sqm_at(1, s->cur[1]) = sgf.pm[1]; *sqm_at(3, s->cur[3]) = sgf.pm[2]; sqd.p[s->cur[2]] = sgf.pd;
+    if (old) { const SongOld *o = &sgu.o; *sqm_at(0, s->cur[0]) = o->pm[0]; *sqm_at(1, s->cur[1]) = o->pm[1]; *sqm_at(3, s->cur[3]) = o->pm[2]; sqd.p[s->cur[2]] = o->pd; }
+    else sg_dec(got, 1);
+    sqd.swing = s->swing;
     if (!s->lcm) { dn_on = s->dron; if (dn_on) dn_snap = 1; }
     return 1;
 }
@@ -3659,10 +3753,10 @@ static void input(void)
     }
     uint32_t save_go = down & (1u << B_SAVE);
     if (save_go && page == PG_ROWS) { page = PG_SONG; grp = 0; home_pend = 0; song_select(sg_sel); redraw = 1; save_go = 0; }      /* SAVE on the lanes page: the songs (a sound is saved on its own lane's page) */
-    if (save_go && page == PG_SONG) { message = song_store() == 0 ? "SONG SAVED" : "SAVE FAILED"; redraw = 1; save_go = 0; }
+    if (save_go && page == PG_SONG) { { int e = song_store(); message = e == 0 ? "SONG SAVED" : e == -2 ? "SONG TOO BIG" : "SAVE FAILED"; } redraw = 1; save_go = 0; }
     if (save_go) {                                      /* SAVE: name it and pick a slot; SAVE again stores it */
         if (page == PG_SAVE) save_commit();
-        else if (page == PG_SEQ) message = seq_save() == 0 ? "PATTERNS SAVED" : "SAVE FAILED";
+        else if (page == PG_SEQ) { page = PG_SONG; grp = 0; home_pend = 0; song_select(sg_sel); }
         else if (IS_DR) { cfg_save(); message = "DRONE SAVED"; }
         else if (IS_BASS) message = bass_save() == 0 ? "BASS SAVED" : "SAVE FAILED";
         else if (IS_FM) {

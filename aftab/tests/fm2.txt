@@ -40,4 +40,4 @@ wait 50
 spin ALGO 1
 wait 100
 shot fm_algo3.png
-expect store_writes 7
+expect store_writes 0

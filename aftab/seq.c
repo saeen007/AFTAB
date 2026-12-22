@@ -74,32 +74,11 @@ static int sq_drums_ok(const SqDC *d)
     for (int p = 0; p < SQ_NPAT; p++) if (d->p[p].len < 1 || d->p[p].len > SQ_STEPS) return 0;
     return 1;
 }
-/* flash: the drums and the lanes' pattern numbers are one object, each synth lane's patterns two more. SAVE writes
- * only the ones that changed since they were loaded or saved (a checksum of each) */
-static const uint8_t SQ_OBJ[3][2] = {{OBJ_SEQ2, OBJ_SQA1}, {OBJ_SQB0, OBJ_SQB1}, {OBJ_SQC0, OBJ_SQC1}};
-static uint32_t sq_sum[7];
-static uint32_t sq_hash(const void *p, uint32_t n) { const uint8_t *b = (const uint8_t *)p; uint32_t h = 2166136261u; while (n--) h = (h ^ *b++) * 16777619u; return h; }
-static void seq_load(void)
+/* the patterns are not kept on their own: a song holds the ones it uses, and the unit starts with them all empty */
+static void seq_clean(void)
 {
-    if (plat_store_load(OBJ_SEQ, &sqd, sizeof sqd) != (int)sizeof sqd || !sq_drums_ok(&sqd)) { sq_def_drums(); sq_sum[0] = sq_hash(&sqd, sizeof sqd) ^ 1u; }
-    else sq_sum[0] = sq_hash(&sqd, sizeof sqd);
-    for (int m = 0; m < 3; m++)
-        for (int c = 0; c < 2; c++) {
-            if (plat_store_load(SQ_OBJ[m][c], &sqc[m][c], sizeof(SqMC)) != (int)sizeof(SqMC) || !sq_chunk_ok(&sqc[m][c])) { sq_def_chunk(m, c); sq_sum[1 + 2 * m + c] = sq_hash(&sqc[m][c], sizeof(SqMC)) ^ 1u; }
-            else sq_sum[1 + 2 * m + c] = sq_hash(&sqc[m][c], sizeof(SqMC));
-        }
-}
-static int seq_save(void)                              /* 0: all that changed is written */
-{
-    int bad = 0;
-    uint32_t h = sq_hash(&sqd, sizeof sqd);
-    if (h != sq_sum[0]) { if (plat_store_save(OBJ_SEQ, &sqd, sizeof sqd) == 0) sq_sum[0] = h; else bad = 1; }
-    for (int m = 0; m < 3; m++)
-        for (int c = 0; c < 2; c++) {
-            h = sq_hash(&sqc[m][c], sizeof(SqMC));
-            if (h != sq_sum[1 + 2 * m + c]) { if (plat_store_save(SQ_OBJ[m][c], &sqc[m][c], sizeof(SqMC)) == 0) sq_sum[1 + 2 * m + c] = h; else bad = 1; }
-        }
-    return bad;
+    for (int m = 0; m < 3; m++) for (int c = 0; c < 2; c++) sq_def_chunk(m, c);
+    sq_def_drums();
 }
 static int sq_empty(int r, int p)                      /* does a lane's pattern hold nothing? */
 {

@@ -71,4 +71,4 @@ wait 300
 expect store_writes 0
 tap SAVE
 wait 100
-expect store_writes 7
+expect store_writes 0

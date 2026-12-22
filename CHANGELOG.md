@@ -3,6 +3,12 @@
 Versions follow `MAJOR.MINOR.PATCH`. Each release is a git tag and a GitHub Release with `aftab.fwsc`.
 Work in progress is listed under **Unreleased** until a version is cut.
 
+## 1.6.0 - 2026-12-22
+
+### Changed
+- Songs now keep every pattern each lane has used (empty ones are left out and only the steps a pattern reaches are stored), not just the one it was playing. LOAD clears the patterns first, then restores the song's. SAVE says SONG TOO BIG when a song will not fit its slot. Songs saved before still load.
+- Patterns are no longer saved on their own: SAVE on the SEQ page opens the SONG page, and the unit starts with every pattern empty.
+
 ## 1.5.1 - 2026-12-22
 
 ### Changed
