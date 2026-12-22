@@ -104,7 +104,9 @@ static const scale_t SCALES[] = {
     {"CHROM", 12, {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11}},
 };
 #define NSCALE 11
-#define NCHORD 9
+#define NCHORD 15
+#define CHD (set.chord & 15)                             /* the chord kind; the voicing sits in the two bits above it, so nothing saved changes size */
+#define CVO (set.chord >> 4)                            /* 0 NORMAL, 1 WIDE, 2 WIDER */
 /* LFO sync: the note lengths the RATE knob steps through, slowest first; t is the MIDI clock ticks in one cycle (24 to a quarter) */
 typedef struct { const char *nm; uint16_t t; } ndiv_t;
 static const ndiv_t DIVS[] = {
@@ -114,11 +116,12 @@ static const ndiv_t DIVS[] = {
 #define NDIV 19
 static const char *const RANGEN[6] = {"64'", "32'", "16'", "8'", "4'", "2'"};   /* the octave, 64' .. 2' */
 static const char *const KEYN[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
-static const char *const CHORDN[NCHORD] = {"ROOT", "POWER", "TRIAD", "6TH", "7TH", "9TH", "SUS2", "SUS4", "ADD9"};
-static const uint8_t CN[NCHORD] = {1, 2, 3, 4, 4, 4, 3, 3, 4};
+static const char *const CHORDN[NCHORD] = {"ROOT", "POWER", "TRIAD", "6TH", "7TH", "9TH", "SUS2", "SUS4", "ADD9", "7SUS2", "7SUS4", "ADD11", "11TH", "QUART", "OCT"};
+static const char *const VOICEN[3] = {"NORMAL", "WIDE", "WIDER"};
+static const uint8_t CN[NCHORD] = {1, 2, 3, 4, 4, 4, 3, 3, 4, 4, 4, 4, 4, 4, 2};
 /* steps up the scale (stacked thirds in a 7-note scale) and, for notes outside it, fixed semitones */
-static const int8_t CSTEP[NCHORD][4] = {{0}, {0, 4}, {0, 2, 4}, {0, 2, 4, 5}, {0, 2, 4, 6}, {0, 2, 6, 8}, {0, 1, 4}, {0, 3, 4}, {0, 2, 4, 8}};
-static const int8_t CFIX[NCHORD][4] = {{0}, {0, 7}, {0, 4, 7}, {0, 4, 7, 9}, {0, 4, 7, 10}, {0, 4, 10, 14}, {0, 2, 7}, {0, 5, 7}, {0, 4, 7, 14}};
+static const int8_t CSTEP[NCHORD][4] = {{0}, {0, 4}, {0, 2, 4}, {0, 2, 4, 5}, {0, 2, 4, 6}, {0, 2, 6, 8}, {0, 1, 4}, {0, 3, 4}, {0, 2, 4, 8}, {0, 1, 4, 6}, {0, 3, 4, 6}, {0, 2, 4, 10}, {0, 2, 6, 10}, {0, 3, 6, 9}, {0, 7}};
+static const int8_t CFIX[NCHORD][4] = {{0}, {0, 7}, {0, 4, 7}, {0, 4, 7, 9}, {0, 4, 7, 10}, {0, 4, 10, 14}, {0, 2, 7}, {0, 5, 7}, {0, 4, 7, 14}, {0, 2, 7, 10}, {0, 5, 7, 10}, {0, 4, 7, 17}, {0, 4, 10, 17}, {0, 5, 10, 15}, {0, 12}};
 
 static int in_scale(int pc)
 {
@@ -129,10 +132,10 @@ static int in_scale(int pc)
     return 0;
 }
 
-static int chord_notes(int note, int *out)             /* the notes of the chord on note: how many */
+static int chord_voiced(int note, int *out, int voi)    /* the notes of the chord on note: how many. voi: 0 close, 1 the second note up an octave, 2 and the root down one */
 {
     const scale_t *sc = &SCALES[set.scale];
-    int c = set.chord, n = CN[c], di = -1, rel = ((note - set.root) % 12 + 12) % 12;
+    int c = CHD, n = CN[c], di = -1, rel = ((note - set.root) % 12 + 12) % 12;
     if (c != 1 && sc->n == 7)
         for (int i = 0; i < 7; i++)
             if (sc->iv[i] == rel) di = i;
@@ -144,8 +147,11 @@ static int chord_notes(int note, int *out)             /* the notes of the chord
         }
         out[j] = note + off;
     }
+    if (voi && n >= 3) out[1] += 12;
+    if (voi > 1 && n >= 2) out[0] -= 12;
     return n;
 }
+static int chord_notes(int note, int *out) { return chord_voiced(note, out, CVO); }
 
 static uint32_t scale_mask(void)                        /* the keys of the keypad that are in the key */
 {
@@ -582,7 +588,7 @@ static int set_ok(const Set *p)
     for (int j = 0; j < 3; j++)
         if (LF_RATE(p, j) > 100 || LF_DEP(p, j) > 100 || LF_DLY(p, j) > 100 || LF_WAVE(p, j) > 5 || LF_MODE(p, j) > 2 || LF_TGT(p, j) >= MT_N || (LF_SYNC(p, j) && LF_RATE(p, j) >= NDIV)) return 0;
     return p->sub <= 2 && p->src <= 4 && p->root <= 11 && p->scale < NSCALE
-        && p->bpm >= 40 && p->bpm <= 240 && p->chord < NCHORD
+        && p->bpm >= 40 && p->bpm <= 240 && (p->chord & 15) < NCHORD && (p->chord >> 4) < 3
         && p->poly <= 2 && p->legato <= 1 && p->glide <= 100 && p->octave >= -3 && p->octave <= 2;
 }
 
@@ -1662,7 +1668,7 @@ static const char *const HFXN[4] = {"LOW-PASS", "HIGH-PASS", "REVERB THROW", "DE
 /* the name of the chord that chord_notes gives for the pitch class pc: the quality only ("m7", "maj7", "7", "m7b5" ...) */
 static void chord_quality(int pc, char *q)
 {
-    int nt[5] = {0}, n = chord_notes(48 + pc, nt), c = set.chord, iv[5] = {0};
+    int nt[5] = {0}, n = chord_voiced(48 + pc, nt, 0), c = CHD, iv[5] = {0};
     for (int j = 0; j < n; j++) iv[j] = nt[j] - nt[0];
     q[0] = 0;
     const int th = n > 1 ? iv[1] : 0, fi = n > 2 ? iv[2] % 12 : 0;
@@ -1671,6 +1677,12 @@ static void chord_quality(int pc, char *q)
     if (c == 6) { cat(q, iv[1] == 1 ? "susb2" : "sus2"); return; }
     if (c == 7) { cat(q, iv[1] == 6 ? "sus#4" : "sus4"); return; }
     if (c == 8) { cat(q, th == 3 ? "madd9" : "add9"); return; }
+    if (c == 9) { cat(q, "7sus2"); return; }
+    if (c == 10) { cat(q, "7sus4"); return; }
+    if (c == 11) { cat(q, th == 3 ? "madd11" : "add11"); return; }
+    if (c == 12) { cat(q, th == 3 ? "m11" : "11"); return; }
+    if (c == 13) { cat(q, "4ths"); return; }
+    if (c == 14) { cat(q, "oct"); return; }
     if (c == 2 || c == 3) {                             /* triad, 6th */
         if (th == 3) cat(q, fi == 6 ? "dim" : "m");
         else if (fi == 8) cat(q, "+");
@@ -1721,7 +1733,7 @@ static void gfx_key(void)                               /* one octave of piano: 
             cv_text(x + 1, 28, &FONT_XS, q, C_BLACK);
         }
     }
-    if (!V_POLY && set.chord) cv_text(10, 98, &FONT_XS, "CHORDS NEED POLY (GLO)", C_GRAY);
+    if (!V_POLY && CHD) cv_text(10, 98, &FONT_XS, "CHORDS NEED POLY (GLO)", C_GRAY);
     cv_blit(0, 28);
 }
 
@@ -3060,7 +3072,8 @@ static void draw_page(void)
         strip(title); gfx_key(); cells_begin();
         pick_cell(0, "KEY", set.root, 11, KEYN[set.root]);
         pick_cell(1, "SCALE", set.scale, NSCALE - 1, SCALES[set.scale].nm);
-        pick_cell(2, "CHORD", set.chord, NCHORD - 1, CHORDN[set.chord]);
+        pick_cell(2, "CHORD", CHD, NCHORD - 1, CHORDN[CHD]);
+        pick_cell(3, "VOICING", CVO, 2, VOICEN[CVO]);
         cells_end();
         break;
     case PG_GLO:
@@ -3456,7 +3469,8 @@ static void turn(int k, int d)
     case PG_KEY:
         if (k == 0) pick(&set.root, d, 11);
         else if (k == 1) pick(&set.scale, d, NSCALE - 1);
-        else if (k == 2) pick(&set.chord, d, NCHORD - 1);
+        else if (k == 2) { uint8_t t = (uint8_t)CHD; pick(&t, d, NCHORD - 1); set.chord = (uint8_t)(t | (set.chord & 0xF0)); }
+        else if (k == 3) { uint8_t t = (uint8_t)CVO; pick(&t, d, 2); set.chord = (uint8_t)((set.chord & 15) | t << 4); }
         break;
     case PG_GLO:
         if (grp == 1) {                                 /* settings: Bluetooth */
@@ -3608,7 +3622,7 @@ static void input(void)
             prow[k] = (uint8_t)kr;
             if (kr == 1) redraw = 1;
             notes[0] = base;
-            if (!KDR(kr) && set.chord && (kr == 3 ? 0 : kr == 1 ? fm_poly == 1 : set.poly)) n = chord_notes(base, notes);
+            if (!KDR(kr) && CHD && (kr == 3 ? 0 : kr == 1 ? fm_poly == 1 : set.poly)) n = chord_notes(base, notes);
             if (!KDR(kr) && page == PG_SEQ && step_rec && !(sq_run && sq_rec) && !ci_on) {   /* the piano writes the step being edited: keys held together make a chord */
                 if (sq_fresh) { sq_clear_step(kr, sq_curs); sq_fresh = 0; }
                 for (int j = 0; j < n; j++) if (notes[j] > 0 && notes[j] < 128) { sq_add(kr, sq_curs, notes[j]); sq_last = notes[j]; }
