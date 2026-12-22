@@ -3,6 +3,11 @@
 Versions follow `MAJOR.MINOR.PATCH`. Each release is a git tag and a GitHub Release with `aftab.fwsc`.
 Work in progress is listed under **Unreleased** until a version is cut.
 
+## 1.7.0 - 2026-12-23
+
+### Added
+- Four more live effects on the black keys while HOME is held: gater (D#4, chops the mix in sixteenths), pump (A#4, a beat-synced duck), riser (C#5, a high-pass and noise sweep that climbs while held) and lo-fi (F#5, sample-rate and bit crush). The gater and pump follow the tempo.
+
 ## 1.6.1 - 2026-12-23
 
 ### Added

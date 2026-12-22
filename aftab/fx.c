@@ -380,9 +380,14 @@ void fx_space(const float *dbus, const float *rbus, float *ol, float *or_, int n
 #define PF_HP 2u                                        /* high-pass sweep: the bass thins out */
 #define PF_RV 4u                                        /* reverb throw: the whole mix into the room */
 #define PF_DL 8u                                        /* delay throw: the whole mix into the echoes, with more repeats */
+#define PF_GT 16u                                       /* gater: the mix chopped on and off in sixteenths of the tempo */
+#define PF_PM 32u                                       /* pump: the mix ducks on every beat and swells back, like a sidechain */
+#define PF_RS 64u                                       /* riser: a high-pass and a noise sweep climbing for as long as the key is held; let go and it drops */
+#define PF_LF 128u                                      /* lo-fi: the mix crushed to a low sample rate and few bits */
 static volatile uint32_t pf_on;                         /* the effects held right now (the screen sets it, the audio reads it) */
 static float pf_lhz = 20000.0f, pf_hhz = 20.0f;         /* the two cutoffs, gliding */
 static float pf_rv, pf_dl;                              /* the two throws, 0..1 */
+static float pf_gt, pf_pm, pf_lf, pf_rs;                /* gater, pump and lo-fi amounts 0..1, and how far up the riser is */
 static float pf_a1[2], pf_a2[2], pf_b1[2], pf_b2[2];    /* the filters' poles, a side each */
 
 static void pf_block(void)                              /* once a block: move everything a little towards where it should be */
@@ -392,6 +397,14 @@ static void pf_block(void)                              /* once a block: move ev
     pf_hhz = on & PF_HP ? (pf_hhz * 1.0414f < 1200.0f ? pf_hhz * 1.0414f : 1200.0f) : (pf_hhz * 0.90f > 20.0f ? pf_hhz * 0.90f : 20.0f);
     pf_rv += ((on & PF_RV ? 1.0f : 0.0f) - pf_rv) * 0.25f;
     pf_dl += ((on & PF_DL ? 1.0f : 0.0f) - pf_dl) * 0.25f;
+    pf_gt += ((on & PF_GT ? 1.0f : 0.0f) - pf_gt) * 0.4f;
+    pf_pm += ((on & PF_PM ? 1.0f : 0.0f) - pf_pm) * 0.4f;
+    pf_lf += ((on & PF_LF ? 1.0f : 0.0f) - pf_lf) * 0.25f;
+    if (on & PF_RS) pf_rs = pf_rs + 0.0015f < 1.0f ? pf_rs + 0.0015f : 1.0f;      /* about four seconds to the top */
+    else { pf_rs *= 0.4f; if (pf_rs < 0.002f) pf_rs = 0.0f; }
+    if (pf_gt < 0.005f) pf_gt = 0.0f;
+    if (pf_pm < 0.005f) pf_pm = 0.0f;
+    if (pf_lf < 0.005f) pf_lf = 0.0f;
     if (pf_rv < 0.005f) pf_rv = 0.0f;
     if (pf_dl < 0.005f) pf_dl = 0.0f;
 }
@@ -414,5 +427,41 @@ static void pf_render(float *l, float *r, int n)        /* two poles of low-pass
             x[i] = v;
         }
         pf_a1[c] = a1; pf_a2[c] = a2; pf_b1[c] = b1; pf_b2[c] = b2;
+    }
+}
+
+/* gater, pump, lo-fi and riser on the finished mix. ph is where the beat is (0..1) at the start of the block, dph how far it moves each sample */
+static float pf_gg = 1.0f, pf_hl[2], pf_rb1[2], pf_rb2[2];
+static uint32_t pf_seed = 12345u;
+static int pf_hc;
+static void pf_fx2(float *l, float *r, int n, float ph, float dph)
+{
+    const int gt = pf_gt > 0.0f || pf_pm > 0.0f, lf = pf_lf > 0.0f, rs = pf_rs > 0.0f;
+    if (!gt && !lf && !rs) { pf_gg = 1.0f; pf_hc = 0; for (int c = 0; c < 2; c++) pf_rb1[c] = pf_rb2[c] = 0.0f; return; }
+    const float kr = rs ? one_pole(100.0f * fm_exp2f(5.32f * pf_rs)) : 0.0f, nz = 0.3f * pf_rs * pf_rs;
+    for (int i = 0; i < n; i++) {
+        float p = ph + (float)i * dph; p -= (float)(int)p;
+        if (gt || pf_gg < 0.999f) {
+            const float s = p * 4.0f - (float)(int)(p * 4.0f);
+            const float g1 = 1.0f - pf_gt * (s < 0.5f ? 0.0f : 0.95f);
+            const float e = 1.0f - p, g2 = 1.0f - pf_pm * 0.85f * e * e * e;
+            pf_gg += (g1 * g2 - pf_gg) * 0.02f;
+            l[i] *= pf_gg; r[i] *= pf_gg;
+        }
+        if (lf) {
+            if (pf_hc <= 0) { pf_hl[0] = l[i]; pf_hl[1] = r[i]; pf_hc = 5; }
+            pf_hc--;
+            const float ql = (float)(int)(pf_hl[0] * 64.0f + (pf_hl[0] < 0.0f ? -0.5f : 0.5f)) * (1.0f / 64.0f);
+            const float qr = (float)(int)(pf_hl[1] * 64.0f + (pf_hl[1] < 0.0f ? -0.5f : 0.5f)) * (1.0f / 64.0f);
+            l[i] += (ql - l[i]) * pf_lf; r[i] += (qr - r[i]) * pf_lf;
+        }
+        if (rs) {
+            pf_seed = pf_seed * 1664525u + 1013904223u;
+            const float w = (float)(int32_t)pf_seed * (1.0f / 2147483648.0f) * nz;
+            float v = l[i] + w;
+            pf_rb1[0] += kr * (v - pf_rb1[0]); v -= pf_rb1[0]; pf_rb2[0] += kr * (v - pf_rb2[0]); l[i] = v - pf_rb2[0];
+            v = r[i] + w;
+            pf_rb1[1] += kr * (v - pf_rb1[1]); v -= pf_rb1[1]; pf_rb2[1] += kr * (v - pf_rb2[1]); r[i] = v - pf_rb2[1];
+        }
     }
 }

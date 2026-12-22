@@ -39,8 +39,12 @@ While HOME is held the four knobs are the selected lane's own HOME knobs (SELECT
 | G# | High-pass sweep: the bass thins out, then comes back. |
 | A# | Reverb throw: the whole mix goes into the reverb, even from lanes with no reverb send. |
 | C# | Delay throw: the whole mix goes into the echoes, with more repeats while held. |
+| D# (E4 side) | Gater: the mix is chopped on and off in sixteenths of the tempo while held. |
+| A# (high, A4 side) | Pump: the mix ducks on every beat and swells back, like a sidechain compressor. |
+| C# (high, C5 side) | Riser: a high-pass sweep and a growing noise wash that climb for about four seconds while held; let go and it drops straight back. |
+| F# (high, F5 side) | Lo-fi: the mix crushed to a low sample rate and few bits. |
 
-The effects work on the whole mix, glide in and out, and the screen names the one that is on. A quick tap of HOME by itself still goes on to the lane's page; holding it without pressing a key does nothing. The other pads, and the pads while HOME is not held, play notes as usual.
+The gater and pump follow the sequencer's tempo (and the tempo knob when it is stopped). The effects work on the whole mix, glide in and out, and the screen names the one that is on. A quick tap of HOME by itself still goes on to the lane's page; holding it without pressing a key does nothing. The other pads, and the pads while HOME is not held, play notes as usual.
 
 ## Synth (lane A)
 OSC page: SAW, SQR, SUB, NOISE. FILTER page: FREQ, RESO, ENV, MIX. PWM page: DEPTH, SOURCE, SUB OCT. ENV page: attack, decay, sustain, release. The filter envelope amount is bipolar; 50 is neutral. 128 slots in 4 banks of 32. Bank 1 includes the minimal sounds: MIN SUB, LONG SUB, DUB BASS, ROLLING, DUB STAB, MIN BLIP, TECH CHORD, SOFT PLUCK, HAZE PAD, GLASS PAD, CLICK, HAT NOISE, AIR TEXTURE (installed into free INIT slots).

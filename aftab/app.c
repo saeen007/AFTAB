@@ -508,6 +508,13 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         fxl[i] = dryl[i] + wl; fxr[i] = dryr[i] + wr;
     }
     pf_render(fxl, fxr, (int)n);
+    {   static float pf_free;                           /* where the beat is: the sequencer's when it runs, else a clock of its own */
+        const float dph = bpm_now() / (60.0f * SR);
+        float ph;
+        if (sq_run) ph = ((float)(sq_pos & 3u) + fm_minf(sq_acc / seq_step_len(), 1.0f)) * 0.25f;
+        else { ph = pf_free; pf_free += (float)n * dph; pf_free -= (float)(int)pf_free; }
+        pf_fx2(fxl, fxr, (int)n, ph, dph);
+    }
     click_render(fxl, fxr, (int)n);
     jingle_render(fxl, fxr, (int)n);
     if (pf_rv > 0.0f || pf_dl > 0.0f)                   /* a throw sends the whole dry mix, whatever each lane's own send is */
@@ -1662,8 +1669,9 @@ static uint8_t home_pend;                               /* HOME is down: 1 = a t
 static uint32_t home_t0;                                /* when HOME went down */
 static int btn_held_home;                               /* HOME is held on the lanes page (the pads mute the lanes) */
 static const uint8_t HWK[4] = {0, 2, 4, 6};             /* the first four white keys: F G A B */
-static const uint8_t HFX[4] = {1, 3, 5, 8};             /* the black keys F# G# A# C#: low-pass, high-pass, reverb throw, delay throw */
-static const char *const HFXN[4] = {"LOW-PASS", "HIGH-PASS", "REVERB THROW", "DELAY THROW"};
+#define NPFX 8
+static const uint8_t HFX[NPFX] = {1, 3, 5, 8, 10, 17, 20, 25};   /* the black keys F# G# A# C# D# A# C# F#: low-pass, high-pass, reverb throw, delay throw, gater, pump, riser, lo-fi (bit n of pf_on) */
+static const char *const HFXN[NPFX] = {"LOW-PASS", "HIGH-PASS", "REVERB THROW", "DELAY THROW", "GATER", "PUMP", "RISER", "LO-FI"};
 
 /* the name of the chord that chord_notes gives for the pitch class pc: the quality only ("m7", "maj7", "7", "m7b5" ...) */
 static void chord_quality(int pc, char *q)
@@ -3239,7 +3247,7 @@ static void draw_page(void)
     case PG_ROWS: {
         if (btn_held_home || pf_on) {
             const char *nm = "HOME: F G A B MUTE";
-            for (int f = 3; f >= 0; f--) if (pf_on & (1u << f)) nm = HFXN[f];
+            for (int f = NPFX - 1; f >= 0; f--) if (pf_on & (1u << f)) nm = HFXN[f];
             strip(nm);
         } else lanes_title();
         gfx_rows();
@@ -3591,7 +3599,7 @@ static void input(void)
         if ((keys & bit) && !(old_keys & bit)) {
             if (page == PG_ROWS && home_pend && (btn & (1u << B_HOME))) {        /* the lanes page: HOME held, the first four white keys mute the lanes */
                 for (int w = 0; w < 4; w++) if (k == HWK[w]) { perf_toggle(w); redraw = 1; }
-                for (int f = 0; f < 4; f++) if (k == HFX[f]) { pf_on |= 1u << f; redraw = 1; }
+                for (int f = 0; f < NPFX; f++) if (k == HFX[f]) { pf_on |= 1u << f; redraw = 1; }
                 home_pend = 2;
                 continue;
             }
@@ -3638,7 +3646,7 @@ static void input(void)
             plat_midi_send(0x09u | 0x90u << 8 | (uint32_t)base << 16 | 100u << 24, TO_USB);
         } else if (!(keys & bit) && (old_keys & bit)) {
             seq_rec_end(k);
-            for (int f = 0; f < 4; f++) if (k == HFX[f] && (pf_on & (1u << f))) { pf_on &= ~(1u << f); redraw = 1; }
+            for (int f = 0; f < NPFX; f++) if (k == HFX[f] && (pf_on & (1u << f))) { pf_on &= ~(1u << f); redraw = 1; }
             for (int j = 0; j < nplay[k]; j++)
                 if (ncount[prow[k]][playing[k][j]] && --ncount[prow[k]][playing[k][j]] == 0) push_row(prow[k], 0, playing[k][j]);
             if (nplay[k]) plat_midi_send(0x08u | 0x80u << 8 | (uint32_t)(playing[k][0]) << 16, TO_USB);

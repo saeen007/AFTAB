@@ -19,10 +19,8 @@ Ideas and next steps, in the order we would take them. Not promises.
 ## Live performance (hold HOME)
 
 The keyboard is F3 to G5: 11 black keys (4 used now) and 16 white keys (4 used, the lane mutes F G A B).
-Candidate effects, black keys first: gater, note repeat, tape stop, riser, stutter (needs about 16 KB of buffer),
-pump, phaser, lo-fi, isolator kills. The delay throw may go. Proposed map:
-F#3 low-pass, G#3 high-pass, A#3 reverb throw, C#4 gater, D#4 note repeat, F#4 tape stop, G#4 riser,
-A#4 stutter, C#5 pump, D#5 phaser, F#5 lo-fi.
+Done in 1.7.0: F#3 low-pass, G#3 high-pass, A#3 reverb throw, C#4 delay throw, D#4 gater, A#4 pump, C#5 riser, F#5 lo-fi.
+Still to do: F#4 note repeat, G#4 stutter (needs about 16 KB of buffer), D#5 tape stop; phaser later.
 
 ## Later
 
