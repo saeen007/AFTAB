@@ -26,6 +26,7 @@ Also F#4 note repeat, G#4 stutter and D#5 tape stop. Still to do: phaser (a whit
 
 - **Song mode:** chain patterns in order, on top of the song slots.
 - Feel and motion pages for the other lanes; more filter types (comb, formant, notch); wavetable-lite oscillators.
+- **Bass FEEL: split OCTAVE into two settings.** ROLL (the re-strike rate: off, 8ths, 16ths) and JUMP (the octave pattern: none, alternate, skipping), so the two can be mixed freely (for example a same-pitch 16th pump). The FEEL page has four cells, all used, so this needs a fifth cell (move TAPE or add a second FEEL page). Both can be packed in the existing `oct` byte, so saved sounds keep their size. The same re-strike is possible from the sequencer, so this is a convenience for live playing.
 - Tempo kept across power cycles; version number on the sun page.
 - Enable GitHub Pages for the docs site; hub identity check.
 
