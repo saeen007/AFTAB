@@ -519,13 +519,13 @@ static void pf_tape(float *l, float *r, int n, float dph)
     }
 }
 
-/* the last stage: a loud mix is rounded off instead of cut flat. Below 0.85 nothing changes; above it the level bends smoothly towards 1.0, so a chord of
+/* the last stage: a loud mix is rounded off instead of cut flat. Below 0.75 nothing changes; above it the level bends smoothly towards 1.0, so a chord of
  * four voices through the reverb that goes over full scale saturates softly (a little warmth) where a hard clip would crackle */
 static inline float soft_ceiling(float x)
 {
     const float a = x < 0.0f ? -x : x;
-    if (a <= 0.85f) return x;
-    const float y = 0.85f + 0.15f * fm_tanhf((a - 0.85f) * 6.67f);
+    if (a <= 0.75f) return x;
+    const float y = 0.75f + 0.25f * fm_tanhf((a - 0.75f) * 4.0f);
     return x < 0.0f ? -y : y;
 }
 

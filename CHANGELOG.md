@@ -7,7 +7,6 @@ Work in progress is listed under **Unreleased** until a version is cut.
 
 ### Fixed
 - Crackle on loud pads and chords: when the mix went over full scale (four voices of a seventh chord through the reverb and delay, for instance) it was cut off flat, which sounds like crackle or a worn record. There is now a limiter on the output that turns the whole mix down smoothly, and a soft round-off behind it. Mixes that were not clipping sound exactly as before.
-- Subtle roughness on low chords in POLY mode: the four voices were rounded off with a curve that bent even moderate levels, which added buzz to close low notes. Now only real peaks are rounded; moderate levels pass untouched. The output round-off also starts higher (0.85).
 
 ## 1.7.1 - 2026-12-23
 
