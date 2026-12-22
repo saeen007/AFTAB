@@ -3537,8 +3537,8 @@ static void input(void)
         }
     }
     const uint32_t pg0 = page;
-    if ((down & (1u << B_EDIT)) && IS_BASS) {       /* BASS: EDIT steps the oscillator, the filter, the amp, then the feel */
-        grp = page == PG_BASS && grp < 3 ? grp + 1 : 0; page = PG_BASS; focus = -1; lcd_fill(0, 0, 240, 240, C_BLACK);
+    if ((down & (1u << B_EDIT)) && IS_BASS) {       /* BASS: EDIT steps the oscillator, the filter, then the feel (ENV is the amp, LFO the motion) */
+        grp = page == PG_BASS ? (grp == 0 ? 1 : grp == 1 ? 3 : 0) : 0; page = PG_BASS; focus = -1; lcd_fill(0, 0, 240, 240, C_BLACK);
     } else if ((down & (1u << B_ENV)) && IS_BASS) {  /* ENV: the amp envelope */
         grp = 2; page = PG_BASS; focus = -1; lcd_fill(0, 0, 240, 240, C_BLACK);
     } else if ((down & (1u << B_LFO)) && IS_BASS) {  /* LFO: the bass's motion page */
