@@ -366,7 +366,10 @@ static void row_render(int r, float *out, float *tmp, int n)
             voice_render(&vs[r][v], tmp, n);
             for (int i = 0; i < n; i++) out[i] += tmp[i];
         }
-        for (int i = 0; i < n; i++) out[i] = fm_tanhf(out[i] * 0.7f);   /* four voices: round off the peaks */
+        for (int i = 0; i < n; i++) {                       /* four voices: only a real peak is rounded off (below 0.6 the sum is left alone, so low chords are not distorted) */
+            const float y = out[i] * 0.7f, a = y < 0.0f ? -y : y;
+            out[i] = a <= 0.6f ? y : (y < 0.0f ? -1.0f : 1.0f) * (0.6f + 0.4f * fm_tanhf((a - 0.6f) * 2.5f));
+        }
     }
 }
 
