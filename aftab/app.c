@@ -725,6 +725,7 @@ static void cfg_load(void)
     if (dn_p[DN_INT] > 13) dn_p[DN_INT] = 1;
     if (dn_p[DN_INT3] > 13) dn_p[DN_INT3] = 0;
     if (dn_p[DN_WAVE] >= DN_NWAVE) dn_p[DN_WAVE] = 0;
+    if (dn_p[DN_WAVB] >= DN_NWAVE) dn_p[DN_WAVB] = 0;
     if (dn_p[DN_HOLD] > 1) dn_p[DN_HOLD] = 0;
     dn_init();
     if (acfg.dr[DN_X_ENG] > 1) acfg.dr[DN_X_ENG] = 0;
@@ -733,7 +734,7 @@ static void cfg_load(void)
     if ((acfg.dr[DN_X_MODE] & 3) > 2) acfg.dr[DN_X_MODE] = 1;
     if (acfg.dr[DN_X_GLIDE] > 100) acfg.dr[DN_X_GLIDE] = 0;
     if (acfg.dr[37] > 3 || acfg.dr[38] > 100 || acfg.dr[39] > 100 || acfg.dr[31] > 100 || !(acfg.dr[37] | acfg.dr[38] | acfg.dr[39] | acfg.dr[31])) { acfg.dr[37] = 0; acfg.dr[38] = 100; acfg.dr[39] = 20; acfg.dr[31] = 0; }     /* the FM filter: off, open */
-    dn_p[DN_DET2] = 50; dn_p[DN_SUB] = 0; dn_p[DN_RATE] = 50; dn_p[DN_MORPH] = 0; dn_p[DN_TREM] = 0; dn_p[DN_VIB] = 0; dn_p[DN_MRATE] = 40; dn_p[DN_NOISE] = 0; dn_p[DN_HOLD] = 0;      /* the controls taken away stay at neutral */
+    dn_p[DN_DET2] = 50; dn_p[DN_SUB] = 0; dn_p[DN_RATE] = 50; dn_p[DN_TREM] = 0; dn_p[DN_VIB] = 0; dn_p[DN_MRATE] = 40; dn_p[DN_NOISE] = 0; dn_p[DN_HOLD] = 0;      /* the controls taken away stay at neutral */
     if (dn_p[DN_ROOT] < 24 || dn_p[DN_ROOT] > 96) dn_p[DN_ROOT] = DN_DEF[DN_ROOT];
     dn_change(); while (dn_bi < DN_TAB) dn_build_step();
     voice_tune = fm_exp2f((float)acfg.tune / 1200.0f);
@@ -1244,6 +1245,7 @@ static float rnd1(uint32_t n) { return (float)(hash32(n) & 0xFFFFu) / 32768.0f -
 static const char *const FTN[FT_N] = {"LP12", "LP18", "LP24", "LP6", "HP12", "HP24", "BP12", "BP24", "NOTCH", "COMB+", "COMB-", "COMB FF"};
 static int grp;                                         /* the group of four shown on this page */
 static uint32_t shown = 99;                             /* the page drawn last */
+#define DN_NPG 5                                        /* the drone's pages: SOUND, STRINGS, FILTER, SPACE, MORPH */
 static int page_ngrp(void);
 static int grp_lit(void);
 static void grp_dots(void)                              /* a page of several groups: a dot each, the one shown lit (top right) */
@@ -1870,7 +1872,7 @@ static void draw_wave(int playing_now)
 /* ---- effects pages: SELECT turns to the next group of four, ALGO changes the type ---- */
 static int grp_lit(void) { return grp; }
 static char name_at(const char *s, int i) { for (int j = 0; j <= i; j++) if (!s[j]) return ' '; return s[i]; }       /* a name's letter i (a short one is read no further than its end) */
-static int page_ngrp(void) { return page == PG_SONG ? 2 : page == PG_BASS ? (grp < 3 ? 3 : 1) : page == PG_DRN ? 4 : page == PG_FM ? 10 : page == PG_OSC ? 1 : page == PG_ENV ? 2 : page == PG_LFO ? 2 : page == PG_DRM ? NDRUM : page == PG_SEQ ? 3 : page == PG_ARP ? 3 : page == PG_GLO ? 4 : page == PG_REV || page == PG_CHO || page == PG_DIS || page == PG_EQ ? 2 : 1; }
+static int page_ngrp(void) { return page == PG_SONG ? 2 : page == PG_BASS ? (grp < 3 ? 3 : 1) : page == PG_DRN ? DN_NPG : page == PG_FM ? 10 : page == PG_OSC ? 1 : page == PG_ENV ? 2 : page == PG_LFO ? 2 : page == PG_DRM ? NDRUM : page == PG_SEQ ? 3 : page == PG_ARP ? 3 : page == PG_GLO ? 4 : page == PG_REV || page == PG_CHO || page == PG_DIS || page == PG_EQ ? 2 : 1; }
 static int page_ntype(void) { return page == PG_FM ? 8 : page == PG_ARP ? ARP_N : page == PG_REV ? 3 : page == PG_DLY ? 4 : page == PG_CHO ? 2 : page == PG_DIS ? 5 : page == PG_EQ ? 2 : page == PG_FILT ? FT_N : page == PG_DRM ? NKIT : 1; }
 /* the send the REV and DLY pages edit: the lane being edited's own (the synth, the FM, the drums) */
 static uint8_t *rev_send(void) { return IS_DR ? &dn_p[DN_RV] : arow == 2 ? &drm.lvl[1] : IS_FM ? &fmp.rv : IS_BASS ? &bp.rv : &rowset[srow].rv[4]; }
@@ -2956,17 +2958,18 @@ static void drone_pic(int on)
     cv_blit(0, 38);
 }
 typedef struct { int8_t p; uint8_t kind; const char *name; } DnCell;     /* kind: 0 percent, 1 WAVE, 2 INTERVAL, 3 STRING 3, 4 detune, 5 odd/even, 6 partials, 7 HOLD KEYS switch, 8 DRONE switch, 9 none */
-static const DnCell DN_PG[4][4] = {
+static const DnCell DN_PG[DN_NPG][4] = {
     {{DN_WAVE, 1, "WAVE"}, {DN_TILT, 0, "TILT"}, {DN_ODD, 5, "ODD/EVEN"}, {DN_PARTS, 6, "PARTIALS"}},
     {{DN_INT, 2, "INTERVAL"}, {DN_INT3, 3, "STRING 3"}, {DN_SPREAD, 0, "SPREAD"}, {DN_DRIFT, 0, "DRIFT"}},
     {{DN_TONE, 0, "TONE"}, {DN_RESO, 0, "RESO"}, {DN_VOW, 10, "VOWEL"}, {DN_FLFO, 0, "FLT LFO"}},
-    {{DN_WIDTH, 0, "WIDTH"}, {DN_GLIDE, 0, "GLIDE"}, {DN_ATK, 0, "FADE"}, {-1, 8, "DRONE"}}};
-static const char *const DN_PGN[4] = {"SOUND", "STRINGS", "FILTER", "SPACE"};
+    {{DN_WIDTH, 0, "WIDTH"}, {DN_GLIDE, 0, "GLIDE"}, {DN_ATK, 0, "FADE"}, {-1, 8, "DRONE"}},
+    {{DN_WAVB, 11, "WAVE B"}, {DN_MORPH, 0, "BLEND"}, {-1, 9, ""}, {-1, 9, ""}}};
+static const char *const DN_PGN[DN_NPG] = {"SOUND", "STRINGS", "FILTER", "SPACE", "MORPH"};
 static void draw_drn(void)
 {
     char t[12], nn[8], title[28];
     note_name(dn_p[DN_ROOT], nn);
-    title[0] = 0; cat(title, DN_PGN[grp > 3 ? 3 : grp]); cat(title, "  "); cat(title, nn);
+    title[0] = 0; cat(title, DN_PGN[grp >= DN_NPG ? DN_NPG - 1 : grp]); cat(title, "  "); cat(title, nn);
     strip(title);
     cv_begin(240, 120, C_BLACK);
     dn_bars(88, 100, dn_on);
@@ -2974,11 +2977,11 @@ static void draw_drn(void)
     cv_blit(0, 26);
     cells_begin();
     for (int k = 0; k < 4; k++) {
-        const DnCell *c = &DN_PG[grp > 3 ? 3 : grp][k];
+        const DnCell *c = &DN_PG[grp >= DN_NPG ? DN_NPG - 1 : grp][k];
         const int v = c->p >= 0 ? dn_p[c->p] : 0;
         t[0] = 0;
         switch (c->kind) {
-        case 1: cell(k, c->name, v * 100 / (DN_NWAVE - 1), DN_WAVEN[v >= DN_NWAVE ? 0 : v]); break;
+        case 1: case 11: cell(k, c->name, v * 100 / (DN_NWAVE - 1), DN_WAVEN[v >= DN_NWAVE ? 0 : v]); break;
         case 2: case 3: pick_cell(k, c->name, v, DN_NINT - 1, DN_INTN[v >= DN_NINT ? 0 : v]); break;
         case 4: sgn((v - 50) / 2, "c", t); cell(k, c->name, v, t); break;
         case 5: sgn(v * 2 - 100, "", t); cell(k, c->name, v, t); break;
@@ -2995,19 +2998,20 @@ static void draw_drn(void)
 static void pick(uint8_t *v, int d, int max);
 static void drn_turn(int k, int d)
 {
-    const DnCell *c = &DN_PG[grp > 3 ? 3 : grp][k];
+    const DnCell *c = &DN_PG[grp >= DN_NPG ? DN_NPG - 1 : grp][k];
     if (c->kind == 9) return;
     if (c->kind == 8) { dn_on = d > 0; if (dn_on) dn_snap = dn_snap || dn_g < 0.0001f; return; }
     if (c->kind == 7) { dn_p[DN_HOLD] = d > 0; return; }
     if (c->kind == 1) pick(&dn_p[DN_WAVE], d, DN_NWAVE - 1);
+    else if (c->kind == 11) pick(&dn_p[DN_WAVB], d, DN_NWAVE - 1);
     else if (c->kind == 2 || c->kind == 3) pick(&dn_p[c->p], d, DN_NINT - 1);
     else knob(&dn_p[c->p], d);
 }
-static int dn_shape[4] = {-1, -1, -1, -1}, dn_wv = -1;
+static int dn_shape[4] = {-1, -1, -1, -1}, dn_wv = -1, dn_wb = -1;
 static void dn_poll(void)                                /* a shape setting was turned: build the table again, a piece a frame */
 {
-    if (dn_wv != dn_p[DN_WAVE] || dn_shape[0] != dn_p[DN_TILT] || dn_shape[1] != dn_p[DN_ODD] || dn_shape[2] != dn_p[DN_PARTS]) {
-        dn_wv = dn_p[DN_WAVE]; dn_shape[0] = dn_p[DN_TILT]; dn_shape[1] = dn_p[DN_ODD]; dn_shape[2] = dn_p[DN_PARTS];
+    if (dn_wv != dn_p[DN_WAVE] || dn_wb != dn_p[DN_WAVB] || dn_shape[3] != dn_p[DN_MORPH] || dn_shape[0] != dn_p[DN_TILT] || dn_shape[1] != dn_p[DN_ODD] || dn_shape[2] != dn_p[DN_PARTS]) {
+        dn_wv = dn_p[DN_WAVE]; dn_wb = dn_p[DN_WAVB]; dn_shape[3] = dn_p[DN_MORPH]; dn_shape[0] = dn_p[DN_TILT]; dn_shape[1] = dn_p[DN_ODD]; dn_shape[2] = dn_p[DN_PARTS];
         dn_change();
     }
     dn_build_step();
