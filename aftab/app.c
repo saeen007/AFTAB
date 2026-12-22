@@ -310,7 +310,7 @@ static void note_on(int r, int note)
     }
     if (!rowset[r].poly) {
         last_hz[r] = hz(note);
-        vs[r][0].vel = note_vel;
+        vs[r][0].vel = note_vel; vs[r][0].uo = 0.0f; vs[r][0].det = 1.0f;      /* not a unison voice: no spread left over from when it was one */
         voice_note_on(&vs[r][0], note);
         return;
     }
@@ -321,7 +321,7 @@ static void note_on(int r, int note)
     gl_t[r] = blk_ctr; gl_last[r] = hz(note);
     vs[r][i].nheld = 0;
     vs[r][i].freq = vs[r][i].p.glide > 0.0f ? gl_from[r] : 0.0f;   /* with glide on, the new voice starts from there; otherwise it jumps to its note */
-    vs[r][i].vel = note_vel;
+    vs[r][i].vel = note_vel; vs[r][i].uo = 0.0f; vs[r][i].det = 1.0f;
     voice_note_on(&vs[r][i], note);
     vnote[r][i] = note; vage[r][i] = ++age_ctr[r];
 }

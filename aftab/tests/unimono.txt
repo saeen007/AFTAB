@@ -1,0 +1,111 @@
+wait 4500
+tap EDIT
+wait 100
+tap EDIT
+wait 100
+tap EDIT
+wait 100
+tap EDIT
+wait 200
+shot u1.png
+shot u1.png
+spin K1 1
+wait 50
+spin K1 1
+wait 50
+spin K3 1
+wait 20
+spin K3 1
+wait 20
+spin K3 1
+wait 20
+spin K3 1
+wait 20
+spin K3 1
+wait 20
+spin K3 1
+wait 20
+spin K3 1
+wait 20
+spin K3 1
+wait 20
+spin K3 1
+wait 20
+spin K3 1
+wait 20
+spin K3 1
+wait 20
+spin K3 1
+wait 20
+spin K3 1
+wait 20
+spin K3 1
+wait 20
+spin K3 1
+wait 20
+spin K3 1
+wait 20
+spin K3 1
+wait 20
+spin K3 1
+wait 20
+spin K3 1
+wait 20
+spin K3 1
+wait 20
+spin K3 1
+wait 20
+spin K3 1
+wait 20
+spin K3 1
+wait 20
+spin K3 1
+wait 20
+spin K3 1
+wait 20
+spin K3 1
+wait 20
+spin K3 1
+wait 20
+spin K3 1
+wait 20
+spin K3 1
+wait 20
+spin K3 1
+wait 20
+spin K3 1
+wait 20
+spin K3 1
+wait 20
+spin K3 1
+wait 20
+spin K3 1
+wait 20
+spin K3 1
+wait 20
+spin K3 1
+wait 20
+spin K3 1
+wait 20
+spin K3 1
+wait 20
+spin K3 1
+wait 20
+spin K3 1
+wait 20
+key 5 down
+wait 400
+key 5 up
+wait 600
+spin K1 -1
+wait 50
+spin K1 -1
+wait 200
+shot u2.png
+shot u2.png
+wav ud.wav
+key 5 down
+wait 1500
+key 5 up
+wait 400
+wavstop

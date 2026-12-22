@@ -3,6 +3,11 @@
 Versions follow `MAJOR.MINOR.PATCH`. Each release is a git tag and a GitHub Release with `aftab.fwsc`.
 Work in progress is listed under **Unreleased** until a version is cut.
 
+## 1.7.1 - 2026-12-23
+
+### Fixed
+- After using UNISON, a lane kept the unison spread when you switched back to MONO or POLY: the voices stayed out of tune by the DETUNE amount (up to half a semitone flat) and turning DETUNE still changed the sound. Mono and poly notes now start with no spread.
+
 ## 1.7.0 - 2026-12-23
 
 ### Added
