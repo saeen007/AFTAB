@@ -1,0 +1,113 @@
+wait 4500
+tap HOME
+wait 100
+tap HOME
+wait 100
+spin SELECT 1
+wait 200
+tap HOME
+wait 300
+spin PRESET -1
+wait 50
+spin PRESET -1
+wait 50
+spin PRESET -1
+wait 50
+spin PRESET -1
+wait 50
+spin PRESET -1
+wait 50
+spin PRESET -1
+wait 50
+spin PRESET -1
+wait 50
+spin PRESET -1
+wait 50
+wav p16.wav
+key 5 down
+wait 1200
+key 5 up
+wait 400
+wavstop
+wait 100
+shot n_p16.png
+shot n_p16.png
+spin PRESET 1
+wait 50
+wav p17.wav
+key 5 down
+wait 1200
+key 5 up
+wait 400
+wavstop
+wait 100
+shot n_p17.png
+shot n_p17.png
+spin PRESET 1
+wait 50
+wav p18.wav
+key 5 down
+wait 1200
+key 5 up
+wait 400
+wavstop
+wait 100
+shot n_p18.png
+shot n_p18.png
+spin PRESET 1
+wait 50
+wav p19.wav
+key 5 down
+wait 1200
+key 5 up
+wait 400
+wavstop
+wait 100
+shot n_p19.png
+shot n_p19.png
+spin PRESET 1
+wait 50
+wav p20.wav
+key 5 down
+wait 1200
+key 5 up
+wait 400
+wavstop
+wait 100
+shot n_p20.png
+shot n_p20.png
+spin PRESET 1
+wait 50
+wav p21.wav
+key 5 down
+wait 1200
+key 5 up
+wait 400
+wavstop
+wait 100
+shot n_p21.png
+shot n_p21.png
+spin PRESET 1
+wait 50
+wav p22.wav
+key 5 down
+wait 1200
+key 5 up
+wait 400
+wavstop
+wait 100
+shot n_p22.png
+shot n_p22.png
+spin PRESET 1
+wait 50
+wav p23.wav
+key 5 down
+wait 1200
+key 5 up
+wait 400
+wavstop
+wait 100
+shot n_p23.png
+shot n_p23.png
+spin PRESET 1
+wait 50

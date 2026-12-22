@@ -14,7 +14,7 @@ Ideas and next steps, in the order we would take them. Not promises.
 2. **Test rig: play and capture audio from the real unit.** Find out whether the firmware can present USB audio;
    write a script (PowerShell plus Python, `py -3.12`, mido, ffmpeg) that sends MIDI test notes and records a WAV,
    to be run on the PC and analysed here. Later, with the Claude desktop app linked to the PC, run it directly.
-3. **More bass models:** SUB, FM 2-op, WARM, REESE and WOBBLE, chosen with ALGO, with a visible WAVE control.
+3. ~~More bass models~~ done in 1.5.0 (SUB, WARM, REESE, FM 2OP; wobble is the Motion page with REESE).
 
 ## Live performance (hold HOME)
 

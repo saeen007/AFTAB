@@ -2,12 +2,18 @@
  * low end stays clean), a resonant 24 dB low-pass filter with its own decaying envelope, a drive in front of the filter, a click
  * on each note, an amp envelope and glide. It runs on the second core with the FM engines (app.c core2_job). The model here is
  * ANALOG; more models come later in the same voice. */
-#define BS_NP 16
+#define BS_NP 24                                        /* the sounds: 16 from before and 8 for the new models */
+#define BS_NMOD 5                                       /* ANALOG, SUB, WARM, REESE, FM 2OP */
+#define BSW (bp.wob & 7)                                /* the wobble rate and the model share the byte: rate in the low three bits, model above them */
+#define BSMOD (bp.wob >> 3)
+static const char *const BS_MODN[BS_NMOD] = {"ANALOG", "SUB", "WARM", "REESE", "FM 2OP"};
+static const char *const BS_TONEN[BS_NMOD] = {"WAVE", "HARM", "TRIANGLE", "DETUNE", "INDEX"};
 typedef struct { char name[8]; uint8_t wave, cut, res, drv, sub, eamt, fdec, ktrk, click, a, d, s, r, gl, legato, rv, dl, duck, dtime, oct, tape, slide, wob, wdep; } BassP;
 static BassP bp;                                        /* the sound being played and edited */
 static uint8_t bp_slot;
 
 #define BPF(nm, wv, cu, rs, dr, sb, ea, fd, kt, ck, a_, d_, s_, r_, g_, lg, DK, DT, OC, TP, SL, WB, WD) {nm, wv, cu, rs, dr, sb, ea, fd, kt, ck, a_, d_, s_, r_, g_, lg, 0, 0, DK, DT, OC, TP, SL, WB, WD}
+#define BPX(M, nm, wv, cu, rs, dr, sb, ea, fd, kt, ck, a_, d_, s_, r_, g_, lg, DK, DT, OC, TP, SL, WB, WD) BPF(nm, wv, cu, rs, dr, sb, ea, fd, kt, ck, a_, d_, s_, r_, g_, lg, DK, DT, OC, TP, SL, (WB) | ((M) << 3), WD)
 #define BP(nm, wv, cu, rs, dr, sb, ea, fd, kt, ck, a_, d_, s_, r_, g_, lg) BPF(nm, wv, cu, rs, dr, sb, ea, fd, kt, ck, a_, d_, s_, r_, g_, lg, 0, 0, 0, 0, 0, 0, 0)
 /* feel: duck (the kick's dip), its time, octave pattern (0 off, 1 eighths, 2 sixteenths), tape; motion: slide, wobble rate (0 off .. 4), its depth */
 /* wave: 0 saw .. 100 square; cut, res, drive, sub: 0..100; eamt: filter envelope amount, 50 is none; fdec: its decay; ktrk: keytracking;
@@ -32,11 +38,20 @@ static const BassP BS_FAC[BS_NP] = {
     /* extras */
     BP("808 SUB", 100, 14, 0, 25, 100, 50, 30, 0, 10, 0, 80, 0, 30, 10, 0),
     BPF("DUBDEEP", 40, 20, 15, 20, 85, 56, 40, 20, 5, 2, 60, 70, 28, 0, 0, 0, 0, 0, 20, 0, 2, 30),
-    BPF("FUNK", 30, 36, 35, 20, 20, 70, 18, 55, 20, 0, 22, 20, 8, 0, 0, 20, 25, 0, 0, 0, 0, 0)
+    BPF("FUNK", 30, 36, 35, 20, 20, 70, 18, 55, 20, 0, 22, 20, 8, 0, 0, 20, 25, 0, 0, 0, 0, 0),
+    /* the models: SUB, WARM, REESE and FM 2OP */
+    BPX(1, "SINESUB", 0, 60, 0, 0, 20, 50, 30, 0, 5, 0, 60, 80, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0),
+    BPX(1, "SUBHARM", 35, 36, 10, 10, 30, 56, 30, 20, 5, 0, 40, 70, 15, 0, 0, 25, 40, 0, 0, 0, 0, 0),
+    BPX(2, "WARMTRI", 40, 32, 12, 15, 30, 58, 40, 35, 0, 4, 45, 70, 28, 0, 0, 0, 0, 0, 30, 0, 0, 0),
+    BPX(3, "REESE", 40, 30, 25, 25, 40, 55, 30, 30, 0, 0, 40, 85, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0),
+    BPX(3, "DNBREESE", 60, 34, 30, 35, 45, 62, 26, 30, 5, 0, 35, 80, 15, 0, 0, 0, 0, 0, 0, 0, 2, 40),
+    BPX(3, "WOBBLE", 70, 26, 40, 40, 40, 58, 30, 20, 0, 0, 40, 90, 15, 0, 0, 0, 0, 0, 0, 0, 3, 75),
+    BPX(4, "FMBASS", 40, 40, 5, 10, 40, 56, 35, 30, 10, 0, 35, 60, 15, 0, 0, 0, 0, 0, 0, 0, 0, 0),
+    BPX(4, "FMPLUCK", 65, 46, 8, 15, 20, 62, 20, 40, 20, 0, 22, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0)
 };
 
 typedef struct {
-    float ph, sph, hz, ghz, aenv, fenv, cenv, y1, y2, y3, y4, last_hz;
+    float ph, sph, ph2, ph3, hz, ghz, aenv, fenv, cenv, y1, y2, y3, y4, last_hz;
     int stage, note, gate, nh;                          /* stage: 0 idle, 1 attack, 2 decay, 3 sustain, 4 release */
     uint8_t hn[8];                                      /* the notes held, in order: letting go of one goes back to the one before */
     uint32_t rng;
@@ -66,7 +81,7 @@ static int bass_p_ok(const BassP *q)
 {
     if (q->wave > 100 || q->cut > 100 || q->res > 100 || q->drv > 100 || q->sub > 100 || q->eamt > 100 || q->fdec > 100 || q->ktrk > 100 ||
         q->click > 100 || q->a > 100 || q->d > 100 || q->s > 100 || q->r > 100 || q->gl > 100 || q->legato > 1 || q->rv > 100 || q->dl > 100 ||
-        q->duck > 100 || q->dtime > 100 || q->oct > 2 || q->tape > 100 || q->slide > 1 || q->wob > 4 || q->wdep > 100) return 0;
+        q->duck > 100 || q->dtime > 100 || q->oct > 2 || q->tape > 100 || q->slide > 1 || (q->wob & 7) > 4 || (q->wob >> 3) >= BS_NMOD || q->wdep > 100) return 0;
     for (int j = 0; j < 8; j++) if ((uint8_t)q->name[j] > 126) return 0;
     return 1;
 }
@@ -79,8 +94,15 @@ static int bass_ok(const BassSt *s)
 static void bass_load(int n) { bp_slot = (uint8_t)n; bst.cur = (uint8_t)n; bp = bst.p[n]; }
 static void bass_init(void)
 {
-    bv.ph = bv.sph = bv.hz = bv.ghz = 0.0f; bv.rng = 0x2545F491u; bass_off();
-    if (plat_store_load(OBJ_BASS, &bst, sizeof bst) != (int)sizeof bst || !bass_ok(&bst)) {
+    bv.ph = bv.sph = bv.hz = bv.ghz = 0.0f; bv.ph2 = 0.25f; bv.ph3 = 0.6f; bv.rng = 0x2545F491u; bass_off();
+    const int got = plat_store_load(OBJ_BASS, &bst, sizeof bst);
+    int ok = got == (int)sizeof bst && bass_ok(&bst);
+    if (!ok && got == (int)(8 + 16 * sizeof(BassP)) && bst.magic == BS_MAGIC && bst.cur < 16) {     /* the library from before the models: its 16 sounds stay, the new ones are added */
+        ok = 1;
+        for (int i = 0; i < 16; i++) if (!bass_p_ok(&bst.p[i])) ok = 0;
+        if (ok) for (int i = 16; i < BS_NP; i++) bst.p[i] = BS_FAC[i];
+    }
+    if (!ok) {
         bst.magic = BS_MAGIC; bst.cur = 0; bst.pad[0] = bst.pad[1] = bst.pad[2] = 0;
         for (int i = 0; i < BS_NP; i++) bst.p[i] = BS_FAC[i];
     }
@@ -119,6 +141,12 @@ static float bs_blep(float t, float dt)                 /* the step of a saw or 
     return 0.0f;
 }
 
+static float bs_sin(float ph)                           /* a sine from the table, ph in cycles 0..1 */
+{
+    const float fp = ph * (float)FM_TAB; const int ix = (int)fp;
+    return fm_tab[ix] + (fm_tab[ix + 1] - fm_tab[ix]) * (fp - (float)ix);
+}
+
 static void bass_render(float *out, int n)
 {
     const float sr = SR;
@@ -129,10 +157,12 @@ static void bass_render(float *out, int n)
     const float base = bs_cut_hz(bp.cut), eoct = ((float)bp.eamt - 50.0f) / 50.0f * 4.0f, kt = (float)bp.ktrk / 100.0f;
     const float kres = (float)bp.res / 100.0f * 3.6f, pre = 1.0f + (float)bp.drv / 100.0f * 6.0f;
     const float gsec = bs_glide_sec(), gcoef = gsec > 0.0f ? 1.0f - fm_expf(-1.0f / (gsec * sr)) : 1.0f;
+    const int mdl = BSMOD;
+    const float rr = fm_exp2f((3.0f + wv * 40.0f) / 1200.0f), rri = 1.0f / rr;       /* REESE: how far the two saws are apart */
     const float tp = (float)bp.tape / 100.0f, dep = (float)bp.duck / 100.0f * 0.95f;
     const float dmul = fm_expf(-3.0f / ((0.06f + (float)bp.dtime / 100.0f * 0.40f) * sr)), dstep = 1.0f / (0.002f * sr);
     const float bpm = bpm_now(), rollp = bp.oct ? sr * (bp.oct == 2 ? 15.0f : 30.0f) / bpm : 0.0f;
-    const float wrate = BS_WOB[bp.wob] * bpm / 60.0f, wdep = (float)bp.wdep / 100.0f * 2.5f;
+    const float wrate = BS_WOB[BSW] * bpm / 60.0f, wdep = (float)bp.wdep / 100.0f * 2.5f;
     const float tcoef = 1.0f - fm_expf(-6.2831853f * (12000.0f - tp * 8500.0f) / sr);
     if (bs_kick) { bs_kick = 0; bv.dkup = 1; }
     if (!bv.stage && !bv.gate) {                        /* nothing sounding: silence (the filter has rung out) */
@@ -163,10 +193,32 @@ static void bass_render(float *out, int n)
             const float dt = bv.ghz * wow / sr > 0.45f ? 0.45f : bv.ghz * wow / sr;
             bv.ph += dt; if (bv.ph >= 1.0f) bv.ph -= 1.0f;
             bv.sph += dt * 0.5f; if (bv.sph >= 1.0f) bv.sph -= 1.0f;
-            float t2 = bv.ph + 0.5f; if (t2 >= 1.0f) t2 -= 1.0f;
-            const float saw = 2.0f * bv.ph - 1.0f - bs_blep(bv.ph, dt);
-            const float sq = (bv.ph < 0.5f ? 1.0f : -1.0f) + bs_blep(bv.ph, dt) - bs_blep(t2, dt);
-            const float osc = saw + (sq - saw) * wv;
+            float osc;
+            if (mdl == 0) {                              /* ANALOG: a saw that turns into a square */
+                float t2 = bv.ph + 0.5f; if (t2 >= 1.0f) t2 -= 1.0f;
+                const float saw = 2.0f * bv.ph - 1.0f - bs_blep(bv.ph, dt);
+                const float sq = (bv.ph < 0.5f ? 1.0f : -1.0f) + bs_blep(bv.ph, dt) - bs_blep(t2, dt);
+                osc = saw + (sq - saw) * wv;
+            } else if (mdl == 1) {                       /* SUB: a sine, pushed into a soft clip for more harmonics */
+                const float h = 1.0f + 5.0f * wv;
+                osc = fm_tanhf(bs_sin(bv.ph) * h) / fm_tanhf(h);
+            } else if (mdl == 2) {                       /* WARM: two saws a few cents apart, and a triangle to round them */
+                const float d2 = dt * 1.0035f;
+                bv.ph2 += d2; if (bv.ph2 >= 1.0f) bv.ph2 -= 1.0f;
+                const float s1 = 2.0f * bv.ph - 1.0f - bs_blep(bv.ph, dt), s2 = 2.0f * bv.ph2 - 1.0f - bs_blep(bv.ph2, d2);
+                const float tri = 4.0f * (bv.ph < 0.5f ? 0.5f - bv.ph : bv.ph - 0.5f) - 1.0f;
+                osc = (s1 + s2) * 0.5f * (1.0f - wv) + tri * wv;
+            } else if (mdl == 3) {                       /* REESE: two saws pulling apart and together, the beating of the genre */
+                const float da = dt * rr > 0.45f ? 0.45f : dt * rr, db = dt * rri;
+                bv.ph2 += da; if (bv.ph2 >= 1.0f) bv.ph2 -= 1.0f;
+                bv.ph3 += db; if (bv.ph3 >= 1.0f) bv.ph3 -= 1.0f;
+                osc = (2.0f * bv.ph2 - 1.0f - bs_blep(bv.ph2, da) + 2.0f * bv.ph3 - 1.0f - bs_blep(bv.ph3, db)) * 0.5f;
+            } else {                                     /* FM 2OP: a sine modulating a sine of the same pitch; the filter's envelope also sweeps the index */
+                const float idx = wv * 6.0f * (0.2f + 0.8f * bv.fenv);
+                float t = bv.ph + idx * 0.15915f * bs_sin(bv.ph);
+                t -= (float)(int)t; if (t < 0.0f) t += 1.0f;
+                osc = bs_sin(t);
+            }
             const float fp = bv.sph * (float)FM_TAB; const int ix = (int)fp; const float fr = fp - (float)ix;
             const float sub = fm_tab[ix] + (fm_tab[ix + 1] - fm_tab[ix]) * fr;
             switch (bv.stage) {

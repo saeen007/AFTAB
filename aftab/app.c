@@ -1459,17 +1459,35 @@ static void gfx_bass(void)                              /* the bass: the filter'
             const int up = bp.oct ? BS_ROLL[bp.oct][i] == 12 : 0;
             cv_rect(6 + 29 * i, up ? 84 : 94, 24, 8, bp.oct ? (up ? ORG : RGB(150, 85, 20)) : RGB(60, 60, 60));
         }
+    } else if (grp == 4) {                              /* the oscillator: one trace of the model's wave (the reese's two saws drawn pulling apart) */
+        const int md = BSMOD;
+        const float wv = (float)bp.wave / 100.0f, ncyc = md == 3 ? 9.0f : 3.0f, h = 1.0f + 5.0f * wv, det = 1.0f + (3.0f + wv * 40.0f) * 0.0058f * 0.1f * 8.0f;
+        int last = 58;
+        cv_rect(0, 58, 240, 1, C_LINE);
+        for (int x = 0; x < 240; x++) {
+            const float ph = (float)x / 240.0f * ncyc, f = ph - (float)(int)ph;
+            float v;
+            if (md == 0) v = (2.0f * f - 1.0f) + ((f < 0.5f ? 1.0f : -1.0f) - (2.0f * f - 1.0f)) * wv;
+            else if (md == 1) v = fm_tanhf(fm_sinf(6.2831853f * f) * h) / fm_tanhf(h);
+            else if (md == 2) v = (2.0f * f - 1.0f) * (1.0f - wv) + (4.0f * (f < 0.5f ? 0.5f - f : f - 0.5f) - 1.0f) * wv;
+            else if (md == 3) { const float p1 = ph * det, p2 = ph / det; v = ((p1 - (float)(int)p1) + (p2 - (float)(int)p2)) - 1.0f; }
+            else v = fm_sinf(6.2831853f * (f + wv * 6.0f * 0.15915f * fm_sinf(6.2831853f * f)));
+            const int y = 58 - (int)(v * 44.0f);
+            if (x) thick(x - 1, last, x, y, ORG);
+            last = y;
+        }
+        cv_text(4, base + 6, &FONT_XS, md == 0 ? "A SAW THAT TURNS INTO A SQUARE" : md == 1 ? "A SINE, SOFTLY CLIPPED" : md == 2 ? "TWO SAWS AND A TRIANGLE" : md == 3 ? "TWO SAWS BEATING AGAINST EACH OTHER" : "A SINE BENT BY A SINE", C_GRAY);
     } else {                                            /* the motion: the cutoff wobbling with the tempo */
-        const float cyc = bp.wob ? BS_WOB[bp.wob] * 4.0f : 0.0f, amp = (float)bp.wdep / 100.0f * 40.0f;
+        const float cyc = BSW ? BS_WOB[BSW] * 4.0f : 0.0f, amp = (float)bp.wdep / 100.0f * 40.0f;
         int last = 58;
         cv_rect(0, 58, 240, 1, C_LINE);
         for (int x = 0; x < 240; x++) {
             const float ph = (float)x / 240.0f * cyc * 0.5f;
             const int y = 58 - (int)(amp * fm_sinf(6.2831853f * ph));
-            if (x) thick(x - 1, last, x, y, bp.wob ? ORG : RGB(90, 90, 90));
+            if (x) thick(x - 1, last, x, y, BSW ? ORG : RGB(90, 90, 90));
             last = y;
         }
-        cv_text(4, base + 6, &FONT_XS, bp.wob ? "THE CUTOFF MOVES WITH THE TEMPO" : "WOBBLE IS OFF", C_GRAY);
+        cv_text(4, base + 6, &FONT_XS, BSW ? "THE CUTOFF MOVES WITH THE TEMPO" : "WOBBLE IS OFF", C_GRAY);
     }
     cv_blit(0, 26);
 }
@@ -1729,7 +1747,7 @@ static void draw_wave(int playing_now)
 /* ---- effects pages: SELECT turns to the next group of four, ALGO changes the type ---- */
 static int grp_lit(void) { return grp; }
 static char name_at(const char *s, int i) { for (int j = 0; j <= i; j++) if (!s[j]) return ' '; return s[i]; }       /* a name's letter i (a short one is read no further than its end) */
-static int page_ngrp(void) { return page == PG_SONG ? 2 : page == PG_BASS ? 4 : page == PG_DRN ? 4 : page == PG_FM ? 10 : page == PG_OSC ? 1 : page == PG_ENV ? 2 : page == PG_LFO ? 2 : page == PG_DRM ? NDRUM : page == PG_SEQ ? 3 : page == PG_ARP ? 3 : page == PG_GLO ? 4 : page == PG_REV || page == PG_CHO || page == PG_DIS || page == PG_EQ ? 2 : 1; }
+static int page_ngrp(void) { return page == PG_SONG ? 2 : page == PG_BASS ? 5 : page == PG_DRN ? 4 : page == PG_FM ? 10 : page == PG_OSC ? 1 : page == PG_ENV ? 2 : page == PG_LFO ? 2 : page == PG_DRM ? NDRUM : page == PG_SEQ ? 3 : page == PG_ARP ? 3 : page == PG_GLO ? 4 : page == PG_REV || page == PG_CHO || page == PG_DIS || page == PG_EQ ? 2 : 1; }
 static int page_ntype(void) { return page == PG_FM ? 8 : page == PG_ARP ? ARP_N : page == PG_REV ? 3 : page == PG_DLY ? 4 : page == PG_CHO ? 2 : page == PG_DIS ? 5 : page == PG_EQ ? 2 : page == PG_FILT ? FT_N : page == PG_DRM ? NKIT : 1; }
 /* the send the REV and DLY pages edit: the lane being edited's own (the synth, the FM, the drums) */
 static uint8_t *rev_send(void) { return IS_DR ? &dn_p[DN_RV] : arow == 2 ? &drm.lvl[1] : IS_FM ? &fmp.rv : IS_BASS ? &bp.rv : &rowset[srow].rv[4]; }
@@ -3177,11 +3195,14 @@ static void draw_page(void)
         cv_begin(240, 24, C_BLACK);
         cv_text(10, 2, &FONT_B, "BASS", C_WHITE);
         cv_text(58, 2, &FONT_B, bp.name, C_HI);
-        cv_text(150, 2, &FONT_B, grp == 0 ? "FLT" : grp == 1 ? "AMP" : grp == 2 ? "FEEL" : "MOTION", C_WHITE);
+        cv_text(150, 2, &FONT_B, grp == 0 ? "FLT" : grp == 1 ? "AMP" : grp == 2 ? "FEEL" : grp == 3 ? "MOTION" : "OSC", C_WHITE);
         grp_dots();
         cv_blit(0, 0);
         gfx_bass(); cells_begin();
-        if (grp == 0) {
+        if (grp == 4) {
+            pct(bp.wave, t[1]);
+            pick_cell(0, "MODEL", BSMOD, BS_NMOD - 1, BS_MODN[BSMOD]); cell(1, BS_TONEN[BSMOD], bp.wave, t[1]);
+        } else if (grp == 0) {
             sgn((int)bp.eamt * 2 - 100, "%", t[0]); fmt_time(bs_tf(bp.fdec), t[1]); pct(bp.ktrk, t[2]); pct(bp.click, t[3]);
             cell(0, "ENV AMT", bp.eamt, t[0]); cell(1, "DECAY", bp.fdec, t[1]); cell(2, "KEYTRK", bp.ktrk, t[2]); cell(3, "CLICK", bp.click, t[3]);
         } else if (grp == 1) {
@@ -3194,7 +3215,7 @@ static void draw_page(void)
             if (bp.gl) fmt_time(bs_glide_sec(), t[0]); else { t[0][0] = 'O'; t[0][1] = 'F'; t[0][2] = 'F'; t[0][3] = 0; }
             pct(bp.wdep, t[3]);
             cell(0, "GLIDE", bp.gl, t[0]); switch_cell(1, "SLIDE", bp.slide, bp.slide ? "ON" : "OFF");
-            pick_cell(2, "WOBBLE", bp.wob, 4, bp.wob == 0 ? "OFF" : bp.wob == 1 ? "1/2" : bp.wob == 2 ? "1/4" : bp.wob == 3 ? "1/8" : "1/16"); cell(3, "DEPTH", bp.wdep, t[3]);
+            pick_cell(2, "WOBBLE", BSW, 4, BSW == 0 ? "OFF" : BSW == 1 ? "1/2" : BSW == 2 ? "1/4" : BSW == 3 ? "1/8" : "1/16"); cell(3, "DEPTH", bp.wdep, t[3]);
         }
         cells_end();
         break;
@@ -3261,9 +3282,10 @@ static void turn(int k, int d)
         }
         break;
     case PG_BASS:
-        if (grp == 0) { uint8_t *e[4] = {&bp.eamt, &bp.fdec, &bp.ktrk, &bp.click}; knob(e[k], d); }
+        if (grp == 4) { if (k == 0) { int m = BSMOD + (d > 0 ? 1 : -1); m = m < 0 ? 0 : m >= BS_NMOD ? BS_NMOD - 1 : m; bp.wob = (uint8_t)((bp.wob & 7) | (m << 3)); } else if (k == 1) knob(&bp.wave, d); }
+        else if (grp == 0) { uint8_t *e[4] = {&bp.eamt, &bp.fdec, &bp.ktrk, &bp.click}; knob(e[k], d); }
         else if (grp == 2) { if (k == 2) pick(&bp.oct, d, 2); else { uint8_t *e[4] = {&bp.duck, &bp.dtime, 0, &bp.tape}; knob(e[k], d); } }
-        else if (grp == 3) { if (k == 1) pick(&bp.slide, d, 1); else if (k == 2) pick(&bp.wob, d, 4); else knob(k == 0 ? &bp.gl : &bp.wdep, d); }
+        else if (grp == 3) { if (k == 1) pick(&bp.slide, d, 1); else if (k == 2) { int w = BSW + (d > 0 ? 1 : -1); w = w < 0 ? 0 : w > 4 ? 4 : w; bp.wob = (uint8_t)((bp.wob & ~7) | w); } else knob(k == 0 ? &bp.gl : &bp.wdep, d); }
         else if (k == 2) knob(&bp.s, d);
         else { uint8_t *e[4] = {&bp.a, &bp.d, 0, &bp.r}; *e[k] = (uint8_t)fm_clampf((float)(*e[k] + d), 0, 100); }     /* the times move one step a click: finer */
         break;
@@ -3512,7 +3534,7 @@ static void input(void)
     }
     const uint32_t pg0 = page;
     if ((down & (1u << B_EDIT)) && IS_BASS) {       /* BASS: EDIT steps the filter, the amp, then the feel */
-        grp = page == PG_BASS && grp < 2 ? grp + 1 : 0; page = PG_BASS; focus = -1; lcd_fill(0, 0, 240, 240, C_BLACK);
+        grp = page == PG_BASS && grp < 2 ? grp + 1 : page == PG_BASS && grp == 2 ? 4 : 0; page = PG_BASS; focus = -1; lcd_fill(0, 0, 240, 240, C_BLACK);
     } else if ((down & (1u << B_ENV)) && IS_BASS) {  /* ENV: the amp envelope */
         grp = 1; page = PG_BASS; focus = -1; lcd_fill(0, 0, 240, 240, C_BLACK);
     } else if ((down & (1u << B_LFO)) && IS_BASS) {  /* LFO: the bass's motion page */
@@ -3649,6 +3671,10 @@ static void input(void)
     }
     {                                                   /* SELECT: next group of four; ALGO: the type (pages with more to set) */
         int ds = plat_enc(EN_SELECT), da = plat_enc(EN_ALGO);
+        if (da && IS_BASS && (page == PG_BASS || page == PG_HOME)) {            /* ALGO on the bass lane: its model */
+            int m = BSMOD + (da > 0 ? 1 : -1); m = m < 0 ? 0 : m >= BS_NMOD ? BS_NMOD - 1 : m;
+            bp.wob = (uint8_t)((bp.wob & 7) | (m << 3)); message = BS_MODN[m]; changed_pre = 1; redraw = 1; da = 0;
+        }
         if (da && page == PG_ROWS) { lane_c_switch(da > 0); redraw = 1; changed_pre = 1; }      /* ALGO: lane C's engine only; SELECT moves between the lanes */      /* ALGO moves between the lanes, but on lane C it chooses the engine (FM or drone) */
         if (ds && page == PG_ROWS) { step_row(ds > 0 ? 1 : -1, 0); redraw = 1; changed_pre = 1; }
         else if (ds && (page == PG_OSC || page == PG_PW || page == PG_FILT || page == PG_UNI)) {   /* EDIT: OSC, FILTER, PWM, UNISON in turn */
@@ -3804,7 +3830,7 @@ static void frame_inner(void)
                 if (IS_DR) { char nn[8]; info[0] = 'C'; info[1] = ' '; info[2] = 0; cat(info, "DRONE "); note_name(dn_p[DN_ROOT], nn); cat(info, nn); cat(info, dn_on ? " ON" : " OFF"); }
                 if (IS_BASS) {
                     info[0] = 'B'; info[1] = ' '; info[2] = (char)('0' + (bp_slot + 1) / 10); info[3] = (char)('0' + (bp_slot + 1) % 10); info[4] = ' '; info[5] = 0;
-                    cat(info, "BASS ANALOG");
+                    cat(info, "BASS "); cat(info, BS_MODN[BSMOD]);
                 }
                 if (IS_FM) {
                     info[0] = row_letter(arow); info[1] = ' '; info[2] = (char)('0' + (UIF->slot + 1) / 10); info[3] = (char)('0' + (UIF->slot + 1) % 10); info[4] = ' '; info[5] = 0;

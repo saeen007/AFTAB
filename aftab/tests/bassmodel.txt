@@ -1,0 +1,228 @@
+wait 4500
+tap HOME
+wait 100
+tap HOME
+wait 100
+spin SELECT 1
+wait 200
+tap HOME
+wait 300
+spin PRESET 1
+wait 50
+spin PRESET 1
+wait 50
+spin PRESET 1
+wait 50
+spin PRESET 1
+wait 50
+wav md0.wav
+key 5 down
+wait 900
+key 5 up
+wait 300
+wavstop
+wait 100
+spin ALGO 1
+wait 100
+wav md1.wav
+key 5 down
+wait 900
+key 5 up
+wait 300
+wavstop
+wait 100
+spin ALGO 1
+wait 100
+wav md2.wav
+key 5 down
+wait 900
+key 5 up
+wait 300
+wavstop
+wait 100
+spin ALGO 1
+wait 100
+wav md3.wav
+key 5 down
+wait 900
+key 5 up
+wait 300
+wavstop
+wait 100
+spin ALGO 1
+wait 100
+wav md4.wav
+key 5 down
+wait 900
+key 5 up
+wait 300
+wavstop
+wait 100
+tap EDIT
+wait 100
+tap EDIT
+wait 100
+tap EDIT
+wait 100
+tap EDIT
+wait 100
+shot osc4.png
+shot osc4.png
+spin K2 1
+wait 15
+spin K2 1
+wait 15
+spin K2 1
+wait 15
+spin K2 1
+wait 15
+spin K2 1
+wait 15
+spin K2 1
+wait 15
+spin K2 1
+wait 15
+spin K2 1
+wait 15
+spin K2 1
+wait 15
+spin K2 1
+wait 15
+spin K2 1
+wait 15
+spin K2 1
+wait 15
+spin K2 1
+wait 15
+spin K2 1
+wait 15
+spin K2 1
+wait 15
+spin K2 1
+wait 15
+spin K2 1
+wait 15
+spin K2 1
+wait 15
+spin K2 1
+wait 15
+spin K2 1
+wait 15
+spin K2 1
+wait 15
+spin K2 1
+wait 15
+spin K2 1
+wait 15
+spin K2 1
+wait 15
+spin K2 1
+wait 15
+spin K2 1
+wait 15
+spin K2 1
+wait 15
+spin K2 1
+wait 15
+spin K2 1
+wait 15
+spin K2 1
+wait 15
+spin K2 1
+wait 15
+spin K2 1
+wait 15
+spin K2 1
+wait 15
+spin K2 1
+wait 15
+spin K2 1
+wait 15
+spin K2 1
+wait 15
+spin K2 1
+wait 15
+spin K2 1
+wait 15
+spin K2 1
+wait 15
+spin K2 1
+wait 15
+spin K2 1
+wait 15
+spin K2 1
+wait 15
+spin K2 1
+wait 15
+spin K2 1
+wait 15
+spin K2 1
+wait 15
+spin K2 1
+wait 15
+spin K2 1
+wait 15
+spin K2 1
+wait 15
+spin K2 1
+wait 15
+spin K2 1
+wait 15
+spin K2 1
+wait 15
+spin K2 1
+wait 15
+spin K2 1
+wait 15
+spin K2 1
+wait 15
+spin K2 1
+wait 15
+spin K2 1
+wait 15
+spin K2 1
+wait 15
+spin K2 1
+wait 15
+spin K2 1
+wait 15
+spin K2 1
+wait 15
+shot osc4w.png
+shot osc4w.png
+wav md4w.wav
+key 5 down
+wait 900
+key 5 up
+wait 300
+wavstop
+wait 100
+spin ALGO -1
+wait 100
+shot o3.png
+shot o3.png
+spin ALGO -1
+wait 100
+shot o2.png
+shot o2.png
+spin ALGO -1
+wait 100
+shot o1.png
+shot o1.png
+spin ALGO -1
+wait 100
+shot o0.png
+shot o0.png
+spin ALGO 1
+wait 100
+spin ALGO 1
+wait 100
+spin ALGO 1
+wait 100
+wav x.wav
+key 5 down
+wait 900
+key 5 up
+wait 300
+wavstop
+wait 100
