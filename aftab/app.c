@@ -522,6 +522,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         for (uint32_t i = 0; i < n; i++) { const float m = 0.5f * (dryl[i] + dryr[i]); dbus[i] += m * pf_dl * 0.8f; rbus[i] += m * pf_rv * 0.8f; }
     for (uint32_t i = 0; i < n; i++) { pdbus[i] = dbus[i]; prbus[i] = rbus[i]; }
     jp_pn = (int)n;                                     /* the next block's job takes these to the delay and reverb */
+    master_limit(fxl, fxr, (int)n);
     {
         float pk = 0.0f;
         for (uint32_t i = 0; i < n; i++) {
@@ -532,8 +533,8 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         out_lvl = pk > l ? pk : l;
     }
     for (uint32_t i = 0; i < n; i++) {
-        lr[2 * i] = (int32_t)(fm_clampf(fxl[i], -1.0f, 1.0f) * gain);
-        lr[2 * i + 1] = (int32_t)(fm_clampf(fxr[i], -1.0f, 1.0f) * gain);
+        lr[2 * i] = (int32_t)(soft_ceiling(fm_clampf(fxl[i], -4.0f, 4.0f)) * gain);
+        lr[2 * i + 1] = (int32_t)(soft_ceiling(fm_clampf(fxr[i], -4.0f, 4.0f)) * gain);
     }
 }
 

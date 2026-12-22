@@ -6,6 +6,7 @@ Work in progress is listed under **Unreleased** until a version is cut.
 ## 1.7.1 - 2026-12-23
 
 ### Fixed
+- Crackle on loud pads and chords: when the mix went over full scale (four voices of a seventh chord through the reverb and delay, for instance) it was cut off flat, which sounds like crackle or a worn record. There is now a limiter on the output that turns the whole mix down smoothly, and a soft round-off behind it. Mixes that were not clipping sound exactly as before.
 - After using UNISON, a lane kept the unison spread when you switched back to MONO or POLY: the voices stayed out of tune by the DETUNE amount (up to half a semitone flat) and turning DETUNE still changed the sound. Mono and poly notes now start with no spread.
 
 ## 1.7.0 - 2026-12-23

@@ -1,0 +1,420 @@
+wait 4500
+spin PRESET 1
+wait 20
+spin PRESET 1
+wait 20
+spin PRESET 1
+wait 20
+spin PRESET 1
+wait 20
+spin PRESET 1
+wait 20
+spin PRESET 1
+wait 20
+spin PRESET 1
+wait 20
+spin PRESET 1
+wait 20
+spin PRESET 1
+wait 20
+spin PRESET 1
+wait 20
+spin PRESET 1
+wait 20
+spin PRESET 1
+wait 20
+spin PRESET 1
+wait 20
+spin PRESET 1
+wait 20
+spin PRESET 1
+wait 20
+spin PRESET 1
+wait 20
+spin PRESET 1
+wait 20
+spin PRESET 1
+wait 20
+spin PRESET 1
+wait 20
+spin PRESET 1
+wait 20
+spin PRESET 1
+wait 20
+spin PRESET 1
+wait 20
+spin PRESET 1
+wait 20
+spin PRESET 1
+wait 20
+spin PRESET 1
+wait 20
+spin PRESET 1
+wait 20
+spin PRESET 1
+wait 20
+tap SEL
+wait 100
+spin K3 1
+wait 20
+spin K3 1
+wait 20
+spin K3 1
+wait 20
+spin K3 1
+wait 20
+tap HOME
+wait 100
+tap HOME
+wait 100
+tap EDIT
+wait 100
+spin K2 1
+wait 10
+spin K2 1
+wait 10
+spin K2 1
+wait 10
+spin K2 1
+wait 10
+spin K2 1
+wait 10
+spin K2 1
+wait 10
+spin K2 1
+wait 10
+spin K2 1
+wait 10
+spin K2 1
+wait 10
+spin K2 1
+wait 10
+spin K2 1
+wait 10
+spin K2 1
+wait 10
+spin K2 1
+wait 10
+spin K2 1
+wait 10
+spin K2 1
+wait 10
+spin K2 1
+wait 10
+spin K2 1
+wait 10
+spin K2 1
+wait 10
+spin K2 1
+wait 10
+spin K2 1
+wait 10
+spin K2 1
+wait 10
+spin K2 1
+wait 10
+spin K2 1
+wait 10
+spin K2 1
+wait 10
+spin K2 1
+wait 10
+spin K2 1
+wait 10
+spin K2 1
+wait 10
+spin K2 1
+wait 10
+spin K2 1
+wait 10
+spin K2 1
+wait 10
+spin K2 1
+wait 10
+spin K2 1
+wait 10
+spin K2 1
+wait 10
+spin K2 1
+wait 10
+spin K2 1
+wait 10
+spin K2 1
+wait 10
+spin K2 1
+wait 10
+spin K2 1
+wait 10
+spin K2 1
+wait 10
+spin K2 1
+wait 10
+spin K2 1
+wait 10
+spin K2 1
+wait 10
+spin K2 1
+wait 10
+spin K2 1
+wait 10
+spin K2 1
+wait 10
+spin K2 1
+wait 10
+spin K2 1
+wait 10
+spin K2 1
+wait 10
+spin K2 1
+wait 10
+spin K2 1
+wait 10
+spin K2 1
+wait 10
+spin K2 1
+wait 10
+spin K2 1
+wait 10
+spin K2 1
+wait 10
+spin K2 1
+wait 10
+spin K2 1
+wait 10
+spin K2 1
+wait 10
+spin K2 1
+wait 10
+spin K2 1
+wait 10
+spin K2 1
+wait 10
+spin K3 1
+wait 10
+spin K3 1
+wait 10
+spin K3 1
+wait 10
+spin K3 1
+wait 10
+spin K3 1
+wait 10
+spin K3 1
+wait 10
+spin K3 1
+wait 10
+spin K3 1
+wait 10
+spin K3 1
+wait 10
+spin K3 1
+wait 10
+spin K3 1
+wait 10
+spin K3 1
+wait 10
+spin K3 1
+wait 10
+spin K3 1
+wait 10
+spin K3 1
+wait 10
+spin K3 1
+wait 10
+spin K3 1
+wait 10
+spin K3 1
+wait 10
+spin K3 1
+wait 10
+spin K3 1
+wait 10
+spin K3 1
+wait 10
+spin K3 1
+wait 10
+spin K3 1
+wait 10
+spin K3 1
+wait 10
+spin K3 1
+wait 10
+spin K3 1
+wait 10
+spin K3 1
+wait 10
+spin K3 1
+wait 10
+spin K3 1
+wait 10
+spin K3 1
+wait 10
+spin K3 1
+wait 10
+spin K3 1
+wait 10
+spin K3 1
+wait 10
+spin K3 1
+wait 10
+spin K3 1
+wait 10
+spin K3 1
+wait 10
+spin K3 1
+wait 10
+spin K3 1
+wait 10
+spin K3 1
+wait 10
+spin K3 1
+wait 10
+spin K3 1
+wait 10
+spin K3 1
+wait 10
+spin K3 1
+wait 10
+spin K3 1
+wait 10
+spin K3 1
+wait 10
+spin K3 1
+wait 10
+spin K3 1
+wait 10
+spin K3 1
+wait 10
+spin K3 1
+wait 10
+spin K3 1
+wait 10
+spin K3 1
+wait 10
+spin K3 1
+wait 10
+spin K3 1
+wait 10
+spin K3 1
+wait 10
+spin K3 1
+wait 10
+spin K3 1
+wait 10
+spin K3 1
+wait 10
+spin K3 1
+wait 10
+spin K3 1
+wait 10
+spin K3 1
+wait 10
+spin K1 1
+wait 10
+spin K1 1
+wait 10
+spin K1 1
+wait 10
+spin K1 1
+wait 10
+spin K1 1
+wait 10
+spin K1 1
+wait 10
+spin K1 1
+wait 10
+spin K1 1
+wait 10
+spin K1 1
+wait 10
+spin K1 1
+wait 10
+spin K1 1
+wait 10
+spin K1 1
+wait 10
+spin K1 1
+wait 10
+spin K1 1
+wait 10
+spin K1 1
+wait 10
+spin K1 1
+wait 10
+spin K1 1
+wait 10
+spin K1 1
+wait 10
+spin K1 1
+wait 10
+spin K1 1
+wait 10
+spin K1 1
+wait 10
+spin K1 1
+wait 10
+spin K1 1
+wait 10
+spin K1 1
+wait 10
+spin K1 1
+wait 10
+spin K1 1
+wait 10
+spin K1 1
+wait 10
+spin K1 1
+wait 10
+spin K1 1
+wait 10
+spin K1 1
+wait 10
+tap HOME
+wait 100
+tap HOME
+wait 100
+wav hot.wav
+key 5 down
+wait 1200
+key 5 up
+wait 500
+key 9 down
+wait 1200
+key 9 up
+wait 500
+key 12 down
+wait 1200
+key 12 up
+wait 500
+key 7 down
+wait 1200
+key 7 up
+wait 500
+key 0 down
+wait 1200
+key 0 up
+wait 500
+key 10 down
+wait 1200
+key 10 up
+wait 500
+key 14 down
+wait 1200
+key 14 up
+wait 500
+key 3 down
+wait 1200
+key 3 up
+wait 500
+key 12 down
+wait 1200
+key 12 up
+wait 500
+key 5 down
+wait 1200
+key 5 up
+wait 500
+wait 3000
+wavstop
+shot dp1.png
+shot dp1.png

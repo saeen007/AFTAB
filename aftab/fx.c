@@ -518,3 +518,26 @@ static void pf_tape(float *l, float *r, int n, float dph)
         if (!live && pf_gw < 0.002f) { pf_gw = 0.0f; pf_mode = 0; break; }
     }
 }
+
+/* the last stage: a loud mix is rounded off instead of cut flat. Below 0.75 nothing changes; above it the level bends smoothly towards 1.0, so a chord of
+ * four voices through the reverb that goes over full scale saturates softly (a little warmth) where a hard clip would crackle */
+static inline float soft_ceiling(float x)
+{
+    const float a = x < 0.0f ? -x : x;
+    if (a <= 0.75f) return x;
+    const float y = 0.75f + 0.25f * fm_tanhf((a - 0.75f) * 4.0f);
+    return x < 0.0f ? -y : y;
+}
+
+/* a limiter ahead of it: when the mix goes over 0.9 the gain comes down at once (a little over half a millisecond) and climbs back over about a tenth of a second,
+ * so a loud pad is turned down as a whole and not squashed peak by peak */
+static float lim_g = 1.0f;
+static void master_limit(float *l, float *r, int n)
+{
+    for (int i = 0; i < n; i++) {
+        const float pl = l[i] < 0.0f ? -l[i] : l[i], pr = r[i] < 0.0f ? -r[i] : r[i], pk = pl > pr ? pl : pr;
+        const float want = pk > 0.9f ? 0.9f / pk : 1.0f;
+        if (want < lim_g) lim_g += (want - lim_g) * 0.08f; else lim_g += (want - lim_g) * 0.00023f;
+        l[i] *= lim_g; r[i] *= lim_g;
+    }
+}
