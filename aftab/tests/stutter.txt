@@ -1,0 +1,13 @@
+wait 4500
+key 0 down
+wait 800
+wav stutter.wav
+wait 500
+press HOME
+wait 100
+key 15 down
+wait 1500
+key 15 up
+release HOME
+wait 800
+wavstop

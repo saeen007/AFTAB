@@ -133,8 +133,25 @@ static void seq_age(float q)                           /* q quarters of a step h
             if (sq_hn[r][j] && (sq_hr[r][j] -= q) <= 0.0f) { seq_off(r, sq_hn[r][j]); sq_hn[r][j] = 0; }
 }
 
+static uint8_t nr_n[4][SQ_POLY];                       /* the notes each lane played last, and the drums last hit: what note repeat plays again */
+static uint16_t nr_dm;
+static uint8_t nr_half;                                /* the half-way point of this step has been passed */
+static void seq_repeat(void)                           /* note repeat: the last notes and drums again, half way through the step */
+{
+    for (int r = 0; r < 4; r++) {
+        if (r == 2 || sq_mute[r] || (r == 1 && !lane_c_fm)) continue;
+        for (int j = 0; j < SQ_POLY; j++) {
+            const int nt = nr_n[r][j];
+            if (!nt) continue;
+            if (!ncount[r][nt]) { from_seq = 1; note_in(r, nt, 1); from_seq = 0; }
+            seq_hold(r, nt, 2.0f);
+        }
+    }
+    if (!sq_mute[2]) { for (int i = 0; i < NDRUM; i++) if (nr_dm >> i & 1) drum_trigger(i); }
+}
 static void seq_fire(void)                             /* a new step begins */
 {
+    nr_half = 0;
     if (sq_pos % 16u == 0u) for (int r = 0; r < 4; r++) if (pm_pend[r]) perf_flip(r);      /* a bar begins: the mutes waiting for it */
     for (int r = 0; r < 4; r++) {
         if (r == 2) continue;                           /* the drums are below */
@@ -147,6 +164,7 @@ static void seq_fire(void)                             /* a new step begins */
             for (int j = 0; j < SQ_HELD; j++)           /* a tied note ends as the next one begins */
                 if (sq_hn[r][j] && sq_hr[r][j] > 1000.0f) { seq_off(r, sq_hn[r][j]); sq_hn[r][j] = 0; }
             row_acc[r] = (SQ_F(r, s) & 1) ? 1.5f : 1.0f;
+            for (int j = 0; j < SQ_POLY; j++) nr_n[r][j] = a->n[s][j];
             float len = (SQ_F(r, s) & 2) ? 1.0e6f : seq_gate_q(SQ_G(r, s));
             for (int j = 0; j < SQ_POLY; j++)
                 if (a->n[s][j]) { if (!ncount[r][a->n[s][j]]) { from_seq = 1; note_in(r, a->n[s][j], 1); from_seq = 0; } seq_hold(r, a->n[s][j], len); }
@@ -159,6 +177,9 @@ static void seq_fire(void)                             /* a new step begins */
         const SqD *dd = sqdp();
         int s = (int)(sq_pos % dd->len);
         sq_stp[2] = s;
+        uint16_t hit = 0;
+        for (int i = 0; i < NDRUM; i++) if (DB(dd->d, i, s)) hit |= (uint16_t)(1u << i);
+        if (hit) nr_dm = hit;
         if (!sq_mute[2])
             for (int i = 0; i < NDRUM; i++)
                 if (DB(dd->d, i, s)) { dvel = DB(dd->da, i, s) ? 1.5f : 1.0f; drum_trigger(i); }
@@ -280,6 +301,7 @@ static void seq_tick(void)                             /* a MIDI clock tick (24 
     sq_tick++;
     seq_age(4.0f / 6.0f);
     if (sq_tick % 6u == 0) { sq_pos++; sq_acc = 0.0f; seq_fire(); metro_click(); }
+    else if (sq_tick % 6u == 3u && (pf_on & PF_NR)) seq_repeat();
 }
 static void seq_block(int n)                           /* our own tempo: n more samples */
 {
@@ -288,6 +310,7 @@ static void seq_block(int n)                           /* our own tempo: n more 
     seq_age(4.0f * (float)n / (SR * 15.0f / bpm_now()));
     sq_acc += (float)n;
     while (sq_acc >= len) { sq_acc -= len; sq_pos++; len = seq_step_len(); seq_fire(); metro_click(); }
+    if (!nr_half && sq_acc >= 0.5f * len) { nr_half = 1; if (pf_on & PF_NR) seq_repeat(); }
 }
 static float seq_now_q(void)                           /* where the sequencer is, in quarters of a step since the start */
 {

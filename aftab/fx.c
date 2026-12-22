@@ -384,6 +384,9 @@ void fx_space(const float *dbus, const float *rbus, float *ol, float *or_, int n
 #define PF_PM 32u                                       /* pump: the mix ducks on every beat and swells back, like a sidechain */
 #define PF_RS 64u                                       /* riser: a high-pass and a noise sweep climbing for as long as the key is held; let go and it drops */
 #define PF_LF 128u                                      /* lo-fi: the mix crushed to a low sample rate and few bits */
+#define PF_NR 256u                                      /* note repeat: the last notes and drums played again every half step (the sequencer does it) */
+#define PF_ST 512u                                      /* stutter: the last 32nd of the mix looped */
+#define PF_TS 1024u                                     /* tape stop: the mix slows to a halt, half a second */
 static volatile uint32_t pf_on;                         /* the effects held right now (the screen sets it, the audio reads it) */
 static float pf_lhz = 20000.0f, pf_hhz = 20.0f;         /* the two cutoffs, gliding */
 static float pf_rv, pf_dl;                              /* the two throws, 0..1 */
@@ -463,5 +466,55 @@ static void pf_fx2(float *l, float *r, int n, float ph, float dph)
             v = r[i] + w;
             pf_rb1[1] += kr * (v - pf_rb1[1]); v -= pf_rb1[1]; pf_rb2[1] += kr * (v - pf_rb2[1]); r[i] = v - pf_rb2[1];
         }
+    }
+}
+
+/* stutter and tape stop share one half-rate mono ring of the finished mix (in the spare RAM, outside the budget): it records all the time; the stutter
+ * freezes it and loops the last 32nd, the tape stop keeps recording and reads it back slower and slower. Both play mono while they are on. */
+#define PF_RN 6400
+static int16_t pf_ring[PF_RN] PLAT_SPARE;
+static int pf_rw, pf_rodd, pf_mode;                     /* the write place, which half of a pair, 0 none / 1 stutter / 2 tape stop */
+static float pf_rh, pf_gw, pf_tp, pf_tt, pf_rp;          /* the held sample, the wet amount, the tape's read place and time, the stutter's place in its loop */
+static int pf_ss, pf_sl;                                /* the stutter loop: where it starts, how long (half-rate samples) */
+static float pf_rd(float p)                             /* the ring at the place p (half-rate samples), linear */
+{
+    int i = (int)p; const float f = p - (float)i;
+    i %= PF_RN; if (i < 0) i += PF_RN;
+    const int j = i + 1 < PF_RN ? i + 1 : 0;
+    return ((float)pf_ring[i] + f * (float)(pf_ring[j] - pf_ring[i])) * (1.0f / 16384.0f);
+}
+static void pf_tape(float *l, float *r, int n, float dph)
+{
+    const uint32_t on = pf_on;
+    if (pf_mode == 0) {
+        if (on & PF_ST) {
+            pf_mode = 1; int sl = (int)(1.0f / (dph * 16.0f));
+            pf_sl = sl < 128 ? 128 : sl > 6000 ? 6000 : sl; pf_ss = (pf_rw - pf_sl + PF_RN) % PF_RN; pf_rp = 0.0f;
+        } else if (on & PF_TS) { pf_mode = 2; pf_tp = (float)pf_rw; pf_tt = 0.0f; }
+    }
+    const int live = pf_mode == 1 ? (on & PF_ST) != 0 : pf_mode == 2 ? (on & PF_TS) != 0 : 0;
+    for (int i = 0; i < n; i++) {
+        const float m = 0.5f * (l[i] + r[i]);
+        if (pf_mode != 1) {                             /* the ring records, a half-rate sample for every two */
+            if (!pf_rodd) pf_rh = m;
+            else { float v = (pf_rh + m) * 8192.0f; v = v > 32000.0f ? 32000.0f : v < -32000.0f ? -32000.0f : v; pf_ring[pf_rw] = (int16_t)v; if (++pf_rw >= PF_RN) pf_rw = 0; }
+            pf_rodd ^= 1;
+        }
+        if (!pf_mode) continue;
+        float w = 0.0f;
+        if (pf_mode == 1) {
+            const int a = (int)pf_rp; const float e1 = (float)a * 0.0625f, e2 = (float)(pf_sl - a) * 0.0625f;
+            w = pf_rd((float)(pf_ss + a)) * (e1 < 1.0f ? e1 : 1.0f) * (e2 < 1.0f ? e2 : 1.0f);
+            pf_rp += 0.5f; if (pf_rp >= (float)pf_sl) pf_rp -= (float)pf_sl;
+        } else {
+            const float s = 1.0f - pf_tt * 2.0f > 0.0f ? 1.0f - pf_tt * 2.0f : 0.0f;       /* half a second to a stop */
+            pf_tt += 1.0f / SR;
+            if ((float)pf_rw - pf_tp < 0.0f) pf_tp -= (float)PF_RN;                        /* the write place went round */
+            w = pf_rd(pf_tp) * s;
+            pf_tp += 0.5f * s;
+        }
+        pf_gw += ((live ? 1.0f : 0.0f) - pf_gw) * 0.004f;
+        l[i] += (w - l[i]) * pf_gw; r[i] += (w - r[i]) * pf_gw;
+        if (!live && pf_gw < 0.002f) { pf_gw = 0.0f; pf_mode = 0; break; }
     }
 }

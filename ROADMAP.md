@@ -20,7 +20,7 @@ Ideas and next steps, in the order we would take them. Not promises.
 
 The keyboard is F3 to G5: 11 black keys (4 used now) and 16 white keys (4 used, the lane mutes F G A B).
 Done in 1.7.0: F#3 low-pass, G#3 high-pass, A#3 reverb throw, C#4 delay throw, D#4 gater, A#4 pump, C#5 riser, F#5 lo-fi.
-Still to do: F#4 note repeat, G#4 stutter (needs about 16 KB of buffer), D#5 tape stop; phaser later.
+Also F#4 note repeat, G#4 stutter and D#5 tape stop. Still to do: phaser (a white key, or later).
 
 ## Later
 

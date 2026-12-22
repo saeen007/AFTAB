@@ -514,6 +514,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         if (sq_run) ph = ((float)(sq_pos & 3u) + fm_minf(sq_acc / seq_step_len(), 1.0f)) * 0.25f;
         else { ph = pf_free; pf_free += (float)n * dph; pf_free -= (float)(int)pf_free; }
         pf_fx2(fxl, fxr, (int)n, ph, dph);
+        pf_tape(fxl, fxr, (int)n, dph);
     }
     click_render(fxl, fxr, (int)n);
     jingle_render(fxl, fxr, (int)n);
@@ -1669,9 +1670,9 @@ static uint8_t home_pend;                               /* HOME is down: 1 = a t
 static uint32_t home_t0;                                /* when HOME went down */
 static int btn_held_home;                               /* HOME is held on the lanes page (the pads mute the lanes) */
 static const uint8_t HWK[4] = {0, 2, 4, 6};             /* the first four white keys: F G A B */
-#define NPFX 8
-static const uint8_t HFX[NPFX] = {1, 3, 5, 8, 10, 17, 20, 25};   /* the black keys F# G# A# C# D# A# C# F#: low-pass, high-pass, reverb throw, delay throw, gater, pump, riser, lo-fi (bit n of pf_on) */
-static const char *const HFXN[NPFX] = {"LOW-PASS", "HIGH-PASS", "REVERB THROW", "DELAY THROW", "GATER", "PUMP", "RISER", "LO-FI"};
+#define NPFX 11
+static const uint8_t HFX[NPFX] = {1, 3, 5, 8, 10, 17, 20, 25, 13, 15, 22};   /* the black keys F# G# A# C# D# A# C# F#: low-pass, high-pass, reverb throw, delay throw, gater, pump, riser, lo-fi (bit n of pf_on) */
+static const char *const HFXN[NPFX] = {"LOW-PASS", "HIGH-PASS", "REVERB THROW", "DELAY THROW", "GATER", "PUMP", "RISER", "LO-FI", "NOTE REPEAT", "STUTTER", "TAPE STOP"};
 
 /* the name of the chord that chord_notes gives for the pitch class pc: the quality only ("m7", "maj7", "7", "m7b5" ...) */
 static void chord_quality(int pc, char *q)
