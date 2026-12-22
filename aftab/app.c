@@ -1425,7 +1425,7 @@ static void gfx_bass(void)                              /* the bass: the filter'
         }
         cv_rect(0, base, 240, 1, C_LINE);
         cv_text(4, base + 6, &FONT_XS, "THE FILTER OPENS, THEN CLOSES", C_GRAY);
-    } else if (grp == 2) {
+    } else if (grp == 3) {
         int wt[4] = {bp.a ? 10 + bp.a : 0, bp.d ? 10 + bp.d : 0, 60, bp.r ? 10 + bp.r : 0}, w[4];
         const int tot = wt[0] + wt[1] + wt[2] + wt[3], sl = base - (base - top) * bp.s / 100;
         w[0] = 236 * wt[0] / tot; w[1] = 236 * wt[1] / tot; w[2] = 236 * wt[2] / tot; w[3] = 236 - w[0] - w[1] - w[2];
@@ -1442,7 +1442,7 @@ static void gfx_bass(void)                              /* the bass: the filter'
             thick(xs[st], ys[st], xs[st + 1], ys[st + 1], ORG);
             cv_text((xs[st] + xs[st + 1]) / 2 - 3, base + 6, &FONT_XS, ST[st], C_GRAY);
         }
-    } else if (grp == 3) {                              /* the feel: the level dips at each kick (the line), and the octave pattern of the roll under it */
+    } else if (grp == 2) {                              /* the feel: the level dips at each kick (the line), and the octave pattern of the roll under it */
         const float tm = 0.06f + (float)bp.dtime / 100.0f * 0.40f, dp = (float)bp.duck / 100.0f * 0.95f;
         const int wd = (int)(tm * 300.0f), x0 = 6;
         int last = top, lx = x0;
@@ -1751,7 +1751,7 @@ static void draw_wave(int playing_now)
 /* ---- effects pages: SELECT turns to the next group of four, ALGO changes the type ---- */
 static int grp_lit(void) { return grp; }
 static char name_at(const char *s, int i) { for (int j = 0; j <= i; j++) if (!s[j]) return ' '; return s[i]; }       /* a name's letter i (a short one is read no further than its end) */
-static int page_ngrp(void) { return page == PG_SONG ? 2 : page == PG_BASS ? 5 : page == PG_DRN ? 4 : page == PG_FM ? 10 : page == PG_OSC ? 1 : page == PG_ENV ? 2 : page == PG_LFO ? 2 : page == PG_DRM ? NDRUM : page == PG_SEQ ? 3 : page == PG_ARP ? 3 : page == PG_GLO ? 4 : page == PG_REV || page == PG_CHO || page == PG_DIS || page == PG_EQ ? 2 : 1; }
+static int page_ngrp(void) { return page == PG_SONG ? 2 : page == PG_BASS ? (grp < 3 ? 3 : 1) : page == PG_DRN ? 4 : page == PG_FM ? 10 : page == PG_OSC ? 1 : page == PG_ENV ? 2 : page == PG_LFO ? 2 : page == PG_DRM ? NDRUM : page == PG_SEQ ? 3 : page == PG_ARP ? 3 : page == PG_GLO ? 4 : page == PG_REV || page == PG_CHO || page == PG_DIS || page == PG_EQ ? 2 : 1; }
 static int page_ntype(void) { return page == PG_FM ? 8 : page == PG_ARP ? ARP_N : page == PG_REV ? 3 : page == PG_DLY ? 4 : page == PG_CHO ? 2 : page == PG_DIS ? 5 : page == PG_EQ ? 2 : page == PG_FILT ? FT_N : page == PG_DRM ? NKIT : 1; }
 /* the send the REV and DLY pages edit: the lane being edited's own (the synth, the FM, the drums) */
 static uint8_t *rev_send(void) { return IS_DR ? &dn_p[DN_RV] : arow == 2 ? &drm.lvl[1] : IS_FM ? &fmp.rv : IS_BASS ? &bp.rv : &rowset[srow].rv[4]; }
@@ -3199,7 +3199,7 @@ static void draw_page(void)
         cv_begin(240, 24, C_BLACK);
         cv_text(10, 2, &FONT_B, "BASS", C_WHITE);
         cv_text(58, 2, &FONT_B, bp.name, C_HI);
-        cv_text(150, 2, &FONT_B, grp == 1 ? "FLT" : grp == 2 ? "AMP" : grp == 3 ? "FEEL" : grp == 4 ? "MOTION" : "OSC", C_WHITE);
+        cv_text(150, 2, &FONT_B, grp == 1 ? "FLT" : grp == 3 ? "AMP" : grp == 2 ? "FEEL" : grp == 4 ? "MOTION" : "OSC", C_WHITE);
         grp_dots();
         cv_blit(0, 0);
         gfx_bass(); cells_begin();
@@ -3209,10 +3209,10 @@ static void draw_page(void)
         } else if (grp == 1) {
             sgn((int)bp.eamt * 2 - 100, "%", t[0]); fmt_time(bs_tf(bp.fdec), t[1]); pct(bp.ktrk, t[2]); pct(bp.click, t[3]);
             cell(0, "ENV AMT", bp.eamt, t[0]); cell(1, "DECAY", bp.fdec, t[1]); cell(2, "KEYTRK", bp.ktrk, t[2]); cell(3, "CLICK", bp.click, t[3]);
-        } else if (grp == 2) {
+        } else if (grp == 3) {
             fmt_time(bs_ta(bp.a), t[0]); fmt_time(bs_td(bp.d), t[1]); pct(bp.s, t[2]); fmt_time(bs_td(bp.r), t[3]);
             cell(0, "ATTACK", bp.a, t[0]); cell(1, "DECAY", bp.d, t[1]); cell(2, "SUSTAIN", bp.s, t[2]); cell(3, "RELEASE", bp.r, t[3]);
-        } else if (grp == 3) {
+        } else if (grp == 2) {
             pct(bp.duck, t[0]); fmt_time(0.06f + (float)bp.dtime / 100.0f * 0.40f, t[1]); pct(bp.tape, t[3]);
             cell(0, "DUCK", bp.duck, t[0]); cell(1, "TIME", bp.dtime, t[1]); pick_cell(2, "OCTAVE", bp.oct, 2, bp.oct == 0 ? "OFF" : bp.oct == 1 ? "8TH" : "16TH"); cell(3, "TAPE", bp.tape, t[3]);
         } else {
@@ -3288,7 +3288,7 @@ static void turn(int k, int d)
     case PG_BASS:
         if (grp == 0) { if (k == 0) { int m = BSMOD + (d > 0 ? 1 : -1); m = m < 0 ? 0 : m >= BS_NMOD ? BS_NMOD - 1 : m; bp.wob = (uint8_t)((bp.wob & 7) | (m << 3)); } else if (k == 1) knob(&bp.wave, d); }
         else if (grp == 1) { uint8_t *e[4] = {&bp.eamt, &bp.fdec, &bp.ktrk, &bp.click}; knob(e[k], d); }
-        else if (grp == 3) { if (k == 2) pick(&bp.oct, d, 2); else { uint8_t *e[4] = {&bp.duck, &bp.dtime, 0, &bp.tape}; knob(e[k], d); } }
+        else if (grp == 2) { if (k == 2) pick(&bp.oct, d, 2); else { uint8_t *e[4] = {&bp.duck, &bp.dtime, 0, &bp.tape}; knob(e[k], d); } }
         else if (grp == 4) { if (k == 1) pick(&bp.slide, d, 1); else if (k == 2) { int w = BSW + (d > 0 ? 1 : -1); w = w < 0 ? 0 : w > 4 ? 4 : w; bp.wob = (uint8_t)((bp.wob & ~7) | w); } else knob(k == 0 ? &bp.gl : &bp.wdep, d); }
         else if (k == 2) knob(&bp.s, d);
         else { uint8_t *e[4] = {&bp.a, &bp.d, 0, &bp.r}; *e[k] = (uint8_t)fm_clampf((float)(*e[k] + d), 0, 100); }     /* the times move one step a click: finer */
@@ -3538,9 +3538,9 @@ static void input(void)
     }
     const uint32_t pg0 = page;
     if ((down & (1u << B_EDIT)) && IS_BASS) {       /* BASS: EDIT steps the oscillator, the filter, then the feel (ENV is the amp, LFO the motion) */
-        grp = page == PG_BASS ? (grp == 0 ? 1 : grp == 1 ? 3 : 0) : 0; page = PG_BASS; focus = -1; lcd_fill(0, 0, 240, 240, C_BLACK);
+        grp = page == PG_BASS && grp < 2 ? grp + 1 : 0; page = PG_BASS; focus = -1; lcd_fill(0, 0, 240, 240, C_BLACK);
     } else if ((down & (1u << B_ENV)) && IS_BASS) {  /* ENV: the amp envelope */
-        grp = 2; page = PG_BASS; focus = -1; lcd_fill(0, 0, 240, 240, C_BLACK);
+        grp = 3; page = PG_BASS; focus = -1; lcd_fill(0, 0, 240, 240, C_BLACK);
     } else if ((down & (1u << B_LFO)) && IS_BASS) {  /* LFO: the bass's motion page */
         grp = 4; page = PG_BASS; focus = -1; lcd_fill(0, 0, 240, 240, C_BLACK);
     } else if ((down & (1u << B_EDIT)) && IS_FM) {         /* FM: EDIT steps GLOBAL, then each operator's TONE */
