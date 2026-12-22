@@ -3,11 +3,13 @@
 Versions follow `MAJOR.MINOR.PATCH`. Each release is a git tag and a GitHub Release with `aftab.fwsc`.
 Work in progress is listed under **Unreleased** until a version is cut.
 
-## 1.6.0 - 2026-12-22
+## 1.6.1 - 2026-12-23
 
 ### Added
 - SEL has a VOICING knob: NORMAL, WIDE (the second note up an octave, an open chord) and WIDER (also the root down an octave). It adds no notes, so it costs no extra polyphony.
 - Six more chords: 7SUS2, 7SUS4, ADD11, 11TH, QUART (stacked fourths) and OCT.
+
+## 1.6.0 - 2026-12-22
 
 ### Changed
 - Songs now keep every pattern each lane has used (empty ones are left out and only the steps a pattern reaches are stored), not just the one it was playing. LOAD clears the patterns first, then restores the song's. SAVE says SONG TOO BIG when a song will not fit its slot. Songs saved before still load.
