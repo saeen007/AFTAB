@@ -60,12 +60,6 @@ wavstop
 wait 100
 tap EDIT
 wait 100
-tap EDIT
-wait 100
-tap EDIT
-wait 100
-tap EDIT
-wait 100
 shot osc4.png
 shot osc4.png
 spin K2 1
