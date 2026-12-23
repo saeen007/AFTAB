@@ -12,12 +12,5 @@ wait 200
 shot m2.png
 shot m2.png
 key 5 up
-spin K1 1
-wait 300
-shot m3.png
-shot m3.png
-wait 3500
-shot m4.png
-shot m4.png
 release HOME
 wait 300

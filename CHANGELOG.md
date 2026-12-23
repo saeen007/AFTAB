@@ -6,9 +6,7 @@ Work in progress is listed under **Unreleased** until a version is cut.
 ## Unreleased
 
 ### Added
-- Key map: hold HOME on the lanes page and the screen draws the keyboard with what every key does (the lane mutes A to D, the live FX, the six sections); lit keys are on. Turn a knob and that lane's dials show for three seconds, then the map returns.
-- A one-line hint above the dials on the lanes page, SEQ, the FX pages, ARP and the SONG page, saying what the next press of the page's button does.
-- The lane letter, in orange above the page dots, on the synth, FM, drone, bass and drums pages.
+- Key map: hold HOME on the lanes page and the keyboard is drawn in place of the lanes, showing what every key does (the lane mutes A to D, the live FX, the six sections); lit keys are on. The lane's own dials stay below it.
 - 16 song slots (there were 8). The old ones stay where they were.
 - UNDO on the SONG page: turn the fourth knob to put back the slot that the last save or delete changed (one step; it is kept when you power off). An overwrite gets the old song back, a delete restores it, and a save into an empty slot empties it again.
 
