@@ -130,13 +130,8 @@ float fx_eq_q(int k) { return 0.3f * fm_expf(3.2189f * (float)k / 100.0f); }    
 
 /* eq[]: type lowdB lmF lmdB lmQ hmF hmdB hmQ highdB. Band 0 low shelf 120 Hz, 1 peak, 2 peak, 3 high shelf 8 kHz.
  * c[] = b0 b1 b2 a1 a2 (a0 = 1) */
-static void eq_coef(const uint8_t *eq, int band, float *c)
+static void eq_bq(int band, float db, float f, float q, float *c)   /* one band's biquad: 0 low shelf, 1 and 2 peaks, 3 high shelf */
 {
-    float db, f, q;
-    if (band == 0) { db = fx_eq_db(eq[1]); f = 120.0f; q = 0.7f; }
-    else if (band == 1) { db = fx_eq_db(eq[3]); f = fx_eq_f(0, eq[2]); q = fx_eq_q(eq[4]); }
-    else if (band == 2) { db = fx_eq_db(eq[6]); f = fx_eq_f(1, eq[5]); q = fx_eq_q(eq[7]); }
-    else { db = fx_eq_db(eq[8]); f = 8000.0f; q = 0.7f; }
     float A = fm_expf(db * 0.0575646f), w = 6.2831853f * fm_minf(f, 19000.0f) / SR;
     float cs = fm_cosf(w), sn = fm_sinf(w), al = sn / (2.0f * q), b0, b1, b2, a0, a1, a2;
     if (band == 1 || band == 2) {
@@ -154,6 +149,15 @@ static void eq_coef(const uint8_t *eq, int band, float *c)
     }
     c[0] = b0 / a0; c[1] = b1 / a0; c[2] = b2 / a0; c[3] = a1 / a0; c[4] = a2 / a0;
 }
+static void eq_coef(const uint8_t *eq, int band, float *c)
+{
+    float db, f, q;
+    if (band == 0) { db = fx_eq_db(eq[1]); f = 120.0f; q = 0.7f; }
+    else if (band == 1) { db = fx_eq_db(eq[3]); f = fx_eq_f(0, eq[2]); q = fx_eq_q(eq[4]); }
+    else if (band == 2) { db = fx_eq_db(eq[6]); f = fx_eq_f(1, eq[5]); q = fx_eq_q(eq[7]); }
+    else { db = fx_eq_db(eq[8]); f = 8000.0f; q = 0.7f; }
+    eq_bq(band, db, f, q, c);
+}
 
 /* the EQ's gain at f Hz (all four bands), as a ratio */
 float fx_eq_mag(const uint8_t *eq, float f)
@@ -167,6 +171,49 @@ float fx_eq_mag(const uint8_t *eq, float f)
         m *= fm_sqrtf((nr * nr + ni * ni) / (dr * dr + di * di + 1e-12f));
     }
     return m;
+}
+
+/* ---- the lanes' own EQ (B, C, D): low shelf 120 Hz, one sweepable mid, high shelf 8 kHz. p[4] = low dB, mid freq, mid dB, high dB (50 = flat) ---- */
+float fx_eq3_f(int k) { return 150.0f * fm_expf(3.9f * (float)k / 100.0f); }                /* 150 Hz .. 7.4 kHz */
+typedef struct { float z[3][2]; } Eq3S;
+static void eq3_coef(const uint8_t *p, int b, float *c)
+{
+    if (b == 0) eq_bq(0, fx_eq_db(p[0]), 120.0f, 0.7f, c);
+    else if (b == 1) eq_bq(1, fx_eq_db(p[2]), fx_eq3_f(p[1]), 0.9f, c);
+    else eq_bq(3, fx_eq_db(p[3]), 8000.0f, 0.7f, c);
+}
+float fx_eq3_mag(const uint8_t *p, float f)
+{
+    float w = 6.2831853f * f / SR, c1 = fm_cosf(w), s1 = fm_sinf(w), c2 = fm_cosf(2 * w), s2 = fm_sinf(2 * w), m = 1.0f;
+    for (int b = 0; b < 3; b++) {
+        float c[5];
+        eq3_coef(p, b, c);
+        float nr = c[0] + c[1] * c1 + c[2] * c2, ni = -(c[1] * s1 + c[2] * s2);
+        float dr = 1.0f + c[3] * c1 + c[4] * c2, di = -(c[3] * s1 + c[4] * s2);
+        m *= fm_sqrtf((nr * nr + ni * ni) / (dr * dr + di * di + 1e-12f));
+    }
+    return m;
+}
+static void fx_eq3(Eq3S *s, const uint8_t *p, float *x, int n)       /* in place; a band at 0 dB costs nothing */
+{
+    const uint8_t g[3] = {p[0], p[2], p[3]};
+    float c[3][5];
+    int on[3];
+    for (int b = 0; b < 3; b++) {
+        on[b] = g[b] != 50;
+        if (on[b]) eq3_coef(p, b, c[b]); else s->z[b][0] = s->z[b][1] = 0.0f;
+    }
+    if (!(on[0] | on[1] | on[2])) return;
+    for (int i = 0; i < n; i++) {
+        float v = x[i];
+        for (int b = 0; b < 3; b++) {
+            if (!on[b]) continue;
+            const float *k = c[b];
+            float y = k[0] * v + s->z[b][0];
+            s->z[b][0] = k[1] * v - k[3] * y + s->z[b][1]; s->z[b][1] = k[2] * v - k[4] * y; v = y;
+        }
+        x[i] = v;
+    }
 }
 
 static float ds_sat(int type, float g, float x)

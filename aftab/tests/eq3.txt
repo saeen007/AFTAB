@@ -1,0 +1,172 @@
+wait 4500
+tap HOME
+wait 300
+tap HOME
+wait 300
+spin SELECT 1
+wait 100
+spin SELECT 1
+wait 100
+spin SELECT 1
+wait 100
+tap FX
+wait 100
+tap FX
+wait 100
+tap FX
+wait 100
+tap FX
+wait 100
+tap FX
+wait 100
+spin K1 1
+wait 20
+spin K1 1
+wait 20
+spin K1 1
+wait 20
+spin K1 1
+wait 20
+spin K1 1
+wait 20
+spin K1 1
+wait 20
+spin K1 1
+wait 20
+spin K1 1
+wait 20
+spin K1 1
+wait 20
+spin K1 1
+wait 20
+spin K1 1
+wait 20
+spin K1 1
+wait 20
+spin K1 1
+wait 20
+spin K1 1
+wait 20
+spin K1 1
+wait 20
+spin K1 1
+wait 20
+spin K1 1
+wait 20
+spin K1 1
+wait 20
+spin K1 1
+wait 20
+spin K1 1
+wait 20
+spin K1 1
+wait 20
+spin K1 1
+wait 20
+spin K1 1
+wait 20
+spin K1 1
+wait 20
+spin K1 1
+wait 20
+spin K1 1
+wait 20
+spin K1 1
+wait 20
+spin K1 1
+wait 20
+spin K1 1
+wait 20
+spin K1 1
+wait 20
+spin K2 1
+wait 20
+spin K2 1
+wait 20
+spin K2 1
+wait 20
+spin K2 1
+wait 20
+spin K2 1
+wait 20
+spin K2 1
+wait 20
+spin K2 1
+wait 20
+spin K2 1
+wait 20
+spin K2 1
+wait 20
+spin K2 1
+wait 20
+spin K3 -1
+wait 20
+spin K3 -1
+wait 20
+spin K3 -1
+wait 20
+spin K3 -1
+wait 20
+spin K3 -1
+wait 20
+spin K3 -1
+wait 20
+spin K3 -1
+wait 20
+spin K3 -1
+wait 20
+spin K3 -1
+wait 20
+spin K3 -1
+wait 20
+spin K3 -1
+wait 20
+spin K3 -1
+wait 20
+spin K3 -1
+wait 20
+spin K3 -1
+wait 20
+spin K3 -1
+wait 20
+spin K4 1
+wait 20
+spin K4 1
+wait 20
+spin K4 1
+wait 20
+spin K4 1
+wait 20
+spin K4 1
+wait 20
+spin K4 1
+wait 20
+spin K4 1
+wait 20
+spin K4 1
+wait 20
+spin K4 1
+wait 20
+spin K4 1
+wait 20
+spin K4 1
+wait 20
+spin K4 1
+wait 20
+spin K4 1
+wait 20
+spin K4 1
+wait 20
+spin K4 1
+wait 20
+shot e1.png
+shot e1.png
+tap HOME
+wait 300
+wav e.wav
+key 0 down
+wait 300
+key 0 up
+wait 500
+wavstop
+wait 200
