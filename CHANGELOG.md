@@ -6,7 +6,7 @@ Work in progress is listed under **Unreleased** until a version is cut.
 ## Unreleased
 
 ### Added
-- Key map: hold HOME on the lanes page and the keyboard is drawn in place of the lanes, showing what every key does (the lane mutes A to D, the live FX, the six sections); lit keys are on. The lane's own dials stay below it.
+- Key map: hold HOME on the lanes page for a moment (a quick tap does not show it) and a small keyboard is drawn under a short list of the lanes, showing what every key does (the lane mutes A to D, the live FX, the six sections); lit keys are on. The lane's own dials stay below it.
 - 16 song slots (there were 8). The old ones stay where they were.
 - UNDO on the SONG page: turn the fourth knob to put back the slot that the last save or delete changed (one step; it is kept when you power off). An overwrite gets the old song back, a delete restores it, and a save into an empty slot empties it again.
 

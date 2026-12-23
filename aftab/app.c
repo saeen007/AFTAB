@@ -1759,6 +1759,7 @@ static void lfo_selectors(void)                         /* WAVE FORM: the six wa
 static uint32_t kheld;                                  /* the pads held right now (for the SEL piano) */
 static uint8_t home_pend;                               /* HOME is down: 1 = a tap so far (on the lanes page it waits for the release), 2 = it is a modifier now or already went */
 static uint32_t home_t0;                                /* when HOME went down */
+static uint32_t home_t; static int home_map;            /* when HOME went down, and whether it has been held long enough for the key map */
 static int btn_held_home;                               /* HOME is held on the lanes page (the pads mute the lanes) */
 static const uint8_t HSK[SQ_NPAT] = {7, 9, 11, 12, 14, 16};   /* the next six white keys (C D E F G A) pick the sections */
 static void sec_key(int c)                             /* a section asked for while the lanes page is held: it begins when this one ends */
@@ -2479,28 +2480,43 @@ static void perf_toggle(int p)                          /* hold HOME and press t
     if (sq_run) pm_pend[r] ^= 1u; else perf_flip(r);
 }
 static uint32_t perf_led(void) { uint32_t m = 0; for (int p = 0; p < 4; p++) if (!perf_muted(ROW_ORD[p])) m |= 1u << HWK[p]; m |= 1u << HSK[SQCUR(0)]; if (sq_next >= 0 && (plat_ms() & 256u)) m |= 1u << HSK[sq_next]; return m; }   /* the pads of the lanes that are playing */
-static void gfx_home_map(void)                          /* HOME held: what every key does, drawn on a keyboard in place of the lanes; what is on is lit (the dials stay below) */
+static void gfx_home_map(void)                          /* HOME held: the lanes in short, and under them what every key does, drawn on a keyboard; what is on is lit (the dials stay below) */
 {
     static const uint8_t WK[16] = {0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26};
     static const char *const HFXS[NPFX] = {"LP", "HP", "RV", "DL", "GT", "PM", "RS", "LF", "RP", "ST", "TP"};
     static const char *const SECS[6] = {"IN", "M1", "M2", "BU", "CH", "BR"}, *const LN[4] = {"A", "B", "C", "D"};
     cv_begin(240, 120, C_BLACK);
+    for (int p = 0; p < 4; p++) {                       /* the lanes, a line each */
+        const int r = ROW_ORD[p], mu = perf_muted(r), sel = r == arow, y = 15 * p;
+        char t[2] = {row_letter(r), 0}, nm[20];
+        if (sel) cv_rect(0, y, 240, 14, FILL);
+        cv_text(6, y + 2, &FONT_XS, t, mu ? C_DIM : sel ? C_HI : C_GRAY);
+        if (r == 0) trim_name(&APRE(banks[0].cur), nm);
+        else if (r == 2) { nm[0] = 0; cat(nm, KITN[drm.kit]); cat(nm, " KIT"); }
+        else if (r == 1 && !lane_c_fm) { nm[0] = 0; cat(nm, "DRONE"); }
+        else { nm[0] = 0; cat(nm, r == 1 ? fmi[1].p.name : bp_nm()); }
+        cv_text(22, y + 2, &FONT_XS, nm, mu ? C_DIM : C_WHITE);
+        const int lvl = r == 3 ? fmst.lvl : r == 1 ? (lane_c_fm ? fmi[1].lvl : dn_p[DN_LVL]) : drm.lvl[r];
+        cv_rect(170, y + 4, 60, 5, C_LINE);
+        cv_rect(170, y + 4, 60 * lvl / 100, 5, mu ? C_DIM : sel ? C_HI : ORG);
+        if (mu) cv_text(130, y + 2, &FONT_XS, "MUTED", RGB(230, 70, 60));
+    }
     const uint32_t blink = (plat_ms() / 250u) & 1u;
     for (int w = 0; w < 16; w++) {
         const int k = WK[w], x = w * 15;
         const char *lab = 0; int on = 0;
         for (int p = 0; p < 4; p++) if (k == HWK[p]) { lab = LN[p]; on = !perf_muted(ROW_ORD[p]); }
         for (int s = 0; s < 6; s++) if (k == HSK[s]) { lab = SECS[s]; on = s == SQCUR(0) || (sq_next == s && blink); }
-        cv_rect(x, 14, 14, 100, lab ? (on ? RGB(120, 72, 16) : RGB(40, 34, 30)) : RGB(24, 24, 24));
-        if (lab) cv_text(x + (lab[1] ? 1 : 4), 96, &FONT_XS, lab, on ? C_WHITE : C_GRAY);
+        cv_rect(x, 72, 14, 46, lab ? (on ? RGB(120, 72, 16) : RGB(40, 34, 30)) : RGB(24, 24, 24));
+        if (lab) cv_text(x + (lab[1] ? 1 : 4), 106, &FONT_XS, lab, on ? C_WHITE : C_GRAY);
     }
     for (int f = 0; f < NPFX; f++) {
         const int k = HFX[f];
         int w = 0;
         while (WK[w] < k - 1) w++;
         const int bx = (w + 1) * 15 - 5, on = (pf_on >> f) & 1;
-        cv_rect(bx, 14, 10, 58, on ? ORG : RGB(70, 52, 30));
-        cv_text(bx + 5 - 6, 2, &FONT_XS, HFXS[f], on ? C_HI : C_GRAY);
+        cv_rect(bx, 72, 10, 28, on ? ORG : RGB(70, 52, 30));
+        cv_text(bx + 5 - 6, 61, &FONT_XS, HFXS[f], on ? C_HI : C_GRAY);
     }
     cv_blit(0, 26);
 }
@@ -3472,7 +3488,8 @@ static void draw_page(void)
             for (int f = NPFX - 1; f >= 0; f--) if (pf_on & (1u << f)) nm = HFXN[f];
             strip(nm);
         } else lanes_title();
-        if (btn_held_home) { gfx_home_map(); draw_dials(); break; }      /* HOME held: the key map in place of the lanes, and the four knobs are the selected lane's own (its HOME dials) */
+        if (btn_held_home && home_map) { gfx_home_map(); draw_dials(); break; }
+        if (btn_held_home) { gfx_rows(); draw_dials(); break; }      /* HOME held: the key map in place of the lanes, and the four knobs are the selected lane's own (its HOME dials) */
         gfx_rows();
         cells_begin();
         num(drm.lvl[0], t[0]); num(drm.lvl[2], t[2]); num(fmst.lvl, t[3]); num(lane_c_fm ? fmi[1].lvl : dn_p[DN_LVL], t[1]);
@@ -3814,7 +3831,8 @@ static void input(void)
         return;
     }
     kheld = keys;
-    { const int hv = page == PG_ROWS && home_pend && ((btn >> B_HOME) & 1u); if (hv != btn_held_home) { btn_held_home = hv; redraw = 1; } }
+    { const int hv = page == PG_ROWS && home_pend && ((btn >> B_HOME) & 1u); if (hv != btn_held_home) { btn_held_home = hv; home_t = plat_ms(); redraw = 1; } }
+    { const int mp = btn_held_home && plat_ms() - home_t >= 350u; if (mp != home_map) { home_map = mp; redraw = 1; } }       /* the key map only on a slight long press, not a quick tap */
     if (page == PG_KEY && keys != old_keys) redraw = 1;           /* the SEL piano shows the pads held */
     for (int k = 0; k < NKEYS; k++) {
         uint32_t bit = 1u << k;

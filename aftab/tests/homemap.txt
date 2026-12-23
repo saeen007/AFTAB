@@ -4,6 +4,9 @@ wait 300
 tap HOME
 wait 300
 press HOME
+wait 150
+shot m0.png
+shot m0.png
 wait 400
 shot m1.png
 shot m1.png
@@ -14,3 +17,5 @@ shot m2.png
 key 5 up
 release HOME
 wait 300
+shot m3.png
+shot m3.png
