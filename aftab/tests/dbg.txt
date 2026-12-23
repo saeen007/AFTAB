@@ -60,6 +60,8 @@ wait 300
 tap REC
 wait 400
 tap SEQ
+wait 200
+tap SEQ
 wait 400
 shot d1.png
 wait 90

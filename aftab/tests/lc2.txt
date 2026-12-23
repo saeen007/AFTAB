@@ -39,6 +39,8 @@ wait 100
 shot sq.png
 tap SEQ
 wait 200
+tap SEQ
+wait 200
 shot sq2.png
 wait 100
 shot sq2.png

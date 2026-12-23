@@ -1684,6 +1684,14 @@ static uint32_t kheld;                                  /* the pads held right n
 static uint8_t home_pend;                               /* HOME is down: 1 = a tap so far (on the lanes page it waits for the release), 2 = it is a modifier now or already went */
 static uint32_t home_t0;                                /* when HOME went down */
 static int btn_held_home;                               /* HOME is held on the lanes page (the pads mute the lanes) */
+static const uint8_t HSK[SQ_NPAT] = {7, 9, 11, 12, 14, 16};   /* the next six white keys (C D E F G A) pick the sections */
+static void sec_key(int c)                             /* a section asked for while the lanes page is held: it begins when this one ends */
+{
+    if (!sq_run) { sq_goto(c); sq_next = -1; return; }
+    if (c == SQCUR(0) && sq_next < 0) return;          /* the one playing already */
+    if (sq_next == c || c == SQCUR(0)) { sq_next = -1; message = "CANCELLED"; }
+    else { sq_next = (int8_t)c; message = SQ_SEC[c]; }
+}
 static const uint8_t HWK[4] = {0, 2, 4, 6};             /* the first four white keys: F G A B */
 #define NPFX 11
 static const uint8_t HFX[NPFX] = {1, 3, 5, 8, 10, 17, 20, 25, 13, 15, 22};   /* the black keys F# G# A# C# D# A# C# F#: low-pass, high-pass, reverb throw, delay throw, gater, pump, riser, lo-fi (bit n of pf_on) */
@@ -1881,7 +1889,7 @@ static void draw_wave(int playing_now)
 /* ---- effects pages: SELECT turns to the next group of four, ALGO changes the type ---- */
 static int grp_lit(void) { return grp; }
 static char name_at(const char *s, int i) { for (int j = 0; j <= i; j++) if (!s[j]) return ' '; return s[i]; }       /* a name's letter i (a short one is read no further than its end) */
-static int page_ngrp(void) { return page == PG_SONG ? 2 : page == PG_BASS ? (grp < 3 ? 3 : 1) : page == PG_DRN ? DN_NPG : page == PG_FM ? 10 : page == PG_OSC ? 1 : page == PG_ENV ? 2 : page == PG_LFO ? 2 : page == PG_DRM ? NDRUM : page == PG_SEQ ? 3 : page == PG_ARP ? 3 : page == PG_GLO ? 4 : page == PG_REV || page == PG_CHO || page == PG_DIS || page == PG_EQ ? 2 : 1; }
+static int page_ngrp(void) { return page == PG_SONG ? 2 : page == PG_BASS ? (grp < 3 ? 3 : 1) : page == PG_DRN ? DN_NPG : page == PG_FM ? 10 : page == PG_OSC ? 1 : page == PG_ENV ? 2 : page == PG_LFO ? 2 : page == PG_DRM ? NDRUM : page == PG_SEQ ? 4 : page == PG_ARP ? 3 : page == PG_GLO ? 4 : page == PG_REV || page == PG_CHO || page == PG_DIS || page == PG_EQ ? 2 : 1; }
 static int page_ntype(void) { return page == PG_FM ? 8 : page == PG_ARP ? ARP_N : page == PG_REV ? 3 : page == PG_DLY ? 4 : page == PG_CHO ? 2 : page == PG_DIS ? 5 : page == PG_EQ ? 2 : page == PG_FILT ? FT_N : page == PG_DRM ? NKIT : 1; }
 /* the send the REV and DLY pages edit: the lane being edited's own (the synth, the FM, the drums) */
 static uint8_t *rev_send(void) { return IS_DR ? &dn_p[DN_RV] : arow == 2 ? &drm.lvl[1] : IS_FM ? &fmp.rv : IS_BASS ? &bp.rv : &rowset[srow].rv[4]; }
@@ -2387,7 +2395,7 @@ static void perf_toggle(int p)                          /* hold HOME and press t
     const int r = ROW_ORD[p];
     if (sq_run) pm_pend[r] ^= 1u; else perf_flip(r);
 }
-static uint32_t perf_led(void) { uint32_t m = 0; for (int p = 0; p < 4; p++) if (!perf_muted(ROW_ORD[p])) m |= 1u << HWK[p]; return m; }   /* the pads of the lanes that are playing */
+static uint32_t perf_led(void) { uint32_t m = 0; for (int p = 0; p < 4; p++) if (!perf_muted(ROW_ORD[p])) m |= 1u << HWK[p]; m |= 1u << HSK[SQCUR(0)]; if (sq_next >= 0 && (plat_ms() & 256u)) m |= 1u << HSK[sq_next]; return m; }   /* the pads of the lanes that are playing */
 static uint32_t perf_mask(void) { uint32_t m = 0; for (int p = 0; p < 4; p++) if (!perf_muted(ROW_ORD[p])) m |= 1u << p; return m; }
 static void gfx_rows(void)
 {
@@ -2565,6 +2573,55 @@ static void seq_cell_val(int s, int *on, int *acc)     /* what step s holds, for
 }
 static void knob(uint8_t *v, int d);
 static void sq_clamp(void) { int l = SQLEN(arow); if (sq_curs >= l) sq_curs = l - 1; if (sq_curs < 0) sq_curs = 0; }
+static uint32_t sq_clr_t;                               /* CLR SECT asked once: it waits for a second turn */
+static void sq_copy_prev(void)                          /* the section before this one, on every lane, into this one */
+{
+    const int p = SQCUR(arow);
+    if (p == 0) { message = "NO SECTION BEFORE"; return; }
+    static const uint8_t lm[3] = {0, 1, 3};
+    for (int i = 0; i < 3; i++) *sqm_at(lm[i], p) = *sqm_at(lm[i], p - 1);
+    sqd.p[p] = sqd.p[p - 1];
+    message = "COPIED";
+    sq_clamp();
+}
+static void sq_clear_sec(void)                          /* every lane of the section, notes and gates; the lengths stay */
+{
+    const int p = SQCUR(arow);
+    for (int i = 0; i < 3; i++) { SqM *m = sqm_at(i == 2 ? 3 : i, p); for (int st = 0; st < SQ_STEPS; st++) { m->f[st] = 0; for (int j = 0; j < SQ_POLY; j++) m->n[st][j] = 0; } }
+    sq_dclear(&sqd.p[p]);
+    sq_clamp();
+}
+static int sq_lane_has(int r, int p, int a, int b)      /* does a lane of a section hold anything in steps a .. b-1? */
+{
+    if (r == 2) { const SqD *d = &sqd.p[p]; for (int i = 0; i < NDRUM; i++) for (int st = a; st < b; st++) if (DB(d->d, i, st)) return 1; return 0; }
+    const SqM *m = sqm_at(r, p);
+    for (int st = a; st < b; st++) if (m->n[st][0] || m->n[st][1] || m->n[st][2] || m->n[st][3]) return 1;
+    return 0;
+}
+static void gfx_cards(void)                             /* the six sections as cards: a strip for each lane, as long as the lane, lit where it holds notes */
+{
+    cv_begin(240, 120, C_BLACK);
+    for (int p = 0; p < SQ_NPAT; p++) {
+        const int x = 4 + 78 * (p % 3), y = 2 + 59 * (p / 3), cur = p == SQCUR(arow), nxt = p == sq_next, emp = sq_sec_empty(p);
+        const uint16_t bc = nxt ? RGB(215, 60, 60) : cur ? C_HI : emp ? RGB(40, 40, 40) : RGB(90, 90, 90);
+        cv_rect(x, y, 74, 56, bc);
+        cv_rect(x + (cur || nxt ? 2 : 1), y + (cur || nxt ? 2 : 1), 74 - (cur || nxt ? 4 : 2), 56 - (cur || nxt ? 4 : 2), RGB(14, 14, 14));
+        cv_text(x + 6, y + 5, &FONT_XS, SQ_SEC[p], cur ? C_WHITE : emp ? RGB(110, 110, 110) : C_GRAY);
+        if (sq_run && cur) cv_rect(x + 62, y + 6, 6, 6, C_WHITE);
+        int longest = 1;
+        for (int i = 0; i < 4; i++) {
+            const int r = ROW_ORD[i];
+            if (r == 1 && !lane_c_fm) continue;
+            const int len = r == 2 ? sqd.p[p].len : sqm_at(r, p)->len, w = (len + 1) / 2, yy = y + 18 + 8 * i;
+            if (len > longest) longest = len;
+            cv_rect(x + 5, yy, w < 64 ? w : 64, 5, RGB(30, 30, 30));
+            for (int c = 0; c < w; c++) if (sq_lane_has(r, p, 2 * c, 2 * c + 2 < len ? 2 * c + 2 : len)) cv_rect(x + 5 + c, yy, 1, 5, cur ? C_HI : RGB(150, 100, 30));
+        }
+        if (emp) cv_text(x + 6, y + 44, &FONT_XS, "EMPTY", RGB(70, 70, 70));
+        else { char b[8]; num(longest, b); cv_text(x + 6, y + 44, &FONT_XS, b, RGB(120, 120, 120)); }
+    }
+    cv_blit(0, 26);
+}
 static void gfx_all(void)                              /* every lane's six sections: the one it plays lit, the ones holding something dim */
 {
     cv_begin(240, 120, C_BLACK);
@@ -2575,7 +2632,7 @@ static void gfx_all(void)                              /* every lane's six secti
         cv_text(4, y + 8, &FONT_B, t, r == arow ? C_HI : C_GRAY);
         for (int p = 0; p < SQ_NPAT; p++) {
             int x = 18 + 36 * p;
-            uint16_t c = p == SQCUR(r) ? C_HI : sq_empty(r, p) ? RGB(35, 35, 35) : RGB(110, 70, 20);
+            uint16_t c = p == SQCUR(r) ? C_HI : p == sq_next ? RGB(215, 60, 60) : sq_empty(r, p) ? RGB(35, 35, 35) : RGB(110, 70, 20);
             cv_rect(x, y, 34, hh, c);
             if (sq_run && p == SQCUR(r)) cv_rect(x, y + hh - 2, 34, 2, C_WHITE);
         }
@@ -2622,7 +2679,8 @@ static void sq_set_len(int r, int s, int n)             /* n steps: up to 15 by 
 }
 static void gfx_seq(void)
 {
-    if (grp == 2) { gfx_all(); return; }
+    if (grp == 0) { gfx_cards(); return; }
+    if (grp == 3) { gfx_all(); return; }
     sq_clamp();
     const int len = SQLEN(arow), base = sq_curs / 16 * 16;      /* sixteen steps are shown: the bar the cursor is in */
     cv_begin(240, 120, C_BLACK);
@@ -2714,6 +2772,7 @@ static void seq_title(void)
     t[n] = 0;
     sq_clamp();
     b[0] = (char)('0' + sq_curs / 16 + 1); b[1] = '/'; b[2] = (char)('0' + (SQLEN(arow) + 15) / 16); b[3] = 0;        /* the bar shown, of how many */
+    if (grp == 0) { const char *w = "SECTIONS"; n = 0; while (*w) t[n++] = *w++; t[n] = 0; b[0] = 0; }      /* the cards: no lane, no bar */
     cv_begin(240, 24, C_BLACK);
     cv_text(10, 2, &FONT_B, t, C_WHITE);
     if (ci_on) { char c[8] = "COUNT "; c[6] = (char)('0' + ci_idx); c[7] = 0; cv_text(80, 2, &FONT_B, c, RGB(255, 60, 60)); }
@@ -2728,7 +2787,12 @@ static void seq_cells(void)
     int on, acc, fl;
     seq_cell_val(sq_curs, &on, &acc);
     cells_begin();
-    if (grp == 0) {
+    if (grp == 0) {                      /* the sections */
+        cell(0, "SECTION", SQCUR(arow) * 100 / (SQ_NPAT - 1), SQ_SEC[SQCUR(arow)]);
+        button_cell(1, "COPY PREV", 0);
+        button_cell(2, sq_clr_t && plat_ms() - sq_clr_t < 3000u ? "SURE?" : "CLR SECT", 0);
+        button_cell(3, "OPEN", 1);
+    } else if (grp == 1) {
         num(sq_curs + 1, t[0]);
         if (arow == 2) {
             cell(0, "STEP", sq_curs * 100 / (SQ_STEPS - 1), t[0]);
@@ -2744,7 +2808,7 @@ static void seq_cells(void)
             if (sq_cnt(arow, sq_curs)) sq_len_str(arow, sq_curs, t[3]); else { t[3][0] = '-'; t[3][1] = 0; }
             cell(3, "GATE", sq_cnt(arow, sq_curs) ? sq_len_idx(arow, sq_curs) * 100 / SQLEN(arow) : 0, t[3]);      /* how many steps the note sounds */
         }
-    } else if (grp == 1) {
+    } else if (grp == 2) {
         int bpm = (int)(bpm_now() + 0.5f);
         num(bpm, t[0]); num(SQSW, t[1]); cat(t[1], "%"); num(SQLEN(arow), t[2]);
         cell(0, "SWING", SQSW, t[1]);
@@ -2809,6 +2873,13 @@ static void seq_turn(int k, int d)
     sq_clamp();
     const int L = SQLEN(arow);
     if (grp == 0) {
+        if (k == 0) { sq_goto(SQCUR(arow) + s); sq_clamp(); sq_clr_t = 0; }
+        else if (k == 1) sq_copy_prev();
+        else if (k == 2) {                              /* CLR SECT: a second turn within three seconds clears every lane of the section */
+            if (sq_clr_t && plat_ms() - sq_clr_t < 3000u) { sq_clear_sec(); sq_clr_t = 0; message = "SECTION CLEARED"; }
+            else { sq_clr_t = plat_ms(); message = "TURN AGAIN TO CLEAR"; }
+        } else { grp = 1; lcd_fill(0, 0, 240, 240, C_BLACK); }          /* OPEN: into the section */
+    } else if (grp == 1) {
         if (k == 0) sq_curs = sq_curs + d < 0 ? 0 : sq_curs + d >= L ? L - 1 : sq_curs + d;
         else if (k == 1) {
             if (arow == 2) { int l = sq_lane + s; sq_lane = l < 0 ? 0 : l >= NDRUM ? NDRUM - 1 : l; push_row(2, 1, sq_lane); }
@@ -2837,23 +2908,14 @@ static void seq_turn(int k, int d)
             } else if (sq_cnt(arow, sq_curs) == 0) message = "NO NOTE ON THIS STEP";
             else { sq_set_len(arow, sq_curs, sq_len_idx(arow, sq_curs) + s); redraw = 1; }        /* GATE: how many steps the note sounds */
         }
-    } else if (grp == 1) {
+    } else if (grp == 2) {
         if (k == 0) knob(&SQSW, d);
         else if (k == 1) { int l = SQLEN(arow) + d; SQLEN(arow) = (uint8_t)(l < 1 ? 1 : l > SQ_STEPS ? SQ_STEPS : l); sq_clamp(); }
         else if (k == 2) { if (arow != 2) { int f = (sqm(arow)->f[sq_curs] & 3) + s; sqm(arow)->f[sq_curs] = (uint8_t)((sqm(arow)->f[sq_curs] & ~3) | (f < 0 ? 0 : f > 3 ? 3 : f)); } }     /* FLAG: accent, tie */
         else { sq_goto(SQCUR(arow) + s); sq_clamp(); }                       /* SECTION: every lane moves to it */
     } else {
-        if (k == 0) {                                   /* COPY PREV: the section before this one, on every lane, into this one */
-            const int p = SQCUR(arow);
-            if (p == 0) message = "NO SECTION BEFORE";
-            else {
-                static const uint8_t lm[3] = {0, 1, 3};
-                for (int i = 0; i < 3; i++) *sqm_at(lm[i], p) = *sqm_at(lm[i], p - 1);
-                sqd.p[p] = sqd.p[p - 1];
-                message = "COPIED";
-                sq_clamp();
-            }
-        } else if (k == 1) {                            /* jump to a bar of the lane */
+        if (k == 0) sq_copy_prev();                     /* COPY PREV */
+        else if (k == 1) {                            /* jump to a bar of the lane */
             int b = sq_curs / 16 + s, nb = (L + 15) / 16;
             b = b < 0 ? 0 : b >= nb ? nb - 1 : b;
             sq_curs = b * 16 + sq_curs % 16;
@@ -2868,13 +2930,13 @@ static void seq_rec_hit(int row, int note)             /* live recording of a dr
 {
     float len = seq_step_len();
     uint32_t pos = sq_pos + (sq_acc > len * 0.5f ? 1u : 0u);
-    sq_dput(note, (int)(pos % SQLEN(row)), 1, 0);
+    sq_dput(note, (int)((pos - sq_base) % SQLEN(row)), 1, 0);
 }
 static void seq_rec_key(int k, int row, const int *notes, int n)    /* live recording of a key (a chord when chord mode is on) */
 {
     float len = seq_step_len();
     uint32_t pos = sq_pos + (sq_acc > len * 0.5f ? 1u : 0u);       /* it lands on the nearest step */
-    int s = (int)(pos % SQLEN(row));
+    int s = (int)((pos - sq_base) % SQLEN(row));
     rec_fresh[k] = sq_cnt(row, s) == 0;
     if (rec_fresh[k]) sqm(row)->f[s] = 0;                /* an end mark of a long note left here would tie the new one */
     for (int j = 0; j < n; j++) if (notes[j] > 0 && notes[j] < 128) sq_add(row, s, notes[j]);
@@ -3616,11 +3678,12 @@ static void input(void)
         if ((keys & bit) && !(old_keys & bit)) {
             if (page == PG_ROWS && home_pend && (btn & (1u << B_HOME))) {        /* the lanes page: HOME held, the first four white keys mute the lanes */
                 for (int w = 0; w < 4; w++) if (k == HWK[w]) { perf_toggle(w); redraw = 1; }
+                for (int c = 0; c < SQ_NPAT; c++) if (k == HSK[c]) { sec_key(c); redraw = 1; }
                 for (int f = 0; f < NPFX; f++) if (k == HFX[f]) { pf_on |= 1u << f; redraw = 1; }
                 home_pend = 2;
                 continue;
             }
-            if (page == PG_SEQ && step_rec && arow == 2 && !(sq_run && sq_rec) && !ci_on) {          /* the drum grid: keys 1..16 are the steps of the sound being edited */
+            if (page == PG_SEQ && grp != 0 && step_rec && arow == 2 && !(sq_run && sq_rec) && !ci_on) {          /* the drum grid: keys 1..16 are the steps of the sound being edited */
                 int st = wstep(k);                      /* white keys only: black keys do nothing here */
                 if (st >= 0 && st < 16) {
                     st += sq_curs / 16 * 16;                 /* the keys are the steps of the bar on the screen */
@@ -3648,7 +3711,7 @@ static void input(void)
             if (kr == 1) redraw = 1;
             notes[0] = base;
             if (!KDR(kr) && CHD && (kr == 3 ? 0 : kr == 1 ? fm_poly == 1 : set.poly)) n = chord_notes(base, notes);
-            if (!KDR(kr) && page == PG_SEQ && step_rec && !(sq_run && sq_rec) && !ci_on) {   /* the piano writes the step being edited: keys held together make a chord */
+            if (!KDR(kr) && page == PG_SEQ && grp != 0 && step_rec && !(sq_run && sq_rec) && !ci_on) {   /* the piano writes the step being edited: keys held together make a chord */
                 if (sq_fresh) { sq_clear_step(kr, sq_curs); sq_fresh = 0; }
                 for (int j = 0; j < n; j++) if (notes[j] > 0 && notes[j] < 128) { sq_add(kr, sq_curs, notes[j]); sq_last = notes[j]; }
                 redraw = 1;
@@ -3718,7 +3781,8 @@ static void input(void)
     if (seq_pend && !(btn & (1u << B_SEQ))) {           /* SEQ lets go: a tap by itself goes to the page (or on to its next one) */
         if (seq_pend == 1) {
             if (IS_DR) set_arow(0);
-            if (page == PG_SEQ) { step_row(1, 1); if (IS_DR) step_row(1, 1); }
+            if (page == PG_SEQ && grp == 0) { grp = 1; lcd_fill(0, 0, 240, 240, C_BLACK); }      /* on the sections: into the one lit */
+            else if (page == PG_SEQ) { step_row(1, 1); if (IS_DR) step_row(1, 1); }
             page = PG_SEQ; redraw = 1;
         }
         seq_pend = 0;

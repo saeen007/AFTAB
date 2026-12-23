@@ -11,6 +11,8 @@ wait 50
 spin PRESET 1
 wait 100
 tap SEQ
+wait 200
+tap SEQ
 wait 100
 key 7 down
 wait 80

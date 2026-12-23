@@ -1,5 +1,7 @@
 wait 4500
 tap SEQ
+wait 200
+tap SEQ
 wait 100
 tap PLAY
 wait 1300

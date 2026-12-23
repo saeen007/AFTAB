@@ -1,5 +1,7 @@
 wait 600
 tap SEQ
+wait 200
+tap SEQ
 wait 300
 press SEQ
 wait 50

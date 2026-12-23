@@ -19,6 +19,8 @@ tap FX
 tap FX
 spin ALGO 1
 tap SEQ
+wait 200
+tap SEQ
 tap SEQ
 tap SEQ
 spin SELECT 1

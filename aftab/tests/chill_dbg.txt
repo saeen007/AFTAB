@@ -148,6 +148,8 @@ wait 60
 shot dbg07.png
 wait 40
 tap SEQ
+wait 200
+tap SEQ
 wait 400
 spin SELECT 1
 wait 300

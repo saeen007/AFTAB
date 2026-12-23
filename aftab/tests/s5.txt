@@ -32,6 +32,8 @@ wait 400
 key 11 up
 wait 600
 tap SEQ
+wait 200
+tap SEQ
 wait 400
 shot 22_seq_roll.png
 wait 90

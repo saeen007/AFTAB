@@ -2,6 +2,8 @@ wait 600
 spin SELECT 1
 wait 200
 tap SEQ
+wait 200
+tap SEQ
 wait 300
 press SEQ
 wait 50

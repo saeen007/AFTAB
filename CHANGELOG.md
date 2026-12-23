@@ -7,6 +7,8 @@ Work in progress is listed under **Unreleased** until a version is cut.
 
 ### Changed
 - Sections replace the 16 patterns (stage 1 of song mode): INTRO, MAIN 1, MAIN 2, BUILD, CHORUS and BREAK, each with up to 128 steps for every lane (LENGTH goes to 128, BAR to 8). The lanes always play the same section: SECTION (SEQ page 2) moves them together. PATTERN and ALL PAT are gone; COPY PREV (SEQ page 3) copies the section before this one into it. The lanes page shows the six sections. About 4.6 KB less RAM than the 16 patterns.
+- SEQ now opens the section cards first: six cards with a strip for each lane. K1 picks a section, K2 COPY PREV, K3 CLR SECT (turn twice), K4 OPEN; SEQ again goes into the editor, SELECT back returns to the cards.
+- Live section switching: on the lanes page hold HOME and press C, D, E, F or G or A (the six white keys after the four mutes). The section starts when the one playing ends; a red border and a blinking key light show the one waiting; press it again to cancel.
 - Old songs still load: their patterns 1 to 6 become the six sections (the very first songs, with one pattern a lane, load into MAIN 1); patterns 7 to 16 are dropped.
 
 ## 1.7.2 - 2026-12-23

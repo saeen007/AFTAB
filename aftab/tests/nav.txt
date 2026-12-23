@@ -10,6 +10,8 @@ wait 50
 tap HOME
 wait 300
 tap SEQ
+wait 200
+tap SEQ
 wait 300
 spin SELECT 1
 wait 300

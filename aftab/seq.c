@@ -36,7 +36,9 @@ static void sq_dclear(SqD *q) { for (int i = 0; i < NDRUM; i++) for (int w = 0; 
 static void sq_goto(int p) { if (p < 0) p = 0; if (p >= SQ_NPAT) p = SQ_NPAT - 1; for (int r = 0; r < 4; r++) sqd.cur[r] = (uint8_t)p; }   /* every lane to a section */
 
 static volatile int sq_run, sq_rec;                    /* playing; record armed */
-static volatile uint32_t sq_pos;                       /* steps since the start (every lane plays pos % its length) */
+static volatile uint32_t sq_pos;                       /* steps since the start */
+static volatile uint32_t sq_base;                      /* the step the section now playing began at: every lane plays (pos - base) % its length */
+static volatile int8_t sq_next = -1;                   /* a section waiting for the end of this one (-1: none) */
 static volatile float sq_acc;                          /* samples into the step */
 static volatile int sq_stp[4];                         /* each lane's step now */
 static uint32_t sq_tick;                               /* external clock ticks since the start */
@@ -65,6 +67,12 @@ static int sq_empty(int r, int p)                      /* does a lane's section 
     const SqM *m = sqm_at(r, p);
     for (int s = 0; s < SQ_STEPS; s++) if (m->n[s][0] || m->n[s][1] || m->n[s][2] || m->n[s][3]) return 0;
     return 1;
+}
+static int sq_seclen(void)                             /* steps in the section now: its longest lane */
+{
+    int m = 1;
+    for (int r = 0; r < 4; r++) { if (r == 1 && !lane_c_fm) continue; const int l = r == 2 ? sqd.p[sqd.cur[2]].len : sqm(r)->len; if (l > m) m = l; }
+    return m;
 }
 static int sq_sec_empty(int p) { for (int r = 0; r < 4; r++) if (r != 1 || lane_c_fm) if (!sq_empty(r, p)) return 0; return 1; }
 
@@ -132,12 +140,13 @@ static void seq_repeat(void)                           /* note repeat: the last 
 static void seq_fire(void)                             /* a new step begins */
 {
     nr_half = 0;
+    if (sq_next >= 0 && sq_pos > sq_base && (sq_pos - sq_base) % (uint32_t)sq_seclen() == 0u) { sq_goto(sq_next); sq_next = -1; sq_base = sq_pos; }     /* the section is over: the one that was asked for begins */
     if (sq_pos % 16u == 0u) for (int r = 0; r < 4; r++) if (pm_pend[r]) perf_flip(r);      /* a bar begins: the mutes waiting for it */
     for (int r = 0; r < 4; r++) {
         if (r == 2) continue;                           /* the drums are below */
         if (r == 1 && !lane_c_fm) continue;             /* lane C is in the sequencer only when it is an FM (the drone is not sequenced) */
         const SqM *a = sqm(r);
-        int s = (int)(sq_pos % a->len), cnt = sq_cnt(r, s);
+        int s = (int)((sq_pos - sq_base) % a->len), cnt = sq_cnt(r, s);
         sq_stp[r] = s;
         if (sq_mute[r]) { seq_release(r); continue; }
         if (cnt) {
@@ -155,7 +164,7 @@ static void seq_fire(void)                             /* a new step begins */
     }
     {
         const SqD *dd = sqdp();
-        int s = (int)(sq_pos % dd->len);
+        int s = (int)((sq_pos - sq_base) % dd->len);
         sq_stp[2] = s;
         uint16_t hit = 0;
         for (int i = 0; i < NDRUM; i++) if (DB(dd->d, i, s)) hit |= (uint16_t)(1u << i);
@@ -170,8 +179,8 @@ static int ck_off = -1;                                /* the sample of this blo
 static float ck_ph, ck_env, ck_w;                      /* the click: a short decaying sine */
 static volatile uint8_t sq_metro;                      /* the metronome: a click on every beat while the sequencer runs (the first of a bar higher) */
 static void metro_click(void) { if (sq_metro && (sq_pos & 3) == 0) { ck_off = 0; ck_w = 6.2831853f * ((sq_pos & 15) == 0 ? 1700.0f : 1100.0f) / SR; } }
-static void seq_start(void) { sq_pos = 0; sq_acc = 0.0f; sq_tick = 0; sq_run = 1; seq_fire(); metro_click(); }
-static void seq_stop(void) { sq_run = 0; sq_rec = 0; seq_release(0); seq_release(1); seq_release(3); }
+static void seq_start(void) { sq_pos = 0; sq_base = 0; sq_next = -1; sq_acc = 0.0f; sq_tick = 0; sq_run = 1; seq_fire(); metro_click(); }
+static void seq_stop(void) { sq_run = 0; sq_next = -1; sq_rec = 0; seq_release(0); seq_release(1); seq_release(3); }
 /* the count-in: REC clicks four beats, then recording starts (the sequencer too, if it was stopped) */
 static volatile int ci_on, ci_idx;                     /* counting; the beat it is on (1..4) */
 static float ci_acc;                                   /* samples to the next beat */
@@ -190,7 +199,7 @@ static void seq_cmd(int c)
 {
     if (c == 1) seq_start();
     else if (c == 2) { seq_stop(); ci_stop(); }
-    else if (c == 3) { if (sq_run) seq_stop(); sq_pos = 0; sq_acc = 0.0f; sq_tick = 0; ci_on = 1; ci_idx = 0; ci_tk = 0; ci_acc = SR * 60.0f / bpm_now(); ci_beat(0); }
+    else if (c == 3) { if (sq_run) seq_stop(); sq_pos = 0; sq_base = 0; sq_acc = 0.0f; sq_tick = 0; ci_on = 1; ci_idx = 0; ci_tk = 0; ci_acc = SR * 60.0f / bpm_now(); ci_beat(0); }
     else if (c == 4) { ci_stop(); sq_rec = 0; }
     else if (c == 5) sq_rec = 1;                       /* record from where it is: no count, no stop */
 }

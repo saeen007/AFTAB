@@ -3,6 +3,8 @@ tap GLO
 spin K1 1
 wait 50
 tap SEQ
+wait 200
+tap SEQ
 wait 100
 key 0 down
 key 4 down
