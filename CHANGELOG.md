@@ -3,6 +3,12 @@
 Versions follow `MAJOR.MINOR.PATCH`. Each release is a git tag and a GitHub Release with `aftab.fwsc`.
 Work in progress is listed under **Unreleased** until a version is cut.
 
+## Unreleased
+
+### Changed
+- Sections replace the 16 patterns (stage 1 of song mode): INTRO, MAIN 1, MAIN 2, BUILD, CHORUS and BREAK, each with up to 128 steps for every lane (LENGTH goes to 128, BAR to 8). The lanes always play the same section: SECTION (SEQ page 2) moves them together. PATTERN and ALL PAT are gone; COPY PREV (SEQ page 3) copies the section before this one into it. The lanes page shows the six sections. About 4.6 KB less RAM than the 16 patterns.
+- Old songs still load: their patterns 1 to 6 become the six sections (the very first songs, with one pattern a lane, load into MAIN 1); patterns 7 to 16 are dropped.
+
 ## 1.7.2 - 2026-12-23
 
 ### Fixed

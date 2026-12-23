@@ -838,7 +838,9 @@ static void lane_c_switch(int fm)                       /* lane C: the second FM
 #define SG_MAGIC 0x534F4E32u
 typedef struct { uint32_t magic; uint8_t used, bpm, swing, pre, bslot, fslot, kit, lcm, dron; uint8_t cur[4], lvl[4], mute[4], dlvl[3]; char name[8]; } SongHd;
 typedef struct { SongHd h; Set snd; BassP bass; FmPatch fm; uint8_t dk[NDRUM][4]; } SongF;     /* a song: this, then the patterns it uses, packed */
-typedef struct { SongHd h; Set snd; BassP bass; FmPatch fm; uint8_t dk[NDRUM][4]; SqM pm[3]; SqD pd; } SongOld;   /* the first songs: one pattern a lane, fixed size */
+typedef struct { uint8_t len; uint8_t n[64][SQ_POLY]; uint8_t f[64]; } SqM64;                                    /* a pattern as the first songs held it: 64 steps */
+typedef struct { uint8_t len, pad[3]; uint32_t d[NDRUM][2], da[NDRUM][2]; } SqD64;
+typedef struct { SongHd h; Set snd; BassP bass; FmPatch fm; uint8_t dk[NDRUM][4]; SqM64 pm[3]; SqD64 pd; } SongOld;   /* the first songs: one pattern a lane, fixed size */
 #define SG_MAGIC3 0x534F4E33u
 _Static_assert(sizeof(SongOld) <= PLAT_STORE_MAX && sizeof(SongF) + 64 < PLAT_STORE_MAX, "a song must fit one store object");
 static union { SongF f; SongOld o; uint8_t b[PLAT_STORE_MAX]; } sgu PLAT_POOL;     /* the song being written or read */
@@ -846,18 +848,18 @@ static union { SongF f; SongOld o; uint8_t b[PLAT_STORE_MAX]; } sgu PLAT_POOL;  
 static struct { uint8_t used, bpm; char name[8]; } sg_ix[SG_N];     /* what each slot holds, for the screen */
 static uint8_t sg_sel, sg_pos;
 static char sg_nm[8];
-static int sq_ok_m(const SqM *m) { if (m->len < 1 || m->len > SQ_STEPS) return 0; for (int s = 0; s < SQ_STEPS; s++) for (int j = 0; j < SQ_POLY; j++) if (m->n[s][j] > 127) return 0; return 1; }
+static int sq_ok_m(const SqM64 *m) { if (m->len < 1 || m->len > 64) return 0; for (int s = 0; s < 64; s++) for (int j = 0; j < SQ_POLY; j++) if (m->n[s][j] > 127) return 0; return 1; }
 static int song_ok(const SongF *f, int old)
 {
     const SongHd *s = &f->h;
     if (s->magic != (old ? SG_MAGIC : SG_MAGIC3) || s->used != 1) return 0;
     if (s->bpm < 40 || s->bpm > 240 || s->swing > 100 || s->pre >= NPRE || s->bslot >= BS_NP || s->fslot >= FM_NSLOT || s->kit >= NKIT || s->lcm > 1 || s->dron > 1) return 0;
-    for (int r = 0; r < 4; r++) if (s->cur[r] >= SQ_NPAT || s->lvl[r] > 100 || s->mute[r] > 1) return 0;
+    for (int r = 0; r < 4; r++) if (s->cur[r] >= 16 || s->lvl[r] > 100 || s->mute[r] > 1) return 0;
     for (int j = 0; j < 3; j++) if (s->dlvl[j] > 100) return 0;
     for (int j = 0; j < 8; j++) if ((uint8_t)s->name[j] > 126) return 0;
     if (!set_ok(&f->snd) || !bass_p_ok(&f->bass) || !fm_patch_ok(&f->fm)) return 0;
     for (int d = 0; d < NDRUM; d++) for (int i = 0; i < 4; i++) if (f->dk[d][i] > 100) return 0;
-    if (old) { const SongOld *o = (const SongOld *)f; for (int i = 0; i < 3; i++) if (!sq_ok_m(&o->pm[i])) return 0; return o->pd.len >= 1 && o->pd.len <= SQ_STEPS; }
+    if (old) { const SongOld *o = (const SongOld *)f; for (int i = 0; i < 3; i++) if (!sq_ok_m(&o->pm[i])) return 0; return o->pd.len >= 1 && o->pd.len <= 64; }
     return 1;
 }
 
@@ -910,11 +912,11 @@ static int sg_dec(int total, int apply)                 /* the packed patterns b
 #define NEED(k) do { if (n + (k) > total) return 0; } while (0)
     for (int m = 0; m < 3; m++) {
         NEED(1); int cnt = b[n++];
-        if (cnt > SQ_NPAT) return 0;
+        if (cnt > 16) return 0;
         while (cnt--) {
             NEED(3); int p = b[n++], len = b[n++], span = b[n++];
-            if (p >= SQ_NPAT || len < 1 || len > SQ_STEPS || span < len || span > SQ_STEPS) return 0;
-            SqM *q = apply ? sqm_at(SG_R[m], p) : 0;
+            if (p >= 16 || len < 1 || len > SQ_STEPS || span < len || span > SQ_STEPS) return 0;
+            SqM *q = apply && p < SQ_NPAT ? sqm_at(SG_R[m], p) : 0;       /* the first songs had sixteen patterns: those past the sixth have no section */
             for (int s = 0; s < span; s++) {
                 NEED(1); int h = b[n++], c = h & 7, fl = h & 8;
                 if (c > SQ_POLY || (h & 0xF0)) return 0;
@@ -927,15 +929,15 @@ static int sg_dec(int total, int apply)                 /* the packed patterns b
         }
     }
     NEED(1); int cnt = b[n++];
-    if (cnt > SQ_NPAT) return 0;
+    if (cnt > 16) return 0;
     while (cnt--) {
         NEED(3); int p = b[n++], len = b[n++], nb = b[n++];
-        if (p >= SQ_NPAT || len < 1 || len > SQ_STEPS || nb > 8 || nb * 8 < len) return 0;
+        if (p >= 16 || len < 1 || len > SQ_STEPS || nb > SQ_STEPS / 8 || nb * 8 < len) return 0;
         NEED(2 * NDRUM * nb);
-        if (apply) {
+        if (apply && p < SQ_NPAT) {
             SqD *q = &sqd.p[p]; q->len = (uint8_t)len;
             for (int i = 0; i < NDRUM; i++) for (int w = 0; w < 2; w++) {
-                uint32_t *d = w ? q->da[i] : q->d[i]; d[0] = d[1] = 0;
+                uint32_t *d = w ? q->da[i] : q->d[i]; for (int x = 0; x < SQ_DW; x++) d[x] = 0;
                 for (int k = 0; k < nb; k++) d[k >> 2] |= (uint32_t)b[n + k] << ((k & 3) * 8);
                 n += nb;
             }
@@ -1009,9 +1011,15 @@ static int song_load(void)                              /* the groove back as it
     drm.kit = s->kit;
     for (int d = 0; d < NDRUM; d++) for (int i = 0; i < 4; i++) drm.p[drm.kit][d][i] = sgf.dk[d][i];
     drm.lvl[0] = s->lvl[0]; fmst.lvl = s->lvl[1]; if (s->lcm) fmi[1].lvl = s->lvl[2]; else dn_p[DN_LVL] = s->lvl[2]; drm.lvl[2] = s->lvl[3];
-    for (int r = 0; r < 4; r++) { SQCUR(r) = s->cur[r]; sq_mute[r] = s->mute[r]; pm_pend[r] = 0; }
-    if (old) { const SongOld *o = &sgu.o; *sqm_at(0, s->cur[0]) = o->pm[0]; *sqm_at(1, s->cur[1]) = o->pm[1]; *sqm_at(3, s->cur[3]) = o->pm[2]; sqd.p[s->cur[2]] = o->pd; }
-    else sg_dec(got, 1);
+    for (int r = 0; r < 4; r++) { sq_mute[r] = s->mute[r]; pm_pend[r] = 0; }
+    if (old) {                                          /* the first songs held one pattern a lane: all of them go into MAIN 1 */
+        const SongOld *o = &sgu.o;
+        static const uint8_t lm[3] = {0, 1, 3};
+        for (int i = 0; i < 3; i++) { SqM *q = sqm_at(lm[i], 1); q->len = o->pm[i].len; for (int st = 0; st < 64; st++) { q->f[st] = o->pm[i].f[st]; for (int j = 0; j < SQ_POLY; j++) q->n[st][j] = o->pm[i].n[st][j]; } }
+        SqD *q = &sqd.p[1]; q->len = o->pd.len;
+        for (int i = 0; i < NDRUM; i++) for (int w = 0; w < 2; w++) { q->d[i][w] = o->pd.d[i][w]; q->da[i][w] = o->pd.da[i][w]; }
+        sq_goto(1);
+    } else { sg_dec(got, 1); sq_goto(s->cur[0] < SQ_NPAT ? s->cur[0] : 0); }
     sqd.swing = s->swing;
     if (!s->lcm) { dn_on = s->dron; if (dn_on) dn_snap = 1; }
     return 1;
@@ -2456,7 +2464,7 @@ static void gfx_drm(void)
 static uint8_t cpuh[116];
 static int fact_clicks;                                         /* factory restore: clicks so far */
 static uint32_t cpu_pk, xr0;
-static uint32_t pool_bytes(void) { return (uint32_t)(sizeof dy_l + sizeof dy_r + sizeof rv_pre_b + sizeof rv_mem + sizeof ch_lb + sizeof ch_rb + sizeof sqc + sizeof sqd + sizeof comb_buf + sizeof scope); }
+static uint32_t pool_bytes(void) { return (uint32_t)(sizeof dy_l + sizeof dy_r + sizeof rv_pre_b + sizeof rv_mem + sizeof ch_lb + sizeof ch_rb + sizeof sqs + sizeof sqd + sizeof comb_buf + sizeof scope); }
 static uint32_t ram_bytes(void)
 {
     return (uint32_t)(sizeof banks + sizeof scope + sizeof vs + sizeof drvv + sizeof rowset + sizeof drm + sizeof fx + sizeof fzs + sizeof fmi + sizeof fmst + 30 * APP_BLOCK * sizeof(float) + 4096);
@@ -2556,9 +2564,8 @@ static void seq_cell_val(int s, int *on, int *acc)     /* what step s holds, for
     else { *on = sq_cnt(arow, s) != 0; *acc = sqm(arow)->f[s] & 1; }
 }
 static void knob(uint8_t *v, int d);
-static int sq_all = 0;                                 /* the pattern the lanes were last moved to together */
 static void sq_clamp(void) { int l = SQLEN(arow); if (sq_curs >= l) sq_curs = l - 1; if (sq_curs < 0) sq_curs = 0; }
-static void gfx_all(void)                              /* every lane's 16 patterns: the one it plays lit, the ones holding something dim */
+static void gfx_all(void)                              /* every lane's six sections: the one it plays lit, the ones holding something dim */
 {
     cv_begin(240, 120, C_BLACK);
     const int nl = lane_c_fm ? 4 : 3;                   /* lane C is in the sequencer only when it is an FM */
@@ -2567,10 +2574,10 @@ static void gfx_all(void)                              /* every lane's 16 patter
         char t[2] = {row_letter(r), 0};
         cv_text(4, y + 8, &FONT_B, t, r == arow ? C_HI : C_GRAY);
         for (int p = 0; p < SQ_NPAT; p++) {
-            int x = 18 + 13 * p;
+            int x = 18 + 36 * p;
             uint16_t c = p == SQCUR(r) ? C_HI : sq_empty(r, p) ? RGB(35, 35, 35) : RGB(110, 70, 20);
-            cv_rect(x, y, 11, hh, c);
-            if (sq_run && p == SQCUR(r)) cv_rect(x, y + hh - 2, 11, 2, C_WHITE);
+            cv_rect(x, y, 34, hh, c);
+            if (sq_run && p == SQCUR(r)) cv_rect(x, y + hh - 2, 34, 2, C_WHITE);
         }
     }
     cv_blit(0, 26);
@@ -2702,8 +2709,9 @@ static void seq_title(void)
 {
     char t[24], b[8];
     int n = 0;
-    t[n++] = 'S'; t[n++] = 'E'; t[n++] = 'Q'; t[n++] = ' '; t[n++] = row_letter(arow); t[n++] = ' ';
-    t[n++] = (char)('0' + (SQCUR(arow) + 1) / 10); t[n++] = (char)('0' + (SQCUR(arow) + 1) % 10); t[n] = 0;
+    t[n++] = row_letter(arow); t[n++] = ' ';
+    for (const char *w = SQ_SEC[SQCUR(arow)]; *w && n < 22; w++) t[n++] = *w;
+    t[n] = 0;
     sq_clamp();
     b[0] = (char)('0' + sq_curs / 16 + 1); b[1] = '/'; b[2] = (char)('0' + (SQLEN(arow) + 15) / 16); b[3] = 0;        /* the bar shown, of how many */
     cv_begin(240, 24, C_BLACK);
@@ -2723,14 +2731,14 @@ static void seq_cells(void)
     if (grp == 0) {
         num(sq_curs + 1, t[0]);
         if (arow == 2) {
-            cell(0, "STEP", sq_curs * 100 / 63, t[0]);
+            cell(0, "STEP", sq_curs * 100 / (SQ_STEPS - 1), t[0]);
             cell(1, "SOUND", sq_lane * 10, DRUMS[sq_lane]);
             button_cell(2, "CLR NOTE", 0);
             cell(3, "HIT", on ? acc ? 100 : 60 : 0, on ? acc ? "ACC" : "ON" : "OFF");
         } else {
             note_name(sq_top(arow, sq_curs), t[1]);
             if (sq_cnt(arow, sq_curs) > 1) { t[1][0] = 'x'; t[1][1] = (char)('0' + sq_cnt(arow, sq_curs)); t[1][2] = 0; }   /* a chord: its size */
-            cell(0, "STEP", sq_curs * 100 / 63, t[0]);
+            cell(0, "STEP", sq_curs * 100 / (SQ_STEPS - 1), t[0]);
             cell(1, sq_cnt(arow, sq_curs) > 1 ? "CHORD" : "NOTE", sq_top(arow, sq_curs) * 100 / 127, t[1]);
             button_cell(2, "CLR NOTE", 0);
             if (sq_cnt(arow, sq_curs)) sq_len_str(arow, sq_curs, t[3]); else { t[3][0] = '-'; t[3][1] = 0; }
@@ -2740,16 +2748,13 @@ static void seq_cells(void)
         int bpm = (int)(bpm_now() + 0.5f);
         num(bpm, t[0]); num(SQSW, t[1]); cat(t[1], "%"); num(SQLEN(arow), t[2]);
         cell(0, "SWING", SQSW, t[1]);
-        cell(1, "LENGTH", (SQLEN(arow) - 1) * 100 / 63, t[2]);
+        cell(1, "LENGTH", (SQLEN(arow) - 1) * 100 / (SQ_STEPS - 1), t[2]);
         if (arow != 2) { fl = sqm(arow)->f[sq_curs] & 3; cell(2, "FLAG", fl * 33, fl == 0 ? "-" : fl == 1 ? "ACC" : fl == 2 ? "TIE" : "A+T"); }   /* the step's flag: accent, tie */
-        num(SQCUR(arow) + 1, t[3]);
-        cell(3, "PATTERN", SQCUR(arow) * 100 / 15, t[3]);
-    } else {                             /* one pattern for every lane together */
-        int same = SQCUR(0) == SQCUR(2) && SQCUR(0) == SQCUR(3);
-        if (same) { sq_all = SQCUR(0); num(sq_all + 1, t[0]); } else { t[0][0] = 'M'; t[0][1] = 'I'; t[0][2] = 'X'; t[0][3] = 0; }
+        cell(3, "SECTION", SQCUR(arow) * 100 / (SQ_NPAT - 1), SQ_SEC[SQCUR(arow)]);
+    } else {
         num(sq_curs / 16 + 1, t[1]);
-        cell(0, "ALL PAT", sq_all * 100 / 15, t[0]);
-        cell(1, "BAR", sq_curs / 16 * 100 / 3, t[1]);
+        button_cell(0, "COPY PREV", 0);
+        cell(1, "BAR", sq_curs / 16 * 100 / (SQ_STEPS / 16 - 1), t[1]);
         switch_cell(2, "METRO", sq_metro, sq_metro ? "ON" : "OFF");
         button_cell(3, "RANDOM", 1);
     }
@@ -2760,7 +2765,7 @@ static uint32_t sq_rng = 12345u;
 static int sq_rand(int m) { sq_rng = sq_rng * 1664525u + 1013904223u; return (int)((sq_rng >> 16) % (uint32_t)m); }
 static void seq_clear_row(void)
 {
-    if (arow == 2) for (int i = 0; i < NDRUM; i++) sqdp()->d[i][0] = sqdp()->d[i][1] = sqdp()->da[i][0] = sqdp()->da[i][1] = 0;
+    if (arow == 2) sq_dclear(sqdp());
     else for (int s = 0; s < SQ_STEPS; s++) { sq_clear_step(arow, s); sqm(arow)->f[s] = 0; }
 }
 static void seq_random(void)
@@ -2836,15 +2841,18 @@ static void seq_turn(int k, int d)
         if (k == 0) knob(&SQSW, d);
         else if (k == 1) { int l = SQLEN(arow) + d; SQLEN(arow) = (uint8_t)(l < 1 ? 1 : l > SQ_STEPS ? SQ_STEPS : l); sq_clamp(); }
         else if (k == 2) { if (arow != 2) { int f = (sqm(arow)->f[sq_curs] & 3) + s; sqm(arow)->f[sq_curs] = (uint8_t)((sqm(arow)->f[sq_curs] & ~3) | (f < 0 ? 0 : f > 3 ? 3 : f)); } }     /* FLAG: accent, tie */
-        else { int p = SQCUR(arow) + s; SQCUR(arow) = (uint8_t)(p < 0 ? 0 : p >= SQ_NPAT ? SQ_NPAT - 1 : p); sq_clamp(); }
+        else { sq_goto(SQCUR(arow) + s); sq_clamp(); }                       /* SECTION: every lane moves to it */
     } else {
-        if (k == 0) {                                   /* every lane to the same pattern */
-            int same = SQCUR(0) == SQCUR(2) && SQCUR(0) == SQCUR(3);
-            int p = (same ? SQCUR(0) : sq_all) + s;
-            p = p < 0 ? 0 : p >= SQ_NPAT ? SQ_NPAT - 1 : p;
-            sq_all = p;
-            for (int r = 0; r < 4; r++) SQCUR(r) = (uint8_t)p;
-            sq_clamp();
+        if (k == 0) {                                   /* COPY PREV: the section before this one, on every lane, into this one */
+            const int p = SQCUR(arow);
+            if (p == 0) message = "NO SECTION BEFORE";
+            else {
+                static const uint8_t lm[3] = {0, 1, 3};
+                for (int i = 0; i < 3; i++) *sqm_at(lm[i], p) = *sqm_at(lm[i], p - 1);
+                sqd.p[p] = sqd.p[p - 1];
+                message = "COPIED";
+                sq_clamp();
+            }
         } else if (k == 1) {                            /* jump to a bar of the lane */
             int b = sq_curs / 16 + s, nb = (L + 15) / 16;
             b = b < 0 ? 0 : b >= nb ? nb - 1 : b;
@@ -3543,8 +3551,7 @@ static int rec_hold, hold_btn;                          /* 0 idle, 1 down, 2 cou
 static void seq_clear_lane(int r)                       /* the pattern being edited on a lane: every note and gate, its length stays */
 {
     if (r == 2) {
-        SqD *d = sqdp();
-        for (int i = 0; i < NDRUM; i++) d->d[i][0] = d->d[i][1] = d->da[i][0] = d->da[i][1] = 0;
+        sq_dclear(sqdp());
     } else {
         SqM *m = sqm(r);
         for (int st = 0; st < SQ_STEPS; st++) { m->f[st] = 0; for (int j = 0; j < SQ_POLY; j++) m->n[st][j] = 0; }

@@ -1,27 +1,25 @@
-/* the step sequencer: every lane has its own patterns (16 of them, up to 64 steps each) and its own pattern number;
- * the lanes can also be moved to one pattern together. A and B, the FM lane (C) and the drums (D).
+/* the step sequencer: the song has six sections (INTRO, MAIN 1, MAIN 2, BUILD, CHORUS, BREAK), each holding up to 128 steps for every lane; the lanes play
+ * the same section together. A and B, the FM lane (C) and the drums (D).
  * It runs in the audio thread (app_render), on our own tempo or a computer's MIDI clock (6 ticks a step). */
-#define SQ_STEPS 64
-#define SQ_NPAT 16
-#define SQ_MAGIC 0x53455135u
+#define SQ_STEPS 128
+#define SQ_NPAT 6                                     /* sections */
 #define SQ_POLY 4                                     /* notes a step can hold (a chord) */
-#define SQ_CH 8                                       /* patterns to a flash object (a lane's 16 take two) */
+#define SQ_DW (SQ_STEPS / 32)                         /* 32-bit words a drum sound's steps fill */
 typedef struct {
-    uint8_t len;                                       /* steps it plays (1..64) */
+    uint8_t len;                                       /* steps it plays (1..128) */
     uint8_t n[SQ_STEPS][SQ_POLY];                      /* the MIDI notes of a step (a chord), 0 an empty place; none at all is a rest */
     uint8_t f[SQ_STEPS];                               /* bit 0 accent, bit 1 tie (held until the next note), bits 2..7 the gate in quarter steps */
 } SqM;
-typedef struct { uint8_t len, pad[3]; uint32_t d[NDRUM][2], da[NDRUM][2]; } SqD;   /* drums: a bit a step, per sound; the second set marks accents */
-typedef struct { uint32_t magic; SqM p[SQ_CH]; } SqMC;                              /* one flash object of a synth lane */
-typedef struct { uint32_t magic; uint8_t cur[4], swing, pad[3]; SqD p[SQ_NPAT]; } SqDC;   /* the drums, and which pattern each lane plays */
-_Static_assert(sizeof(SqMC) <= PLAT_STORE_MAX && sizeof(SqDC) <= PLAT_STORE_MAX, "a sequencer object must fit one store object");
-static SqMC sqc[3][SQ_NPAT / SQ_CH] PLAT_POOL;         /* lanes A, B and C (the FM) */
+typedef struct { uint8_t len, pad[3]; uint32_t d[NDRUM][SQ_DW], da[NDRUM][SQ_DW]; } SqD;   /* drums: a bit a step, per sound; the second set marks accents */
+typedef struct { uint8_t cur[4], swing, pad[3]; SqD p[SQ_NPAT]; } SqDC;   /* the drums, and which section each lane plays (always the same one) */
+static const char *const SQ_SEC[SQ_NPAT] = {"INTRO", "MAIN 1", "MAIN 2", "BUILD", "CHORUS", "BREAK"};
+static SqM sqs[3][SQ_NPAT] PLAT_POOL;                  /* lanes A, B and C (the FM) */
 static SqDC sqd PLAT_POOL;
 #define SQSW (sqd.swing)
 #define SQCUR(r) (sqd.cur[r])
 static int sq_mi(int r) { return r == 3 ? 2 : r; }
-static SqM *sqm_at(int r, int p) { return &sqc[sq_mi(r)][p / SQ_CH].p[p % SQ_CH]; }
-static SqM *sqm(int r) { return sqm_at(r, sqd.cur[r]); }   /* the pattern a lane plays now */
+static SqM *sqm_at(int r, int p) { return &sqs[sq_mi(r)][p]; }
+static SqM *sqm(int r) { return sqm_at(r, sqd.cur[r]); }   /* the section a lane plays now */
 static SqD *sqdp(void) { return &sqd.p[sqd.cur[2]]; }
 static uint8_t *sq_lenp(int r) { return r == 2 ? &sqdp()->len : &sqm(r)->len; }
 #define SQLEN(r) (*sq_lenp(r))
@@ -34,6 +32,8 @@ static void sq_dput(int l, int s, int on, int ac)
     if (on) *d |= b; else *d &= ~b;
     if (on && ac) *a |= b; else *a &= ~b;
 }
+static void sq_dclear(SqD *q) { for (int i = 0; i < NDRUM; i++) for (int w = 0; w < SQ_DW; w++) q->d[i][w] = q->da[i][w] = 0; }
+static void sq_goto(int p) { if (p < 0) p = 0; if (p >= SQ_NPAT) p = SQ_NPAT - 1; for (int r = 0; r < 4; r++) sqd.cur[r] = (uint8_t)p; }   /* every lane to a section */
 
 static volatile int sq_run, sq_rec;                    /* playing; record armed */
 static volatile uint32_t sq_pos;                       /* steps since the start (every lane plays pos % its length) */
@@ -51,42 +51,22 @@ static void perf_flip(int r)                           /* a lane's mute; the dro
 static float row_acc[4] = {1.0f, 1.0f, 1.0f, 1.0f};             /* an accented step is louder */
 
 static void sq_def_pat(SqM *m) { m->len = 16; for (int s = 0; s < SQ_STEPS; s++) { m->f[s] = 0; for (int j = 0; j < SQ_POLY; j++) m->n[s][j] = 0; } }
-static void sq_def_chunk(int m, int c) { sqc[m][c].magic = SQ_MAGIC; for (int i = 0; i < SQ_CH; i++) sq_def_pat(&sqc[m][c].p[i]); }
-static void sq_def_drums(void)
-{
-    sqd.magic = SQ_MAGIC; sqd.swing = 0;
-    for (int r = 0; r < 4; r++) sqd.cur[r] = 0;
-    for (int p = 0; p < SQ_NPAT; p++) { SqD *a = &sqd.p[p]; a->len = 16; for (int i = 0; i < NDRUM; i++) a->d[i][0] = a->d[i][1] = a->da[i][0] = a->da[i][1] = 0; }
-}
-static int sq_chunk_ok(const SqMC *c)
-{
-    if (c->magic != SQ_MAGIC) return 0;
-    for (int p = 0; p < SQ_CH; p++) {
-        if (c->p[p].len < 1 || c->p[p].len > SQ_STEPS) return 0;
-        for (int s = 0; s < SQ_STEPS; s++) for (int j = 0; j < SQ_POLY; j++) if (c->p[p].n[s][j] > 127) return 0;
-    }
-    return 1;
-}
-static int sq_drums_ok(const SqDC *d)
-{
-    if (d->magic != SQ_MAGIC || d->swing > 100) return 0;
-    for (int r = 0; r < 4; r++) if (d->cur[r] >= SQ_NPAT) return 0;
-    for (int p = 0; p < SQ_NPAT; p++) if (d->p[p].len < 1 || d->p[p].len > SQ_STEPS) return 0;
-    return 1;
-}
-/* the patterns are not kept on their own: a song holds the ones it uses, and the unit starts with them all empty */
+/* the sections are not kept on their own: a song holds them, and the unit starts with them all empty */
 static void seq_clean(void)
 {
-    for (int m = 0; m < 3; m++) for (int c = 0; c < 2; c++) sq_def_chunk(m, c);
-    sq_def_drums();
+    for (int m = 0; m < 3; m++) for (int p = 0; p < SQ_NPAT; p++) sq_def_pat(&sqs[m][p]);
+    sqd.swing = 0;
+    for (int r = 0; r < 4; r++) sqd.cur[r] = 0;
+    for (int p = 0; p < SQ_NPAT; p++) { sqd.p[p].len = 16; sq_dclear(&sqd.p[p]); }
 }
-static int sq_empty(int r, int p)                      /* does a lane's pattern hold nothing? */
+static int sq_empty(int r, int p)                      /* does a lane's section hold nothing? */
 {
-    if (r == 2) { const SqD *d = &sqd.p[p]; for (int i = 0; i < NDRUM; i++) if (d->d[i][0] || d->d[i][1]) return 0; return 1; }
+    if (r == 2) { const SqD *d = &sqd.p[p]; for (int i = 0; i < NDRUM; i++) for (int w = 0; w < SQ_DW; w++) if (d->d[i][w]) return 0; return 1; }
     const SqM *m = sqm_at(r, p);
     for (int s = 0; s < SQ_STEPS; s++) if (m->n[s][0] || m->n[s][1] || m->n[s][2] || m->n[s][3]) return 0;
     return 1;
 }
+static int sq_sec_empty(int p) { for (int r = 0; r < 4; r++) if (r != 1 || lane_c_fm) if (!sq_empty(r, p)) return 0; return 1; }
 
 static int sq_cnt(int r, int s) { int c = 0; for (int j = 0; j < SQ_POLY; j++) if (sqm(r)->n[s][j]) c++; return c; }
 static int sq_top(int r, int s) { int t = 0; for (int j = 0; j < SQ_POLY; j++) if (sqm(r)->n[s][j] > t) t = sqm(r)->n[s][j]; return t; }
