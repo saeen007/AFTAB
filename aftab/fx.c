@@ -382,7 +382,7 @@ void fx_space(const float *dbus, const float *rbus, float *ol, float *or_, int n
 #define PF_DL 8u                                        /* delay throw: the whole mix into the echoes, with more repeats */
 #define PF_GT 16u                                       /* gater: the mix chopped on and off in sixteenths of the tempo */
 #define PF_PM 32u                                       /* pump: the mix ducks on every beat and swells back, like a sidechain */
-#define PF_RS 64u                                       /* riser: a high-pass and a noise sweep climbing for as long as the key is held; let go and it falls back over about a second */
+#define PF_RS 64u                                       /* riser: a high-pass and a noise sweep climbing for as long as the key is held; let go and it drops */
 #define PF_LF 128u                                      /* lo-fi: the mix crushed to a low sample rate and few bits */
 #define PF_NR 256u                                      /* note repeat: the last notes and drums played again every half step (the sequencer does it) */
 #define PF_ST 512u                                      /* stutter: the last 32nd of the mix looped */
@@ -404,7 +404,7 @@ static void pf_block(void)                              /* once a block: move ev
     pf_pm += ((on & PF_PM ? 1.0f : 0.0f) - pf_pm) * 0.4f;
     pf_lf += ((on & PF_LF ? 1.0f : 0.0f) - pf_lf) * 0.25f;
     if (on & PF_RS) pf_rs = pf_rs + 0.0015f < 1.0f ? pf_rs + 0.0015f : 1.0f;      /* about four seconds to the top */
-    else { pf_rs *= 0.985f; if (pf_rs < 0.002f) pf_rs = 0.0f; }                   /* let go: the sweep falls back and the noise fades, the noise is gone after about a second */
+    else { pf_rs *= 0.4f; if (pf_rs < 0.002f) pf_rs = 0.0f; }
     if (pf_gt < 0.005f) pf_gt = 0.0f;
     if (pf_pm < 0.005f) pf_pm = 0.0f;
     if (pf_lf < 0.005f) pf_lf = 0.0f;
