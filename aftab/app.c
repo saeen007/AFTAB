@@ -2812,8 +2812,8 @@ static void seq_cells(void)
     cells_begin();
     if (grp == 0) {                      /* the sections */
         cell(0, "SECTION", SQCUR(arow) * 100 / (SQ_NPAT - 1), SQ_SEC[SQCUR(arow)]);
-        button_cell(1, "PASTE", 0);
-        button_cell(2, "COPY", 0);
+        button_cell(1, "COPY", 0);
+        button_cell(2, "PASTE", 0);
         button_cell(3, sq_clr_t && plat_ms() - sq_clr_t < 3000u ? "SURE?" : "CLR SECT", 0);
     } else if (grp == 4) {               /* the song */
         if (sq_ar_cur > ar_n) sq_ar_cur = ar_n;
@@ -2901,8 +2901,8 @@ static void seq_turn(int k, int d)
     const int L = SQLEN(arow);
     if (grp == 0) {
         if (k == 0) { sq_goto(SQCUR(arow) + s); sq_clamp(); sq_clr_t = 0; }
-        else if (k == 1) sq_paste();                    /* PASTE: the copied section into this one */
-        else if (k == 2) { sq_clip = (int8_t)SQCUR(arow); message = "COPIED"; }          /* COPY: this section is what PASTE will use */
+        else if (k == 1) { sq_clip = (int8_t)SQCUR(arow); message = "COPIED"; }          /* COPY: this section is what PASTE will use */
+        else if (k == 2) sq_paste();                    /* PASTE: the copied section into this one */
         else {                                          /* CLR SECT: a second turn within three seconds clears every lane of the section */
             if (sq_clr_t && plat_ms() - sq_clr_t < 3000u) { sq_clear_sec(); sq_clr_t = 0; message = "SECTION CLEARED"; }
             else { sq_clr_t = plat_ms(); message = "TURN AGAIN TO CLEAR"; }

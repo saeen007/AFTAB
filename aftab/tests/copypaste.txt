@@ -17,13 +17,13 @@ tap PLAY
 wait 300
 spin SELECT -1
 wait 100
-spin K3 1
+spin K2 1
 wait 100
 spin K1 1
 wait 100
 shot c1.png
 shot c1.png
-spin K2 1
+spin K3 1
 wait 100
 spin K1 -1
 wait 100
@@ -31,7 +31,7 @@ spin K1 1
 wait 100
 spin K1 1
 wait 100
-spin K2 1
+spin K3 1
 wait 100
 shot c2.png
 shot c2.png
