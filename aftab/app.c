@@ -903,6 +903,10 @@ static int sg_enc(void)                                 /* the length written, o
         }
         b[cp] = (uint8_t)cnt;
     }
+    if (ar_n) {                                         /* the arrangement: a mark, how many entries, the mode, then a section and a repeat count each */
+        NEED(3 + 2 * ar_n); b[n++] = 0x41; b[n++] = ar_n; b[n++] = ar_mode;
+        for (int i = 0; i < ar_n; i++) { b[n++] = ar_e[i].sec; b[n++] = ar_e[i].rep; }
+    }
 #undef NEED
     return n;
 }
@@ -942,6 +946,13 @@ static int sg_dec(int total, int apply)                 /* the packed patterns b
                 n += nb;
             }
         } else n += 2 * NDRUM * nb;
+    }
+    if (n + 3 <= total && b[n] == 0x41) {               /* the arrangement (songs saved before it have none) */
+        const int an = b[n + 1], am = b[n + 2]; n += 3;
+        if (an > AR_MAX || am > 2) return 0;
+        NEED(2 * an);
+        for (int i = 0; i < an; i++) if (b[n + 2 * i] >= SQ_NPAT || b[n + 2 * i + 1] < 1 || b[n + 2 * i + 1] > 16) return 0;
+        if (apply) { ar_n = (uint8_t)an; ar_mode = (uint8_t)am; for (int i = 0; i < an; i++) { ar_e[i].sec = b[n + 2 * i]; ar_e[i].rep = b[n + 2 * i + 1]; } }
     }
 #undef NEED
     return 1;
@@ -1889,7 +1900,7 @@ static void draw_wave(int playing_now)
 /* ---- effects pages: SELECT turns to the next group of four, ALGO changes the type ---- */
 static int grp_lit(void) { return grp; }
 static char name_at(const char *s, int i) { for (int j = 0; j <= i; j++) if (!s[j]) return ' '; return s[i]; }       /* a name's letter i (a short one is read no further than its end) */
-static int page_ngrp(void) { return page == PG_SONG ? 2 : page == PG_BASS ? (grp < 3 ? 3 : 1) : page == PG_DRN ? DN_NPG : page == PG_FM ? 10 : page == PG_OSC ? 1 : page == PG_ENV ? 2 : page == PG_LFO ? 2 : page == PG_DRM ? NDRUM : page == PG_SEQ ? 4 : page == PG_ARP ? 3 : page == PG_GLO ? 4 : page == PG_REV || page == PG_CHO || page == PG_DIS || page == PG_EQ ? 2 : 1; }
+static int page_ngrp(void) { return page == PG_SONG ? 2 : page == PG_BASS ? (grp < 3 ? 3 : 1) : page == PG_DRN ? DN_NPG : page == PG_FM ? 10 : page == PG_OSC ? 1 : page == PG_ENV ? 2 : page == PG_LFO ? 2 : page == PG_DRM ? NDRUM : page == PG_SEQ ? 5 : page == PG_ARP ? 3 : page == PG_GLO ? 4 : page == PG_REV || page == PG_CHO || page == PG_DIS || page == PG_EQ ? 2 : 1; }
 static int page_ntype(void) { return page == PG_FM ? 8 : page == PG_ARP ? ARP_N : page == PG_REV ? 3 : page == PG_DLY ? 4 : page == PG_CHO ? 2 : page == PG_DIS ? 5 : page == PG_EQ ? 2 : page == PG_FILT ? FT_N : page == PG_DRM ? NKIT : 1; }
 /* the send the REV and DLY pages edit: the lane being edited's own (the synth, the FM, the drums) */
 static uint8_t *rev_send(void) { return IS_DR ? &dn_p[DN_RV] : arow == 2 ? &drm.lvl[1] : IS_FM ? &fmp.rv : IS_BASS ? &bp.rv : &rowset[srow].rv[4]; }
@@ -2622,6 +2633,31 @@ static void gfx_cards(void)                             /* the six sections as c
     }
     cv_blit(0, 26);
 }
+static uint8_t sq_ar_cur;                               /* the row of the song list the cursor is on (ar_n is the END row) */
+static uint32_t sq_ar_del_t;
+static void gfx_song(void)                              /* the song: a row for each entry, the section and how many times it plays */
+{
+    cv_begin(240, 120, C_BLACK);
+    if (sq_ar_cur > ar_n) sq_ar_cur = ar_n;
+    const int first = sq_ar_cur > 4 ? sq_ar_cur - 4 : 0;
+    for (int v = 0; v < 10; v++) {
+        const int i = first + v, y = 1 + 12 * v;
+        if (i > ar_n || i >= AR_MAX + 1) break;
+        const int cur = i == sq_ar_cur, playing = sq_run && ar_mode && i == ar_i && i < ar_n;
+        if (cur) cv_rect(2, y, 236, 11, RGB(60, 36, 10));
+        char b[8]; num(i + 1, b);
+        if (i < ar_n) {
+            cv_text(8, y + 2, &FONT_XS, b, cur ? C_WHITE : C_GRAY);
+            cv_text(36, y + 2, &FONT_XS, SQ_SEC[ar_e[i].sec], cur ? C_WHITE : C_GRAY);
+            char r[8] = "X"; num(ar_e[i].rep, r + 1); cv_text(140, y + 2, &FONT_XS, r, cur ? C_HI : C_GRAY);
+            if (playing) { char p[12]; num(ar_c + 1, p); int n = 0; while (p[n]) n++; p[n++] = '/'; num(ar_e[i].rep, p + n); cv_text(176, y + 2, &FONT_XS, p, C_WHITE); cv_rect(228, y + 2, 6, 7, C_HI); }
+        } else {
+            cv_text(8, y + 2, &FONT_XS, b, RGB(70, 70, 70));
+            cv_text(36, y + 2, &FONT_XS, "END", cur ? C_WHITE : RGB(90, 90, 90));
+        }
+    }
+    cv_blit(0, 26);
+}
 static void gfx_all(void)                              /* every lane's six sections: the one it plays lit, the ones holding something dim */
 {
     cv_begin(240, 120, C_BLACK);
@@ -2680,6 +2716,7 @@ static void sq_set_len(int r, int s, int n)             /* n steps: up to 15 by 
 static void gfx_seq(void)
 {
     if (grp == 0) { gfx_cards(); return; }
+    if (grp == 4) { gfx_song(); return; }
     if (grp == 3) { gfx_all(); return; }
     sq_clamp();
     const int len = SQLEN(arow), base = sq_curs / 16 * 16;      /* sixteen steps are shown: the bar the cursor is in */
@@ -2772,7 +2809,7 @@ static void seq_title(void)
     t[n] = 0;
     sq_clamp();
     b[0] = (char)('0' + sq_curs / 16 + 1); b[1] = '/'; b[2] = (char)('0' + (SQLEN(arow) + 15) / 16); b[3] = 0;        /* the bar shown, of how many */
-    if (grp == 0) { const char *w = "SECTIONS"; n = 0; while (*w) t[n++] = *w++; t[n] = 0; b[0] = 0; }      /* the cards: no lane, no bar */
+    if (grp == 0 || grp == 4) { const char *w = grp == 0 ? "SECTIONS" : "SONG"; n = 0; while (*w) t[n++] = *w++; t[n] = 0; b[0] = 0; }      /* the cards: no lane, no bar */
     cv_begin(240, 24, C_BLACK);
     cv_text(10, 2, &FONT_B, t, C_WHITE);
     if (ci_on) { char c[8] = "COUNT "; c[6] = (char)('0' + ci_idx); c[7] = 0; cv_text(80, 2, &FONT_B, c, RGB(255, 60, 60)); }
@@ -2792,6 +2829,13 @@ static void seq_cells(void)
         button_cell(1, "COPY PREV", 0);
         button_cell(2, sq_clr_t && plat_ms() - sq_clr_t < 3000u ? "SURE?" : "CLR SECT", 0);
         button_cell(3, "OPEN", 1);
+    } else if (grp == 4) {               /* the song */
+        if (sq_ar_cur > ar_n) sq_ar_cur = ar_n;
+        if (sq_ar_cur < ar_n) { num(sq_ar_cur + 1, t[0]); cat(t[0], "/"); num(ar_n, t[1]); cat(t[0], t[1]); num(ar_e[sq_ar_cur].rep, t[2]); } else { t[0][0] = 'E'; t[0][1] = 'N'; t[0][2] = 'D'; t[0][3] = 0; t[2][0] = '-'; t[2][1] = 0; }
+        cell(0, "ENTRY", ar_n ? sq_ar_cur * 100 / (ar_n > 0 ? ar_n : 1) : 0, t[0]);
+        cell(1, "SECTION", sq_ar_cur < ar_n ? ar_e[sq_ar_cur].sec * 100 / (SQ_NPAT - 1) : 0, sq_ar_cur < ar_n ? SQ_SEC[ar_e[sq_ar_cur].sec] : "+ ADD");
+        cell(2, "REPEAT", sq_ar_cur < ar_n ? (ar_e[sq_ar_cur].rep - 1) * 100 / 15 : 0, t[2]);
+        cell(3, "MODE", ar_mode * 50, ar_mode == 0 ? "LIVE" : ar_mode == 1 ? "SONG" : "LOOP");
     } else if (grp == 1) {
         num(sq_curs + 1, t[0]);
         if (arow == 2) {
@@ -2879,6 +2923,26 @@ static void seq_turn(int k, int d)
             if (sq_clr_t && plat_ms() - sq_clr_t < 3000u) { sq_clear_sec(); sq_clr_t = 0; message = "SECTION CLEARED"; }
             else { sq_clr_t = plat_ms(); message = "TURN AGAIN TO CLEAR"; }
         } else { grp = 1; lcd_fill(0, 0, 240, 240, C_BLACK); }          /* OPEN: into the section */
+    } else if (grp == 4) {
+        if (sq_ar_cur > ar_n) sq_ar_cur = ar_n;
+        if (k == 0) { int c = sq_ar_cur + s; const int mx = ar_n < AR_MAX ? ar_n : AR_MAX - 1; sq_ar_cur = (uint8_t)(c < 0 ? 0 : c > mx ? mx : c); sq_ar_del_t = 0; }
+        else if (k == 1) {
+            if (sq_ar_cur < ar_n) { int v = ar_e[sq_ar_cur].sec + s; ar_e[sq_ar_cur].sec = (uint8_t)(v < 0 ? 0 : v >= SQ_NPAT ? SQ_NPAT - 1 : v); }
+            else if (s > 0 && ar_n < AR_MAX) {                  /* on the END row: a new entry, a copy of the one before (or MAIN 1) */
+                ar_e[ar_n].sec = ar_n ? ar_e[ar_n - 1].sec : 1; ar_e[ar_n].rep = ar_n ? ar_e[ar_n - 1].rep : 1; ar_n++;
+            }
+        } else if (k == 2) {
+            if (sq_ar_cur < ar_n) {
+                const int v = ar_e[sq_ar_cur].rep + s;
+                if (v < 1) {                                    /* below one: a second turn within three seconds takes the entry out */
+                    if (sq_ar_del_t && plat_ms() - sq_ar_del_t < 3000u) {
+                        for (int i = sq_ar_cur; i + 1 < ar_n; i++) ar_e[i] = ar_e[i + 1];
+                        ar_n--; sq_ar_del_t = 0; message = "ENTRY DELETED";
+                        if (ar_i >= ar_n) ar_i = 0;
+                    } else { sq_ar_del_t = plat_ms(); message = "TURN AGAIN TO DELETE"; }
+                } else { ar_e[sq_ar_cur].rep = (uint8_t)(v > 16 ? 16 : v); sq_ar_del_t = 0; }
+            }
+        } else { int m = ar_mode + s; ar_mode = (uint8_t)(m < 0 ? 0 : m > 2 ? 2 : m); if (ar_mode && !ar_n) message = "THE SONG IS EMPTY"; }
     } else if (grp == 1) {
         if (k == 0) sq_curs = sq_curs + d < 0 ? 0 : sq_curs + d >= L ? L - 1 : sq_curs + d;
         else if (k == 1) {

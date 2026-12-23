@@ -1,0 +1,86 @@
+wait 4500
+tap SEQ
+wait 200
+tap SEQ
+wait 200
+tap REC
+wait 2150
+key 0 down
+wait 100
+key 0 up
+wait 500
+tap PLAY
+wait 300
+spin SELECT 1
+wait 50
+spin SELECT 1
+wait 50
+spin K4 1
+wait 100
+spin SELECT -1
+wait 50
+spin SELECT -1
+wait 50
+tap REC
+wait 2150
+key 4 down
+wait 100
+key 4 up
+wait 500
+tap PLAY
+wait 300
+spin SELECT -1
+wait 100
+spin SELECT 1
+wait 50
+spin SELECT 1
+wait 50
+spin SELECT 1
+wait 50
+spin SELECT 1
+wait 100
+shot a0.png
+shot a0.png
+spin K2 1
+wait 100
+spin K2 -1
+wait 100
+spin K3 1
+wait 100
+spin K1 1
+wait 100
+spin K2 1
+wait 100
+spin K2 1
+wait 100
+spin K3 1
+wait 100
+spin K1 1
+wait 100
+spin K2 1
+wait 100
+shot a1.png
+shot a1.png
+spin K4 1
+wait 100
+spin K4 1
+wait 100
+shot a2.png
+shot a2.png
+tap PLAY
+wait 2300
+shot p1.png
+shot p1.png
+wait 2000
+shot p2.png
+shot p2.png
+wait 6000
+shot p3.png
+shot p3.png
+tap PLAY
+wait 200
+tap SAVE
+wait 300
+tap SAVE
+wait 500
+flash_dump /tmp/song4flash.bin
