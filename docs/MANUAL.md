@@ -95,6 +95,9 @@ RANDOM (page 3) fills the lane's section with a random one. Mute a lane from the
 ## Arpeggiator
 Rate, gate, octaves, chance, key, scale and chord. Lane A (the synth) and lane C (when it is FM) each have their own: select the lane on the ROWS page, then press ARP (a letter beside the name says which one). Lane C's settings are saved with its SAVE and inside songs. The bass and the drums have none.
 
+## Finding your way
+Hold HOME on the lanes page and the screen shows the keyboard with what each key does: the lane mutes (A to D), the live FX (LP, HP, RV, DL, GT, PM, RS, LF, RP, ST, TP) and the six sections (IN, M1, M2, BU, CH, BR). Lit keys are on. Turn a knob while HOME is held and that lane's dials show for three seconds. A small hint line above the dials says what the page's own button does next, and an orange letter at the top right tells you which lane a page is editing.
+
 ## FX
 Every lane has its own EQ. Lane A's is the 4-band one on its FX pages. Lanes B, C and D have a 3-band EQ each: select the lane on the ROWS page, press FX until the EQ page shows (the letter beside EQ says which lane). LOW and HIGH are shelves at 120 Hz and 8 kHz; MID FREQ and MID GAIN sweep one bell from 150 Hz to 7.4 kHz. 50 is flat, plus or minus 12 dB. They are kept when you power off and are saved inside songs.
 

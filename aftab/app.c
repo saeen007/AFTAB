@@ -1338,6 +1338,17 @@ static void grp_dots_at(int y)                         /* a page of several grou
 }
 static void grp_dots(void) { grp_dots_at(9); }
 static const char *strip_type = "";
+static char lane_letter(void)                           /* the lane a page belongs to, or 0 */
+{
+    switch (page) {
+    case PG_OSC: case PG_FILT: case PG_ENV: case PG_LFO: case PG_PW: case PG_UNI: return 'A';
+    case PG_HOME: return arow == 0 ? 'A' : arow == 3 ? 'B' : arow == 1 ? 'C' : 'D';
+    case PG_FM: case PG_DRN: return 'C';
+    case PG_BASS: return 'B';
+    case PG_DRM: return 'D';
+    default: return 0;
+    }
+}
 static void strip(const char *title)
 {
     cv_begin(240, 24, C_BLACK);
@@ -1351,6 +1362,7 @@ static void strip(const char *title)
         cv_text(160, 2, &FONT_B, "UNISON", p == 3 ? C_HI : C_DIM);
     }
     grp_dots();
+    if (lane_letter()) { char l[2] = {lane_letter(), 0}; cv_text(229, 0, &FONT_XS, l, ORG); }       /* the lane, above the page dots */
     cv_blit(0, 0);
 }
 
@@ -1375,7 +1387,13 @@ static void lanes_title(void)                           /* LANES, the tempo, and
 }
 
 static void cells_begin(void) { cv_begin(240, 90, C_BLACK); }
-static void cells_end(void) { cv_blit(0, 148); }
+static const char *page_hint(void);
+static void cells_end(void)
+{
+    const char *h = page_hint();
+    if (h) cv_text(4, -1, &FONT_XS, h, C_DIM);           /* what the next press of the page's own button does: in the gap above the dials */
+    cv_blit(0, 148);
+}
 
 static void cell(int k, const char *name, int rot, const char *txt)
 {
@@ -1992,6 +2010,17 @@ static void fx_strip(const char *title, const char *type)
     grp_dots();
     cv_blit(0, 0);
 }
+static const char *page_hint(void)                      /* one line under the knobs: the page's own button, or the layer that is easy to miss */
+{
+    switch (page) {
+    case PG_ROWS: return "HOLD HOME: MUTES + FX   SEQ: SEQUENCER";
+    case PG_SEQ: return grp == 0 ? "SEQ: EDITOR    SELECT: NEXT PAGE" : "SEQ: NEXT LANE   SELECT: NEXT PAGE";
+    case PG_REV: case PG_DLY: case PG_CHO: case PG_DIS: case PG_EQ: return "FX: NEXT EFFECT";
+    case PG_ARP: return "PICK THE LANE ON ROWS, THEN ARP";
+    case PG_SONG: return grp == 0 ? "SAVE: STORE   KNOB 4: UNDO" : 0;
+    default: return 0;
+    }
+}
 
 static void pct(int v, char *t) { num(v, t); cat(t, "%"); }
 
@@ -2479,6 +2508,33 @@ static void perf_toggle(int p)                          /* hold HOME and press t
     if (sq_run) pm_pend[r] ^= 1u; else perf_flip(r);
 }
 static uint32_t perf_led(void) { uint32_t m = 0; for (int p = 0; p < 4; p++) if (!perf_muted(ROW_ORD[p])) m |= 1u << HWK[p]; m |= 1u << HSK[SQCUR(0)]; if (sq_next >= 0 && (plat_ms() & 256u)) m |= 1u << HSK[sq_next]; return m; }   /* the pads of the lanes that are playing */
+static uint32_t home_knob_t, home_map_on;               /* HOME held on the lanes page: the key map, until a knob is turned (then that lane's dials for 3 s) */
+static void gfx_home_map(void)                          /* HOME held: what every key does, drawn on a keyboard; what is on is lit */
+{
+    static const uint8_t WK[16] = {0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26};
+    static const char *const HFXS[NPFX] = {"LP", "HP", "RV", "DL", "GT", "PM", "RS", "LF", "RP", "ST", "TP"};
+    static const char *const SECS[6] = {"IN", "M1", "M2", "BU", "CH", "BR"}, *const LN[4] = {"A", "B", "C", "D"};
+    cv_begin(240, 90, C_BLACK);
+    const uint32_t blink = (plat_ms() / 250u) & 1u;
+    for (int w = 0; w < 16; w++) {
+        const int k = WK[w], x = w * 15;
+        const char *lab = 0; int on = 0;
+        for (int p = 0; p < 4; p++) if (k == HWK[p]) { lab = LN[p]; on = !perf_muted(ROW_ORD[p]); }
+        for (int s = 0; s < 6; s++) if (k == HSK[s]) { lab = SECS[s]; on = s == SQCUR(0) || (sq_next == s && blink); }
+        cv_rect(x, 10, 14, 56, lab ? (on ? RGB(120, 72, 16) : RGB(40, 34, 30)) : RGB(24, 24, 24));
+        if (lab) cv_text(x + (lab[1] ? 1 : 4), 52, &FONT_XS, lab, on ? C_WHITE : C_GRAY);
+    }
+    for (int f = 0; f < NPFX; f++) {
+        const int k = HFX[f];
+        int w = 0;
+        while (WK[w] < k - 1) w++;
+        const int bx = (w + 1) * 15 - 5, on = (pf_on >> f) & 1;
+        cv_rect(bx, 10, 10, 32, on ? ORG : RGB(70, 52, 30));
+        cv_text(bx + 5 - 6, 1, &FONT_XS, HFXS[f], on ? C_HI : C_GRAY);
+    }
+    cv_text(4, 72, &FONT_XS, "HOME + KEY     TURN A KNOB: LANE DIALS", C_DIM);
+    cv_blit(0, 148);
+}
 static uint32_t perf_mask(void) { uint32_t m = 0; for (int p = 0; p < 4; p++) if (!perf_muted(ROW_ORD[p])) m |= 1u << p; return m; }
 static void gfx_rows(void)
 {
@@ -3448,7 +3504,10 @@ static void draw_page(void)
             strip(nm);
         } else lanes_title();
         gfx_rows();
-        if (btn_held_home) { draw_dials(); break; }      /* HOME held: the four knobs are the selected lane's own (its HOME dials) */
+        if (btn_held_home) {                            /* HOME held: the key map, and the four knobs are the selected lane's own (its HOME dials) */
+            if (home_knob_t && plat_ms() - home_knob_t < 3000u) draw_dials(); else gfx_home_map();
+            break;
+        }
         cells_begin();
         num(drm.lvl[0], t[0]); num(drm.lvl[2], t[2]); num(fmst.lvl, t[3]); num(lane_c_fm ? fmi[1].lvl : dn_p[DN_LVL], t[1]);
         cell(0, "LEVEL A", drm.lvl[0], t[0]); cell(1, "LEVEL B", fmst.lvl, t[3]); cell(2, "LEVEL C", lane_c_fm ? fmi[1].lvl : dn_p[DN_LVL], t[1]); cell(3, "LEVEL D", drm.lvl[2], t[2]);
@@ -3580,7 +3639,7 @@ static void turn(int k, int d)
         break;
     case PG_EQ: if (arow) { knob(&eq3_p[eq3_ix()][k], d); eq_dirty = 1; } else knob(&rowset[srow].eq[1 + 4 * grp + k], d); break;
     case PG_ROWS:
-        if (btn_held_home) { home_pend = 2; knob(home_p(k), d); if (arow == 2) push_row(2, 1, hdrum); break; }      /* HOME held: the selected lane's HOME knobs (and a release no longer goes to its page) */
+        if (btn_held_home) { home_pend = 2; home_knob_t = plat_ms() | 1u; redraw = 1; knob(home_p(k), d); if (arow == 2) push_row(2, 1, hdrum); break; }      /* HOME held: the selected lane's HOME knobs (and a release no longer goes to its page) */
         if (k == 0) knob(&drm.lvl[0], d); else if (k == 1) knob(&fmst.lvl, d); else if (k == 2) knob(lane_c_fm ? &fmi[1].lvl : &dn_p[DN_LVL], d); else if (k == 3) knob(&drm.lvl[2], d);
         break;
     case PG_DRM:
@@ -3789,7 +3848,9 @@ static void input(void)
         return;
     }
     kheld = keys;
-    { const int hv = page == PG_ROWS && home_pend && ((btn >> B_HOME) & 1u); if (hv != btn_held_home) { btn_held_home = hv; redraw = 1; } }
+    { const int hv = page == PG_ROWS && home_pend && ((btn >> B_HOME) & 1u); if (hv != btn_held_home) { btn_held_home = hv; home_knob_t = 0; redraw = 1; } }
+    if (btn_held_home) { const uint32_t m = (home_knob_t && plat_ms() - home_knob_t < 3000u) ? 1u : 2u; if (m != home_map_on) { home_map_on = m; redraw = 1; } }   /* dials give way to the map after 3 s */
+    else home_map_on = 0;
     if (page == PG_KEY && keys != old_keys) redraw = 1;           /* the SEL piano shows the pads held */
     for (int k = 0; k < NKEYS; k++) {
         uint32_t bit = 1u << k;
