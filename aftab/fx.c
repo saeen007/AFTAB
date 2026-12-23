@@ -390,7 +390,7 @@ void fx_space(const float *dbus, const float *rbus, float *ol, float *or_, int n
 static volatile uint32_t pf_on;                         /* the effects held right now (the screen sets it, the audio reads it) */
 static float pf_lhz = 20000.0f, pf_hhz = 20.0f;         /* the two cutoffs, gliding */
 static float pf_rv, pf_dl;                              /* the two throws, 0..1 */
-static float pf_gt, pf_pm, pf_lf, pf_rs, pf_rk;                /* gater, pump and lo-fi amounts 0..1, and how far up the riser is */
+static float pf_gt, pf_pm, pf_lf, pf_rs;                /* gater, pump and lo-fi amounts 0..1, and how far up the riser is */
 static float pf_a1[2], pf_a2[2], pf_b1[2], pf_b2[2];    /* the filters' poles, a side each */
 
 static void pf_block(void)                              /* once a block: move everything a little towards where it should be */
@@ -404,8 +404,7 @@ static void pf_block(void)                              /* once a block: move ev
     pf_pm += ((on & PF_PM ? 1.0f : 0.0f) - pf_pm) * 0.4f;
     pf_lf += ((on & PF_LF ? 1.0f : 0.0f) - pf_lf) * 0.25f;
     if (on & PF_RS) pf_rs = pf_rs + 0.0015f < 1.0f ? pf_rs + 0.0015f : 1.0f;      /* about four seconds to the top */
-    else { pf_rs *= 0.97f; if (pf_rs < 0.002f) pf_rs = 0.0f; }                   /* let go: the sweep falls back and the noise fades, the noise is gone after about a second */
-    pf_rk = on & PF_RS ? pf_rs : pf_rk * 0.85f;           /* the high-pass opens quickly on release so the music comes back at once; the noise fades slower */
+    else { pf_rs *= 0.985f; if (pf_rs < 0.002f) pf_rs = 0.0f; }                   /* let go: the sweep falls back and the noise fades, the noise is gone after about a second */
     if (pf_gt < 0.005f) pf_gt = 0.0f;
     if (pf_pm < 0.005f) pf_pm = 0.0f;
     if (pf_lf < 0.005f) pf_lf = 0.0f;
@@ -440,9 +439,9 @@ static uint32_t pf_seed = 12345u;
 static int pf_hc;
 static void pf_fx2(float *l, float *r, int n, float ph, float dph)
 {
-    const int gt = pf_gt > 0.0f || pf_pm > 0.0f, lf = pf_lf > 0.0f, rs = pf_rs > 0.0f || pf_rk > 0.002f;
+    const int gt = pf_gt > 0.0f || pf_pm > 0.0f, lf = pf_lf > 0.0f, rs = pf_rs > 0.0f;
     if (!gt && !lf && !rs) { pf_gg = 1.0f; pf_hc = 0; for (int c = 0; c < 2; c++) pf_rb1[c] = pf_rb2[c] = 0.0f; return; }
-    const float kr = rs ? one_pole(100.0f * fm_exp2f(5.32f * pf_rk)) : 0.0f, nz = 0.3f * pf_rs * pf_rs;
+    const float kr = rs ? one_pole(100.0f * fm_exp2f(5.32f * pf_rs)) : 0.0f, nz = 0.3f * pf_rs * pf_rs;
     for (int i = 0; i < n; i++) {
         float p = ph + (float)i * dph; p -= (float)(int)p;
         if (gt || pf_gg < 0.999f) {

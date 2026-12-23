@@ -41,7 +41,7 @@ While HOME is held the four knobs are the selected lane's own HOME knobs (SELECT
 | C# | Delay throw: the whole mix goes into the echoes, with more repeats while held. |
 | D# (E4 side) | Gater: the mix is chopped on and off in sixteenths of the tempo while held. |
 | A# (high, A4 side) | Pump: the mix ducks on every beat and swells back, like a sidechain compressor. |
-| C# (high, C5 side) | Riser: a high-pass sweep and a growing noise wash that climb for about four seconds while held; let go and it the high-pass opens at once so the music comes back, and the noise fades out in about a third of a second. |
+| C# (high, C5 side) | Riser: a high-pass sweep and a growing noise wash that climb for about four seconds while held; let go and it falls away over about a second. |
 | F# (high, F5 side) | Lo-fi: the mix crushed to a low sample rate and few bits. |
 | F# (F#4) | Note repeat: while the sequencer runs, the last notes and drums are played again half way through every step (32nd notes), also over rests. |
 | G# (G#4) | Stutter: the last 32nd note of the mix is looped while held. It plays in mono. |
