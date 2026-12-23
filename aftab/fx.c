@@ -429,7 +429,7 @@ void fx_space(const float *dbus, const float *rbus, float *ol, float *or_, int n
 #define PF_DL 8u                                        /* delay throw: the whole mix into the echoes, with more repeats */
 #define PF_GT 16u                                       /* gater: the mix chopped on and off in sixteenths of the tempo */
 #define PF_PM 32u                                       /* pump: the mix ducks on every beat and swells back, like a sidechain */
-#define PF_RS 64u                                       /* riser: a high-pass and a noise sweep climbing for as long as the key is held; let go and it drops */
+#define PF_RS 64u                                       /* riser: a high-pass and a noise sweep climbing over two bars while the key is held; let go and it drops */
 #define PF_LF 128u                                      /* lo-fi: the mix crushed to a low sample rate and few bits */
 #define PF_NR 256u                                      /* note repeat: the last notes and drums played again every half step (the sequencer does it) */
 #define PF_ST 512u                                      /* stutter: the last 32nd of the mix looped */
@@ -440,7 +440,7 @@ static float pf_rv, pf_dl;                              /* the two throws, 0..1 
 static float pf_gt, pf_pm, pf_lf, pf_rs;                /* gater, pump and lo-fi amounts 0..1, and how far up the riser is */
 static float pf_a1[2], pf_a2[2], pf_b1[2], pf_b2[2];    /* the filters' poles, a side each */
 
-static void pf_block(void)                              /* once a block: move everything a little towards where it should be */
+static void pf_block(int n, float bpm)                              /* once a block: move everything a little towards where it should be */
 {
     const uint32_t on = pf_on;
     pf_lhz = on & PF_LP ? (pf_lhz * 0.9586f > 300.0f ? pf_lhz * 0.9586f : 300.0f) : (pf_lhz * 1.10f < 20000.0f ? pf_lhz * 1.10f : 20000.0f);
@@ -450,7 +450,7 @@ static void pf_block(void)                              /* once a block: move ev
     pf_gt += ((on & PF_GT ? 1.0f : 0.0f) - pf_gt) * 0.4f;
     pf_pm += ((on & PF_PM ? 1.0f : 0.0f) - pf_pm) * 0.4f;
     pf_lf += ((on & PF_LF ? 1.0f : 0.0f) - pf_lf) * 0.25f;
-    if (on & PF_RS) pf_rs = pf_rs + 0.0015f < 1.0f ? pf_rs + 0.0015f : 1.0f;      /* about four seconds to the top */
+    if (on & PF_RS) { const float st = (float)n * bpm / (480.0f * SR); pf_rs = pf_rs + st < 1.0f ? pf_rs + st : 1.0f; }      /* two bars (eight beats) to the top, at the tempo */
     else { pf_rs *= 0.4f; if (pf_rs < 0.002f) pf_rs = 0.0f; }
     if (pf_gt < 0.005f) pf_gt = 0.0f;
     if (pf_pm < 0.005f) pf_pm = 0.0f;

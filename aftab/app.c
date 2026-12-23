@@ -467,7 +467,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     }
     for (int i = 0; i < 8; i++) jp.rv[i] = rowset[0].rv[i];
     for (int i = 0; i < 5; i++) jp.dl[i] = rowset[0].dl[i];
-    pf_block();                                         /* the live FX: a throw turns the room or the echoes on even if they were off, and the echoes repeat more */
+    pf_block((int)n, bpm_now());                                         /* the live FX: a throw turns the room or the echoes on even if they were off, and the echoes repeat more */
     if (pf_rv > 0.0f && jp.rv[0] == 0) jp.rv[0] = 1;
     if (pf_dl > 0.0f) { if (jp.dl[0] == 0) jp.dl[0] = 1; if (jp.dl[3] < 70) jp.dl[3] = 70; }
     jp.sl = dly_sec(rowset[0].dl[1]); jp.sr = dly_sec(rowset[0].dl[2]);

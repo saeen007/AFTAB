@@ -9,7 +9,7 @@ wait 800
 press HOME
 wait 100
 key 20 down
-wait 3800
+wait 5200
 key 20 up
 wait 1500
 release HOME
