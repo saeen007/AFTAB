@@ -4,6 +4,7 @@
  *   SEL    key, scale and chord (lights the scale on the keys)
  *   GLO    mono / poly, legato, glide
  *   HOME   wave and four dials     K1..K4 turn the four dials on screen     SAVE   keep the sound */
+#include <stddef.h>
 #include "fastmath.h"
 #include "voice.c"
 static uint32_t idle_t;                                  /* when the unit was last touched: a key, a button or an encoder */
@@ -242,6 +243,7 @@ static void apply(void) { apply_row(srow); }            /* the screens edit row 
 static volatile uint8_t lane_c_fm;                       /* lane C plays the second FM (1) or the drone (0) */
 #define IS_FM (arow == 1 && lane_c_fm)                   /* an FM lane: C, when it is set to FM */
 #define IS_BASS (arow == 3)                               /* the bass lane: B */
+#define AR_R (arow == 1 && lane_c_fm ? 1 : 0)                /* the arpeggiator on screen: lane C's when that lane is the one being edited (and is an FM), else the synth's */
 #define IS_DR (arow == 1 && !lane_c_fm)                   /* the drone lane */
 #define KDR(k) ((k) == 1 && !lane_c_fm)
 static int hdrum;                                       /* the sound the home screen shows and edits: the last key pressed */
@@ -714,13 +716,14 @@ static void bank_defaults(int n)
 
 static float comb_buf[NROW * NVOICE][CB_N] PLAT_POOL;                 /* each voice's comb filter */
 /* ---- Settings (kept in OBJ_CFG; more will join Bluetooth here) ---- */
-typedef struct { uint32_t magic; uint8_t ble_off; int8_t tune; uint8_t pad[2]; uint8_t dr[40]; } Cfg;      /* tune: master tune in cents */
+typedef struct { uint32_t magic; uint8_t ble_off; int8_t tune; uint8_t pad[2]; uint8_t dr[40]; uint8_t ca[10]; } Cfg;      /* tune: master tune in cents */
 #define CFG_MAGIC 0x43464731u
 static Cfg acfg;
 int aftab_ble_off(void) { return acfg.ble_off; }
 static void cfg_load(void)
 {
-    if (plat_store_load(OBJ_CFG, &acfg, sizeof acfg) != (int)sizeof acfg || acfg.magic != CFG_MAGIC || acfg.ble_off > 1 || acfg.tune < -50 || acfg.tune > 50) { acfg.magic = CFG_MAGIC; acfg.ble_off = 0; acfg.tune = 0; acfg.pad[0] = acfg.pad[1] = 0; for (int i = 0; i < 40; i++) acfg.dr[i] = i < DN_N ? DN_DEF[i] : 0; acfg.dr[DN_X_LVL] = 80; acfg.dr[DN_X_MODE] = 1; }
+    const int cn = plat_store_load(OBJ_CFG, &acfg, sizeof acfg);       /* (a config saved before lane C had an arpeggiator is shorter: its ca[] stays zero) */
+    if (cn < (int)offsetof(Cfg, ca) || acfg.magic != CFG_MAGIC || acfg.ble_off > 1 || acfg.tune < -50 || acfg.tune > 50) { acfg.magic = CFG_MAGIC; acfg.ble_off = 0; acfg.tune = 0; acfg.pad[0] = acfg.pad[1] = 0; for (int i = 0; i < 10; i++) acfg.ca[i] = 0; for (int i = 0; i < 40; i++) acfg.dr[i] = i < DN_N ? DN_DEF[i] : 0; acfg.dr[DN_X_LVL] = 80; acfg.dr[DN_X_MODE] = 1; }
     for (int i = 0; i < DN_N; i++) if (acfg.dr[i] > 100) acfg.dr[i] = DN_DEF[i];
     for (int i = 0; i < 32; i++) dn_p[i] = acfg.dr[i];       /* (the first 32 are the drone's) */
     if (dn_p[DN_INT] > 13) dn_p[DN_INT] = 1;
@@ -739,9 +742,14 @@ static void cfg_load(void)
     if (dn_p[DN_ROOT] < 24 || dn_p[DN_ROOT] > 96) dn_p[DN_ROOT] = DN_DEF[DN_ROOT];
     dn_change(); while (dn_bi < DN_TAB) dn_build_step();
     voice_tune = fm_exp2f((float)acfg.tune / 1200.0f);
+    {   const uint8_t *c = acfg.ca;                    /* lane C's arpeggiator */
+        const int ok = c[0] < 16 && c[1] <= 12 && c[2] <= 100 && c[3] <= 3 && c[4] <= 100 && c[5] <= 15 && c[6] <= 7 && c[7] <= 3 && c[8] <= 1 && c[9] <= 100;
+        static const uint8_t AR[10] = {0, 9, 60, 0, 100, 0, 0, 0, 0, 0};                 /* the synth's defaults (a config from before this had zeros here) */
+        for (int i = 0; i < 10; i++) arp_c[i] = ok && (c[2] || c[4]) ? c[i] : AR[i];
+    }
 }
 static int cfg_dirty;                                  /* the tune was turned: kept once the page is left (not at every click: the flash) */
-static void cfg_save(void) { for (int i = 0; i < 32; i++) acfg.dr[i] = dn_p[i]; plat_store_save(OBJ_CFG, &acfg, sizeof acfg); }
+static void cfg_save(void) { for (int i = 0; i < 32; i++) acfg.dr[i] = dn_p[i]; for (int i = 0; i < 10; i++) acfg.ca[i] = arp_c[i]; plat_store_save(OBJ_CFG, &acfg, sizeof acfg); }
 static void song_init(void);
 void app_init(void)
 {
@@ -825,6 +833,7 @@ static void lane_c_switch(int fm)                       /* lane C: the second FM
     fm = fm ? 1 : 0;
     if (fm == lane_c_fm) return;
     dn_on = 0; dn_g = 0.0f; dn_held = 0;
+    arp_reset(1);
     fm_voices_off(&fmi[1]);
     seq_release(1);
     lane_c_fm = (uint8_t)fm;
@@ -907,6 +916,7 @@ static int sg_enc(void)                                 /* the length written, o
         NEED(3 + 2 * ar_n); b[n++] = 0x41; b[n++] = ar_n; b[n++] = ar_mode;
         for (int i = 0; i < ar_n; i++) { b[n++] = ar_e[i].sec; b[n++] = ar_e[i].rep; }
     }
+    NEED(11); b[n++] = 0x42; for (int i = 0; i < 10; i++) b[n++] = arp_c[i];       /* lane C's arpeggiator (songs saved before it have none) */
 #undef NEED
     return n;
 }
@@ -953,6 +963,12 @@ static int sg_dec(int total, int apply)                 /* the packed patterns b
         NEED(2 * an);
         for (int i = 0; i < an; i++) if (b[n + 2 * i] >= SQ_NPAT || b[n + 2 * i + 1] < 1 || b[n + 2 * i + 1] > 16) return 0;
         if (apply) { ar_n = (uint8_t)an; ar_mode = (uint8_t)am; for (int i = 0; i < an; i++) { ar_e[i].sec = b[n + 2 * i]; ar_e[i].rep = b[n + 2 * i + 1]; } }
+        n += 2 * an;
+    }
+    if (n + 11 <= total && b[n] == 0x42) {              /* lane C's arpeggiator */
+        const uint8_t *c = b + n + 1;
+        if (c[0] >= 16 || c[1] > 12 || c[2] > 100 || c[3] > 3 || c[4] > 100 || c[5] > 15 || c[6] > 7 || c[7] > 3 || c[8] > 1 || c[9] > 100) return 0;
+        if (apply) for (int i = 0; i < 10; i++) arp_c[i] = c[i];
     }
 #undef NEED
     return 1;
@@ -1910,7 +1926,7 @@ static uint8_t *dly_send(void) { return IS_DR ? &dn_p[DN_DL] : arow == 2 ? &drm.
 static const char *send_name(void) { return arow == 1 ? "SEND C" : arow == 2 ? "SEND D" : IS_BASS ? "SEND B" : "SEND A"; }
 static uint8_t *page_type(void)
 {
-    return page == PG_FM ? &fmp.algo : page == PG_ARP ? &rowset[srow].ar[0] : page == PG_REV ? &rowset[0].rv[0] : page == PG_DLY ? &rowset[0].dl[0] : page == PG_CHO ? &rowset[srow].ch[0] : page == PG_DIS ? &rowset[srow].ds[0]
+    return page == PG_FM ? &fmp.algo : page == PG_ARP ? &arp_set(AR_R)[0] : page == PG_REV ? &rowset[0].rv[0] : page == PG_DLY ? &rowset[0].dl[0] : page == PG_CHO ? &rowset[srow].ch[0] : page == PG_DIS ? &rowset[srow].ds[0]
          : page == PG_EQ ? &rowset[srow].eq[0] : page == PG_DRM ? &drm.kit : &set.ft;
 }
 
@@ -1919,7 +1935,8 @@ static void fx_strip(const char *title, const char *type)
     cv_begin(240, 24, C_BLACK);
     cv_text(10, 2, &FONT_B, title, C_WHITE);
     cv_text(page == PG_REV ? 98 : page == PG_DLY ? 78 : page == PG_CHO ? 100 : page == PG_DIS ? 108 : page == PG_FILT ? 76 : 46, 2, &FONT_B, type, C_HI);
-    if (page == PG_CHO || page == PG_DIS || page == PG_EQ || page == PG_ARP) cv_text(176, 2, &FONT_B, srow ? "B" : "A", C_WHITE);   /* each engine's own */
+    if (page == PG_CHO || page == PG_DIS || page == PG_EQ) cv_text(176, 2, &FONT_B, srow ? "B" : "A", C_WHITE);
+    if (page == PG_ARP) cv_text(176, 2, &FONT_B, AR_R ? "C" : "A", C_WHITE);   /* each engine's own */
     else if (page == PG_REV || page == PG_DLY) cv_text(150, 6, &FONT_XS, "SHARED", C_GRAY);   /* one room and one echo; each engine sends */
     grp_dots();
     cv_blit(0, 0);
@@ -3007,8 +3024,8 @@ static void seq_rec_end(int k)                         /* the key came up: how l
 /* ---- the arpeggiator ---- */
 static void gfx_arp(void)
 {
-    const uint8_t *ar = rowset[srow].ar;
-    const ArpS *as = &arps[srow];
+    const uint8_t *ar = arp_set(AR_R);
+    const ArpS *as = &arps[AR_R];
     static const uint8_t DEMO[3] = {60, 64, 67};                  /* nothing held: show a C major triad */
     uint8_t lst[ARP_LST], pat[ARP_PAT];
     const int live = as->nh > 0, type = ar[0] ? ar[0] : 1, oct = ar[3] + 1, reps = ar[6] + 1;
@@ -3463,7 +3480,7 @@ static void draw_page(void)
         cells_end();
         break;
     case PG_ARP: {
-        const uint8_t *ar = rowset[srow].ar;
+        const uint8_t *ar = arp_set(AR_R);
         fx_strip("ARP", ARPN[ar[0]]); gfx_arp(); cells_begin();
         if (grp == 0) {
             pct(ar[2], t[1]); num(ar[3] + 1, t[2]); pct(ar[4], t[3]);
@@ -3533,7 +3550,7 @@ static void turn(int k, int d)
         else { uint8_t *e[4] = {&bp.a, &bp.d, 0, &bp.r}; *e[k] = (uint8_t)fm_clampf((float)(*e[k] + d), 0, 100); }     /* the times move one step a click: finer */
         break;
     case PG_ARP: {
-        uint8_t *ar = rowset[srow].ar;
+        uint8_t *ar = arp_set(AR_R);
         if (grp == 0) { if (k == 0) pick(&ar[1], d, 12); else if (k == 1) knob(&ar[2], d); else if (k == 2) pick(&ar[3], d, 3); else knob(&ar[4], d); }
         else if (grp == 1) { if (k == 0) pick(&ar[5], d, 15); else if (k == 1) pick(&ar[6], d, 7); else if (k == 2) pick(&ar[7], d, 3); else pick(&ar[8], d, 1); }
         else if (k == 0) knob(&ar[9], d);
@@ -3810,7 +3827,7 @@ static void input(void)
     }
     if (down & (1u << B_FX))                            /* FX: reverb, delay, chorus, distortion, EQ, round again */
         page = page == PG_REV ? PG_DLY : page == PG_DLY ? PG_CHO : page == PG_CHO ? PG_DIS : page == PG_DIS ? PG_EQ : PG_REV;
-    if (down & (1u << B_ARP)) { page = page == PG_ARP ? PG_ROWS : PG_ARP; if (arow != 0) set_arow(srow); redraw = 1; }
+    if (down & (1u << B_ARP)) { page = page == PG_ARP ? PG_ROWS : PG_ARP; if (arow != 0 && !(arow == 1 && lane_c_fm)) set_arow(srow); redraw = 1; }
     if (down & (1u << B_SEQ)) seq_pend = 1;
     if (seq_pend && (btn & (1u << B_SEQ)) && (down & (1u << B_REC))) {      /* SEQ held + REC: step recording on or off */
         step_rec ^= 1u; seq_pend = 2; down &= ~(1u << B_REC);
@@ -4030,10 +4047,10 @@ static void frame_inner(void)
             if (page == PG_GLO && grp >= 1) redraw = 1;           /* the CPU history; Bluetooth's list and state */
         }
     }
-    if (page == PG_ARP && rowset[srow].ar[0]) {        /* the playhead moves */
+    if (page == PG_ARP && arp_set(AR_R)[0]) {        /* the playhead moves */
         static int lp = -1;
-        if (lp != arps[srow].dpos + 100 * arps[srow].non) redraw = 1;
-        lp = arps[srow].dpos + 100 * arps[srow].non;
+        if (lp != arps[AR_R].dpos + 100 * arps[AR_R].non) redraw = 1;
+        lp = arps[AR_R].dpos + 100 * arps[AR_R].non;
     }
     if (page == PG_SEQ) {
         static int ls[4], lr, lm;

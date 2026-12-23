@@ -93,7 +93,7 @@ SEQ pages: 0 the sections (below); 1 STEP / NOTE / CLR NOTE / GATE (drums: STEP 
 RANDOM (page 3) fills the lane's section with a random one. Mute a lane from the lanes page (hold HOME and press F, G, A or B).
 
 ## Arpeggiator
-Rate, gate, octaves, chance, key, scale and chord.
+Rate, gate, octaves, chance, key, scale and chord. Lane A (the synth) and lane C (when it is FM) each have their own: select the lane on the ROWS page, then press ARP (a letter beside the name says which one). Lane C's settings are saved with its SAVE and inside songs. The bass and the drums have none.
 
 ## FX
 Shared reverb (size, pre-delay, width, send) and delay. The live FX on the ROWS page (see Performing) are separate: they act on the whole mix while you hold a key.

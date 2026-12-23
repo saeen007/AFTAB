@@ -13,6 +13,7 @@ Work in progress is listed under **Unreleased** until a version is cut.
 - The SEQ page remembers where you left it (the cards, an editor page or the song), so SEQ after HOME comes back to the same place, and it now shows the page dots at the top right like the other pages.
 - No blank flash on the SEQ page when SELECT moves between its pages: the screen is no longer wiped first, each part is simply repainted. The copied section's card shows COPY in its bottom corner.
 - SEQ page: the page dots sit below the REC and STEP badge, so the blinking badge no longer covers them.
+- Arpeggiator on lane C too (when it is set to FM): select lane C on the ROWS page and press ARP, the page shows a C beside the name. It has its own settings, kept with the lane C save and inside songs; it also arpeggiates what the sequencer plays on lane C. The synth's arpeggiator is unchanged.
 - Old songs still load: their patterns 1 to 6 become the six sections (the very first songs, with one pattern a lane, load into MAIN 1); patterns 7 to 16 are dropped.
 
 ## 1.7.2 - 2026-12-23
