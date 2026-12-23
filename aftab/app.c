@@ -1269,13 +1269,14 @@ static uint32_t shown = 99;                             /* the page drawn last *
 #define DN_NPG 5                                        /* the drone's pages: SOUND, STRINGS, FILTER, SPACE, MORPH */
 static int page_ngrp(void);
 static int grp_lit(void);
-static void grp_dots(void)                              /* a page of several groups: a dot each, the one shown lit (top right) */
+static void grp_dots_at(int y)                         /* a page of several groups: a dot each, the one shown lit (top right) */
 {
     const int n = page_ngrp(), g = grp_lit();
     if (n < 2 || n > 12) return;
     const int sp = n > 6 ? 6 : 8, sz = n > 6 ? 4 : 5;
-    for (int i = 0; i < n; i++) cv_rect(238 - sp * (n - i), 9, sz, sz, g == i ? C_HI : C_DIM);
+    for (int i = 0; i < n; i++) cv_rect(238 - sp * (n - i), y, sz, sz, g == i ? C_HI : C_DIM);
 }
+static void grp_dots(void) { grp_dots_at(9); }
 static const char *strip_type = "";
 static void strip(const char *title)
 {
@@ -2801,7 +2802,7 @@ static void seq_title(void)
     else cv_text(84, 2, &FONT_B, sq_run ? "PLAY" : "STOP", sq_run ? C_HI : C_DIM);
     cv_text(124, 8, &FONT_XS, sq_mute[arow] ? "MUTE" : "", C_GRAY);
     cv_text(152, 2, &FONT_B, b, C_WHITE);
-    grp_dots();
+    grp_dots_at(17);                                    /* below the REC and STEP badge, which has the corner above */
     cv_blit(0, 0);
 }
 static void seq_cells(void)

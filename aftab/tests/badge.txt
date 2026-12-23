@@ -1,0 +1,14 @@
+wait 4500
+tap SEQ
+wait 200
+tap SEQ
+wait 200
+tap REC
+wait 2150
+shot b1.png
+shot b1.png
+wait 400
+shot b2.png
+shot b2.png
+tap REC
+wait 300
