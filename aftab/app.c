@@ -2630,7 +2630,7 @@ static void gfx_cards(void)                             /* the six sections as c
             cv_rect(x + 5, yy, w < 64 ? w : 64, 5, RGB(30, 30, 30));
             for (int c = 0; c < w; c++) if (sq_lane_has(r, p, 2 * c, 2 * c + 2 < len ? 2 * c + 2 : len)) cv_rect(x + 5 + c, yy, 1, 5, cur ? C_HI : RGB(150, 100, 30));
         }
-        if (p == sq_clip) cv_text(x + 40, y + 5, &FONT_XS, "COPY", RGB(215, 60, 60));
+        if (p == sq_clip) cv_text(x + 47, y + 44, &FONT_XS, "COPY", RGB(215, 60, 60));
         if (emp) cv_text(x + 6, y + 44, &FONT_XS, "EMPTY", RGB(70, 70, 70));
         else { char b[8]; num(longest, b); cv_text(x + 6, y + 44, &FONT_XS, b, RGB(120, 120, 120)); }
     }
@@ -3823,7 +3823,7 @@ static void input(void)
     if (seq_pend && !(btn & (1u << B_SEQ))) {           /* SEQ lets go: a tap by itself goes to the page (or on to its next one) */
         if (seq_pend == 1) {
             if (IS_DR) set_arow(0);
-            if (page == PG_SEQ && grp == 0) { grp = 1; lcd_fill(0, 0, 240, 240, C_BLACK); }      /* on the sections: into the one lit */
+            if (page == PG_SEQ && grp == 0) grp = 1;      /* on the sections: into the one lit */
             else if (page == PG_SEQ) { step_row(1, 1); if (IS_DR) step_row(1, 1); }
             page = PG_SEQ; redraw = 1;
         }
@@ -3926,13 +3926,13 @@ static void input(void)
             pos += ds > 0 ? 1 : -1; pos = pos < 0 ? 0 : pos > 3 ? 3 : pos;
             page = pos == 0 ? PG_OSC : pos == 1 ? PG_FILT : pos == 2 ? PG_PW : PG_UNI; grp = 0; shown = page;
             focus = -1; changed_pre = 1; redraw = 1;
-            lcd_fill(0, 0, 240, 240, C_BLACK);
+            if (page != PG_SEQ) lcd_fill(0, 0, 240, 240, C_BLACK);          /* the SEQ page repaints every part of the screen itself: no blank flash between its pages */
         }
         else if (ds && page_ngrp() > 1) {
             int g = grp + (ds > 0 ? 1 : -1);
             grp = g < 0 ? 0 : g >= page_ngrp() ? page_ngrp() - 1 : g;
             focus = -1; changed_pre = 1; redraw = 1;
-            lcd_fill(0, 0, 240, 240, C_BLACK);
+            if (page != PG_SEQ) lcd_fill(0, 0, 240, 240, C_BLACK);          /* the SEQ page repaints every part of the screen itself: no blank flash between its pages */
         }
         if (da && page_ntype() > 1) {
             int t = *page_type() + (da > 0 ? 1 : -1);
