@@ -1264,6 +1264,7 @@ static float rnd1(uint32_t n) { return (float)(hash32(n) & 0xFFFFu) / 32768.0f -
 
 static const char *const FTN[FT_N] = {"LP12", "LP18", "LP24", "LP6", "HP12", "HP24", "BP12", "BP24", "NOTCH", "COMB+", "COMB-", "COMB FF"};
 static int grp;                                         /* the group of four shown on this page */
+static int sq_grp_mem;                                  /* the SEQ page's group when it was left */
 static uint32_t shown = 99;                             /* the page drawn last */
 #define DN_NPG 5                                        /* the drone's pages: SOUND, STRINGS, FILTER, SPACE, MORPH */
 static int page_ngrp(void);
@@ -2814,8 +2815,9 @@ static void seq_title(void)
     cv_text(10, 2, &FONT_B, t, C_WHITE);
     if (ci_on) { char c[8] = "COUNT "; c[6] = (char)('0' + ci_idx); c[7] = 0; cv_text(80, 2, &FONT_B, c, RGB(255, 60, 60)); }
     else cv_text(84, 2, &FONT_B, sq_run ? "PLAY" : "STOP", sq_run ? C_HI : C_DIM);
-    cv_text(130, 2, &FONT_B, sq_mute[arow] ? "MUTE" : "", C_GRAY);
-    cv_text(172, 2, &FONT_B, b, C_WHITE);
+    cv_text(124, 8, &FONT_XS, sq_mute[arow] ? "MUTE" : "", C_GRAY);
+    cv_text(152, 2, &FONT_B, b, C_WHITE);
+    grp_dots();
     cv_blit(0, 0);
 }
 static void seq_cells(void)
@@ -4037,7 +4039,8 @@ static void frame_inner(void)
         lcd_fill(0, 0, 240, 240, C_BLACK);
         shown = 99;
     }
-    if (page != shown) { lcd_fill(0, 0, 240, 240, C_BLACK); shown = page; focus = -1; if (page != PG_BASS) grp = 0; redraw = 1; }
+    if (page == PG_SEQ && shown == PG_SEQ) sq_grp_mem = grp;                    /* the SEQ page remembers where it was left: the cards, an editor page or the song */
+    if (page != shown) { lcd_fill(0, 0, 240, 240, C_BLACK); shown = page; focus = -1; if (page != PG_BASS) grp = page == PG_SEQ ? sq_grp_mem : 0; redraw = 1; }
     {   /* the CPU history: a sample every quarter second */
         static uint32_t last_cpu;
         uint32_t tm = plat_ms();

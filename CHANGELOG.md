@@ -10,6 +10,7 @@ Work in progress is listed under **Unreleased** until a version is cut.
 - SEQ now opens the section cards first: six cards with a strip for each lane. K1 picks a section, K2 COPY PREV, K3 CLR SECT (turn twice), K4 OPEN; SEQ again goes into the editor, SELECT back returns to the cards.
 - Live section switching: on the lanes page hold HOME and press C, D, E, F, G or A (the six white keys after the four mutes). The section starts when the one playing ends; a red border and a blinking key light show the one waiting; press it again to cancel.
 - Song mode (stage 4): the last SEQ page is the song, a list of up to 16 entries, each a section and a repeat count (1 to 16). MODE: LIVE (ignore the list), SONG (PLAY follows it and stops after the last entry) or LOOP. A section key held with HOME overrides the entry playing, and the list carries on after it. The list is saved with the song; songs saved before have none.
+- The SEQ page remembers where you left it (the cards, an editor page or the song), so SEQ after HOME comes back to the same place, and it now shows the page dots at the top right like the other pages.
 - Old songs still load: their patterns 1 to 6 become the six sections (the very first songs, with one pattern a lane, load into MAIN 1); patterns 7 to 16 are dropped.
 
 ## 1.7.2 - 2026-12-23

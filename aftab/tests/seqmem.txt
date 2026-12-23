@@ -1,0 +1,29 @@
+wait 4500
+tap SEQ
+wait 200
+shot m0.png
+shot m0.png
+tap SEQ
+wait 200
+spin SELECT 1
+wait 100
+tap HOME
+wait 300
+tap SEQ
+wait 300
+shot m1.png
+shot m1.png
+tap PLAY
+wait 200
+spin SELECT -1
+wait 100
+spin SELECT -1
+wait 100
+spin SELECT -1
+wait 100
+tap HOME
+wait 300
+tap SEQ
+wait 300
+shot m2.png
+shot m2.png
