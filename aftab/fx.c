@@ -488,7 +488,7 @@ static void pf_fx2(float *l, float *r, int n, float ph, float dph)
 {
     const int gt = pf_gt > 0.0f || pf_pm > 0.0f, lf = pf_lf > 0.0f, rs = pf_rs > 0.0f;
     if (!gt && !lf && !rs) { pf_gg = 1.0f; pf_hc = 0; for (int c = 0; c < 2; c++) pf_rb1[c] = pf_rb2[c] = 0.0f; return; }
-    const float kr = rs ? one_pole(100.0f * fm_exp2f(5.32f * pf_rs)) : 0.0f, nz = 0.3f * pf_rs * pf_rs;
+    const float kr = rs ? one_pole(100.0f * fm_exp2f(5.32f * pf_rs)) : 0.0f, nz = 0.3f * pf_rs * pf_rs, rb = 0.6f;
     for (int i = 0; i < n; i++) {
         float p = ph + (float)i * dph; p -= (float)(int)p;
         if (gt || pf_gg < 0.999f) {
@@ -508,10 +508,10 @@ static void pf_fx2(float *l, float *r, int n, float ph, float dph)
         if (rs) {
             pf_seed = pf_seed * 1664525u + 1013904223u;
             const float w = (float)(int32_t)pf_seed * (1.0f / 2147483648.0f) * nz;
-            float v = l[i] + w;
-            pf_rb1[0] += kr * (v - pf_rb1[0]); v -= pf_rb1[0]; pf_rb2[0] += kr * (v - pf_rb2[0]); l[i] = v - pf_rb2[0];
+            float v = l[i] + w;                         /* the music plus the noise goes through the high-pass; the music itself only gives way to 40 % at the top */
+            pf_rb1[0] += kr * (v - pf_rb1[0]); v -= pf_rb1[0]; pf_rb2[0] += kr * (v - pf_rb2[0]); l[i] = l[i] * (1.0f - rb) + (v - pf_rb2[0]) * rb;
             v = r[i] + w;
-            pf_rb1[1] += kr * (v - pf_rb1[1]); v -= pf_rb1[1]; pf_rb2[1] += kr * (v - pf_rb2[1]); r[i] = v - pf_rb2[1];
+            pf_rb1[1] += kr * (v - pf_rb1[1]); v -= pf_rb1[1]; pf_rb2[1] += kr * (v - pf_rb2[1]); r[i] = r[i] * (1.0f - rb) + (v - pf_rb2[1]) * rb;
         }
     }
 }

@@ -15,6 +15,7 @@ Work in progress is listed under **Unreleased** until a version is cut.
 - SEQ page: the page dots sit below the REC and STEP badge, so the blinking badge no longer covers them.
 - Arpeggiator on lane C too (when it is set to FM): select lane C on the ROWS page and press ARP, the page shows a C beside the name. It has its own settings, kept with the lane C save and inside songs; it also arpeggiates what the sequencer plays on lane C. The synth's arpeggiator is unchanged.
 - EQ on every lane: lanes B, C and D each get a 3-band EQ (low shelf, one sweepable mid, high shelf, plus or minus 12 dB). Select the lane on the ROWS page and press FX until the EQ page (the letter beside the name says which lane). Kept across power-off and inside songs. Lane A keeps its 4-band EQ.
+- Live FX riser no longer takes over the mix: the music stays at 40 % at the top of the climb while a high-pass sweep and a noise wash build around it, so you keep hearing the track and the tension builds.
 - Old songs still load: their patterns 1 to 6 become the six sections (the very first songs, with one pattern a lane, load into MAIN 1); patterns 7 to 16 are dropped.
 
 ## 1.7.2 - 2026-12-23
