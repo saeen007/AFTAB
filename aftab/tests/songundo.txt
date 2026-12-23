@@ -1,0 +1,30 @@
+wait 4500
+tap SEQ
+wait 300
+tap SAVE
+wait 300
+tap SAVE
+wait 500
+shot u1.png
+shot u1.png
+spin K4 1
+wait 400
+shot u2.png
+shot u2.png
+tap SAVE
+wait 500
+spin K3 1
+wait 200
+spin K3 1
+wait 500
+shot u3.png
+shot u3.png
+spin K4 1
+wait 400
+shot u4.png
+shot u4.png
+spin K4 1
+wait 400
+shot u5.png
+shot u5.png
+flash_dump /tmp/ac/u.bin

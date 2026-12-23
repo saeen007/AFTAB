@@ -721,14 +721,14 @@ static void bank_defaults(int n)
 
 static float comb_buf[NROW * NVOICE][CB_N] PLAT_POOL;                 /* each voice's comb filter */
 /* ---- Settings (kept in OBJ_CFG; more will join Bluetooth here) ---- */
-typedef struct { uint32_t magic; uint8_t ble_off; int8_t tune; uint8_t pad[2]; uint8_t dr[40]; uint8_t ca[10]; uint8_t e3[12]; } Cfg;      /* tune: master tune in cents */
+typedef struct { uint32_t magic; uint8_t ble_off; int8_t tune; uint8_t pad[2]; uint8_t dr[40]; uint8_t ca[10]; uint8_t e3[12]; uint8_t us; uint8_t pad3[1]; } Cfg;   /* us: the song slot the last save or delete changed, plus one (0x80: it was empty), for UNDO */      /* tune: master tune in cents */
 #define CFG_MAGIC 0x43464731u
 static Cfg acfg;
 int aftab_ble_off(void) { return acfg.ble_off; }
 static void cfg_load(void)
 {
     const int cn = plat_store_load(OBJ_CFG, &acfg, sizeof acfg);       /* (a config saved before lane C had an arpeggiator is shorter: its ca[] stays zero) */
-    if (cn < (int)offsetof(Cfg, ca) || acfg.magic != CFG_MAGIC || acfg.ble_off > 1 || acfg.tune < -50 || acfg.tune > 50) { acfg.magic = CFG_MAGIC; acfg.ble_off = 0; acfg.tune = 0; acfg.pad[0] = acfg.pad[1] = 0; for (int i = 0; i < 10; i++) acfg.ca[i] = 0; for (int i = 0; i < 12; i++) acfg.e3[i] = 0; for (int i = 0; i < 40; i++) acfg.dr[i] = i < DN_N ? DN_DEF[i] : 0; acfg.dr[DN_X_LVL] = 80; acfg.dr[DN_X_MODE] = 1; }
+    if (cn < (int)offsetof(Cfg, ca) || acfg.magic != CFG_MAGIC || acfg.ble_off > 1 || acfg.tune < -50 || acfg.tune > 50) { acfg.magic = CFG_MAGIC; acfg.ble_off = 0; acfg.tune = 0; acfg.pad[0] = acfg.pad[1] = 0; for (int i = 0; i < 10; i++) acfg.ca[i] = 0; acfg.us = 0; for (int i = 0; i < 12; i++) acfg.e3[i] = 0; for (int i = 0; i < 40; i++) acfg.dr[i] = i < DN_N ? DN_DEF[i] : 0; acfg.dr[DN_X_LVL] = 80; acfg.dr[DN_X_MODE] = 1; }
     for (int i = 0; i < DN_N; i++) if (acfg.dr[i] > 100) acfg.dr[i] = DN_DEF[i];
     for (int i = 0; i < 32; i++) dn_p[i] = acfg.dr[i];       /* (the first 32 are the drone's) */
     if (dn_p[DN_INT] > 13) dn_p[DN_INT] = 1;
@@ -851,7 +851,7 @@ static void lane_c_switch(int fm)                       /* lane C: the second FM
 }
 /* ---- songs: the whole groove, copied into one of eight slots: the patterns each lane plays, the sound of every lane, the tempo, levels, mutes.
  * A song is a copy, so clearing or changing a pattern or a sound afterwards does not touch it. */
-#define SG_N 8
+#define SG_N 16
 #define SG_MAGIC 0x534F4E32u
 typedef struct { uint32_t magic; uint8_t used, bpm, swing, pre, bslot, fslot, kit, lcm, dron; uint8_t cur[4], lvl[4], mute[4], dlvl[3]; char name[8]; } SongHd;
 typedef struct { SongHd h; Set snd; BassP bass; FmPatch fm; uint8_t dk[NDRUM][4]; } SongF;     /* a song: this, then the patterns it uses, packed */
@@ -1005,8 +1005,19 @@ static void song_init(void)                             /* which slots hold a so
     }
     song_select(0);
 }
+static void song_keep(int slot)                         /* before a save or a delete: keep what the slot holds, for UNDO (one step, kept when the power goes off) */
+{
+    acfg.us = (uint8_t)(slot + 1);
+    if (sg_ix[slot].used) {
+        const int got = plat_store_load(OBJ_SONG + slot, sgu.b, PLAT_STORE_MAX);
+        if (got >= (int)sizeof(SongHd) && plat_store_save(OBJ_SONGU, sgu.b, (uint32_t)got) == 0) { cfg_save(); return; }
+        acfg.us = 0;                                    /* could not keep it: nothing to undo */
+    } else acfg.us |= 0x80;
+    cfg_save();
+}
 static int song_store(void)                             /* copy the groove as it is now into the slot on the screen */
 {
+    song_keep(sg_sel);
     SongHd *s = &sgf.h;
     s->magic = SG_MAGIC; s->used = 1; s->bpm = rowset[0].bpm; s->swing = SQSW; s->pre = ACUR; s->bslot = bp_slot; s->fslot = fmi[1].slot; s->kit = drm.kit;
     s->lcm = lane_c_fm; s->dron = dn_on ? 1 : 0;
@@ -1026,6 +1037,7 @@ static int song_store(void)                             /* copy the groove as it
 }
 static int song_delete(void)
 {
+    song_keep(sg_sel);
     SongHd h;
     for (int j = 0; j < (int)sizeof h; j++) ((uint8_t *)&h)[j] = 0;
     h.magic = SG_MAGIC;
@@ -1033,6 +1045,24 @@ static int song_delete(void)
     sg_ix[sg_sel].used = 0;
     song_select(sg_sel);
     return 0;
+}
+static int song_undo(void)                              /* the slot the last save or delete changed, back as it was: 1 done, 0 nothing to undo, -1 failed */
+{
+    if (!acfg.us) return 0;
+    const int slot = (acfg.us & 0x7f) - 1;
+    if (slot < 0 || slot >= SG_N) { acfg.us = 0; cfg_save(); return 0; }
+    if (acfg.us & 0x80) {                               /* it was empty */
+        SongHd h;
+        for (int j = 0; j < (int)sizeof h; j++) ((uint8_t *)&h)[j] = 0;
+        h.magic = SG_MAGIC;
+        if (plat_store_save(OBJ_SONG + slot, &h, sizeof h) != 0) return -1;
+    } else {
+        const int got = plat_store_load(OBJ_SONGU, sgu.b, PLAT_STORE_MAX);
+        if (got < (int)sizeof(SongHd) || plat_store_save(OBJ_SONG + slot, sgu.b, (uint32_t)got) != 0) return -1;
+    }
+    acfg.us = 0; cfg_save();
+    song_init(); song_select(slot);
+    return 1;
 }
 static int song_load(void)                              /* the groove back as it was saved: 1 done, 0 an empty slot, -1 a slot that cannot be read */
 {
@@ -1374,7 +1404,10 @@ static void button_cell(int k, const char *name, int dice)   /* an action in pla
     const uint16_t FG = down ? RGB(28, 14, 4) : ORG;
     if (down) { dial_ring(cx, cy, 21, 1, ORG); disc(cx, cy, 18, RGB(255, 205, 120)); disc(cx, cy, 16, ORG); }
     else { disc(cx, cy, 18, ORG); disc(cx, cy, 16, C_BLACK); }
-    if (dice) {                                                            /* a die: five pips */
+    if (dice == 2) {                                                       /* an undo arrow: a bar with a head, turning back */
+        cv_rect(cx - 2, cy - 7, 9, 3, FG); cv_rect(cx + 5, cy - 7, 3, 12, FG); cv_rect(cx - 8, cy + 3, 16, 3, FG);
+        for (int i = 0; i < 6; i++) cv_rect(cx - 11 + i, cy - 6 - i + 5 + (i > 2 ? 0 : 0), 1, 1 + 2 * (i < 4 ? i : 5 - i), FG);
+    } else if (dice) {                                                            /* a die: five pips */
         cv_rect(cx - 8, cy - 8, 16, 16, FG);
         const uint16_t pc = down ? ORG : C_BLACK;
         cv_rect(cx - 6, cy - 6, 3, 3, pc); cv_rect(cx + 3, cy - 6, 3, 3, pc);
@@ -3398,7 +3431,7 @@ static void draw_page(void)
         cells_begin();
         if (grp == 0) {
             num(sg_sel + 1, t[0]);
-            cell(0, "SLOT", sg_sel * 100 / (SG_N - 1), t[0]); button_cell(1, "LOAD", 1); button_cell(2, sg_del_t && plat_ms() - sg_del_t < 3000u ? "SURE?" : "DELETE", 0);
+            cell(0, "SLOT", sg_sel * 100 / (SG_N - 1), t[0]); button_cell(1, "LOAD", 1); button_cell(2, sg_del_t && plat_ms() - sg_del_t < 3000u ? "SURE?" : "DELETE", 0); button_cell(3, "UNDO", 2);
         } else {
             t[0][0] = (char)('1' + sg_pos); t[0][1] = 0;
             cell(0, "POSITION", sg_pos * 100 / 7, t[0]);
@@ -3583,6 +3616,7 @@ static void turn(int k, int d)
     case PG_SONG:
         if (grp == 0) {
             if (k == 0) { int n = sg_sel + (d > 0 ? 1 : -1); song_select(n < 0 ? 0 : n >= SG_N ? SG_N - 1 : n); sg_del_t = 0; }
+            else if (k == 3) { pb_k = 3; pb_t = plat_ms(); sg_del_t = 0; const int ur = song_undo(); message = ur > 0 ? "UNDONE" : ur == 0 ? "NOTHING TO UNDO" : "UNDO FAILED"; }
             else if (k <= 2) {
                 pb_k = k; pb_t = plat_ms();
                 if (k == 1) { sg_del_t = 0; const int lr = song_load(); message = lr > 0 ? "SONG LOADED" : lr == 0 ? "EMPTY SLOT" : "CANNOT READ"; }

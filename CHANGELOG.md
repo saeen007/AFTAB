@@ -3,6 +3,12 @@
 Versions follow `MAJOR.MINOR.PATCH`. Each release is a git tag and a GitHub Release with `aftab.fwsc`.
 Work in progress is listed under **Unreleased** until a version is cut.
 
+## Unreleased
+
+### Added
+- 16 song slots (there were 8). The old ones stay where they were.
+- UNDO on the SONG page: turn the fourth knob to put back the slot that the last save or delete changed (one step; it is kept when you power off). An overwrite gets the old song back, a delete restores it, and a save into an empty slot empties it again.
+
 ## 1.7.5 - 2026-12-23
 
 ### Changed
