@@ -1,0 +1,31 @@
+wait 4500
+tap SEQ
+wait 200
+tap SEQ
+wait 200
+tap SEQ
+wait 200
+tap SEQ
+wait 200
+shot d0.png
+shot d0.png
+spin SELECT 1
+wait 50
+spin K2 127
+wait 100
+spin SELECT 1
+wait 50
+spin K2 6
+wait 100
+shot d1.png
+shot d1.png
+spin SELECT -1
+wait 50
+spin SELECT -1
+wait 50
+spin K1 100
+wait 100
+spin K4 1
+wait 100
+shot d2.png
+shot d2.png
