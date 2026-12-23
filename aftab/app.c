@@ -1064,6 +1064,14 @@ static int song_undo(void)                              /* the slot the last sav
     song_init(); song_select(slot);
     return 1;
 }
+static uint32_t sg_new_t;                               /* when NEW was first pressed (it asks twice) */
+static void song_new(void)                              /* a blank groove: every section and the song list emptied, the lanes unmuted and stopped; the sounds stay */
+{
+    seq_stop();
+    seq_clean();
+    for (int r = 0; r < 4; r++) { sq_mute[r] = 0; pm_pend[r] = 0; }
+    sq_goto(0);
+}
 static int song_load(void)                              /* the groove back as it was saved: 1 done, 0 an empty slot, -1 a slot that cannot be read */
 {
     if (!sg_ix[sg_sel].used) return 0;
@@ -3478,6 +3486,7 @@ static void draw_page(void)
             cell(0, "POSITION", sg_pos * 100 / 7, t[0]);
             t[1][0] = sg_nm[sg_pos] == ' ' ? 'S' : sg_nm[sg_pos]; t[1][1] = sg_nm[sg_pos] == ' ' ? 'P' : 0; t[1][2] = 0;
             cell(1, "LETTER", char_idx(sg_nm[sg_pos]) * 100 / (NCH - 1), t[1]);
+            button_cell(2, sg_new_t && plat_ms() - sg_new_t < 3000u ? "SURE?" : "NEW SONG", 0);
         }
         cells_end();
         break;
@@ -3666,6 +3675,10 @@ static void turn(int k, int d)
                 else if (sg_del_t && plat_ms() - sg_del_t < 3000u) { sg_del_t = 0; message = song_delete() == 0 ? "SONG DELETED" : "SAVE FAILED"; }
                 else { sg_del_t = plat_ms() | 1u; message = "PRESS DELETE AGAIN"; }              /* the first press only asks */
             }
+        } else if (k == 2) {
+            pb_k = 2; pb_t = plat_ms();
+            if (sg_new_t && plat_ms() - sg_new_t < 3000u) { sg_new_t = 0; song_new(); message = "NEW SONG"; }
+            else { sg_new_t = plat_ms() | 1u; message = "TURN AGAIN: CLEARS ALL SECTIONS"; }       /* the first turn only asks */
         } else if (k == 0) { int n = sg_pos + (d > 0 ? 1 : -1); sg_pos = (uint8_t)(n < 0 ? 0 : n > 7 ? 7 : n); }
         else if (k == 1) { int n = (char_idx(sg_nm[sg_pos]) + (d > 0 ? 1 : -1) + NCH) % NCH; sg_nm[sg_pos] = CHARS[n]; }
         break;
