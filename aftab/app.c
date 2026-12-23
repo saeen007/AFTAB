@@ -2586,14 +2586,15 @@ static void seq_cell_val(int s, int *on, int *acc)     /* what step s holds, for
 static void knob(uint8_t *v, int d);
 static void sq_clamp(void) { int l = SQLEN(arow); if (sq_curs >= l) sq_curs = l - 1; if (sq_curs < 0) sq_curs = 0; }
 static uint32_t sq_clr_t;                               /* CLR SECT asked once: it waits for a second turn */
-static void sq_copy_prev(void)                          /* the section before this one, on every lane, into this one */
+static void sq_paste(void)                              /* the section copied, on every lane, into the one lit */
 {
     const int p = SQCUR(arow);
-    if (p == 0) { message = "NO SECTION BEFORE"; return; }
+    if (sq_clip < 0) { message = "NOTHING COPIED"; return; }
+    if (sq_clip == p) { message = "SAME SECTION"; return; }
     static const uint8_t lm[3] = {0, 1, 3};
-    for (int i = 0; i < 3; i++) *sqm_at(lm[i], p) = *sqm_at(lm[i], p - 1);
-    sqd.p[p] = sqd.p[p - 1];
-    message = "COPIED";
+    for (int i = 0; i < 3; i++) *sqm_at(lm[i], p) = *sqm_at(lm[i], sq_clip);
+    sqd.p[p] = sqd.p[sq_clip];
+    message = "PASTED";
     sq_clamp();
 }
 static void sq_clear_sec(void)                          /* every lane of the section, notes and gates; the lengths stay */
@@ -2629,6 +2630,7 @@ static void gfx_cards(void)                             /* the six sections as c
             cv_rect(x + 5, yy, w < 64 ? w : 64, 5, RGB(30, 30, 30));
             for (int c = 0; c < w; c++) if (sq_lane_has(r, p, 2 * c, 2 * c + 2 < len ? 2 * c + 2 : len)) cv_rect(x + 5 + c, yy, 1, 5, cur ? C_HI : RGB(150, 100, 30));
         }
+        if (p == sq_clip) cv_text(x + 40, y + 5, &FONT_XS, "COPY", RGB(215, 60, 60));
         if (emp) cv_text(x + 6, y + 44, &FONT_XS, "EMPTY", RGB(70, 70, 70));
         else { char b[8]; num(longest, b); cv_text(x + 6, y + 44, &FONT_XS, b, RGB(120, 120, 120)); }
     }
@@ -2655,23 +2657,6 @@ static void gfx_song(void)                              /* the song: a row for e
         } else {
             cv_text(8, y + 2, &FONT_XS, b, RGB(70, 70, 70));
             cv_text(36, y + 2, &FONT_XS, "END", cur ? C_WHITE : RGB(90, 90, 90));
-        }
-    }
-    cv_blit(0, 26);
-}
-static void gfx_all(void)                              /* every lane's six sections: the one it plays lit, the ones holding something dim */
-{
-    cv_begin(240, 120, C_BLACK);
-    const int nl = lane_c_fm ? 4 : 3;                   /* lane C is in the sequencer only when it is an FM */
-    for (int i = 0; i < nl; i++) {
-        const int r = lane_c_fm ? ROW_ORD[i] : SEQ_ORD[i], y = nl == 4 ? 2 + 30 * i : 3 + 38 * i, hh = nl == 4 ? 26 : 32;
-        char t[2] = {row_letter(r), 0};
-        cv_text(4, y + 8, &FONT_B, t, r == arow ? C_HI : C_GRAY);
-        for (int p = 0; p < SQ_NPAT; p++) {
-            int x = 18 + 36 * p;
-            uint16_t c = p == SQCUR(r) ? C_HI : p == sq_next ? RGB(215, 60, 60) : sq_empty(r, p) ? RGB(35, 35, 35) : RGB(110, 70, 20);
-            cv_rect(x, y, 34, hh, c);
-            if (sq_run && p == SQCUR(r)) cv_rect(x, y + hh - 2, 34, 2, C_WHITE);
         }
     }
     cv_blit(0, 26);
@@ -2718,7 +2703,6 @@ static void gfx_seq(void)
 {
     if (grp == 0) { gfx_cards(); return; }
     if (grp == 4) { gfx_song(); return; }
-    if (grp == 3) { gfx_all(); return; }
     sq_clamp();
     const int len = SQLEN(arow), base = sq_curs / 16 * 16;      /* sixteen steps are shown: the bar the cursor is in */
     cv_begin(240, 120, C_BLACK);
@@ -2828,9 +2812,9 @@ static void seq_cells(void)
     cells_begin();
     if (grp == 0) {                      /* the sections */
         cell(0, "SECTION", SQCUR(arow) * 100 / (SQ_NPAT - 1), SQ_SEC[SQCUR(arow)]);
-        button_cell(1, "COPY PREV", 0);
-        button_cell(2, sq_clr_t && plat_ms() - sq_clr_t < 3000u ? "SURE?" : "CLR SECT", 0);
-        button_cell(3, "OPEN", 1);
+        button_cell(1, "PASTE", 0);
+        button_cell(2, "COPY", 0);
+        button_cell(3, sq_clr_t && plat_ms() - sq_clr_t < 3000u ? "SURE?" : "CLR SECT", 0);
     } else if (grp == 4) {               /* the song */
         if (sq_ar_cur > ar_n) sq_ar_cur = ar_n;
         if (sq_ar_cur < ar_n) { num(sq_ar_cur + 1, t[0]); cat(t[0], "/"); num(ar_n, t[1]); cat(t[0], t[1]); num(ar_e[sq_ar_cur].rep, t[2]); } else { t[0][0] = 'E'; t[0][1] = 'N'; t[0][2] = 'D'; t[0][3] = 0; t[2][0] = '-'; t[2][1] = 0; }
@@ -2862,11 +2846,8 @@ static void seq_cells(void)
         if (arow != 2) { fl = sqm(arow)->f[sq_curs] & 3; cell(2, "FLAG", fl * 33, fl == 0 ? "-" : fl == 1 ? "ACC" : fl == 2 ? "TIE" : "A+T"); }   /* the step's flag: accent, tie */
         cell(3, "SECTION", SQCUR(arow) * 100 / (SQ_NPAT - 1), SQ_SEC[SQCUR(arow)]);
     } else {
-        num(sq_curs / 16 + 1, t[1]);
-        button_cell(0, "COPY PREV", 0);
-        cell(1, "BAR", sq_curs / 16 * 100 / (SQ_STEPS / 16 - 1), t[1]);
-        switch_cell(2, "METRO", sq_metro, sq_metro ? "ON" : "OFF");
-        button_cell(3, "RANDOM", 1);
+        switch_cell(0, "METRO", sq_metro, sq_metro ? "ON" : "OFF");
+        button_cell(1, "RANDOM", 1);
     }
     cells_end();
 }
@@ -2920,11 +2901,12 @@ static void seq_turn(int k, int d)
     const int L = SQLEN(arow);
     if (grp == 0) {
         if (k == 0) { sq_goto(SQCUR(arow) + s); sq_clamp(); sq_clr_t = 0; }
-        else if (k == 1) sq_copy_prev();
-        else if (k == 2) {                              /* CLR SECT: a second turn within three seconds clears every lane of the section */
+        else if (k == 1) sq_paste();                    /* PASTE: the copied section into this one */
+        else if (k == 2) { sq_clip = (int8_t)SQCUR(arow); message = "COPIED"; }          /* COPY: this section is what PASTE will use */
+        else {                                          /* CLR SECT: a second turn within three seconds clears every lane of the section */
             if (sq_clr_t && plat_ms() - sq_clr_t < 3000u) { sq_clear_sec(); sq_clr_t = 0; message = "SECTION CLEARED"; }
             else { sq_clr_t = plat_ms(); message = "TURN AGAIN TO CLEAR"; }
-        } else { grp = 1; lcd_fill(0, 0, 240, 240, C_BLACK); }          /* OPEN: into the section */
+        }
     } else if (grp == 4) {
         if (sq_ar_cur > ar_n) sq_ar_cur = ar_n;
         if (k == 0) { int c = sq_ar_cur + s; const int mx = ar_n < AR_MAX ? ar_n : AR_MAX - 1; sq_ar_cur = (uint8_t)(c < 0 ? 0 : c > mx ? mx : c); sq_ar_del_t = 0; }
@@ -2980,14 +2962,8 @@ static void seq_turn(int k, int d)
         else if (k == 2) { if (arow != 2) { int f = (sqm(arow)->f[sq_curs] & 3) + s; sqm(arow)->f[sq_curs] = (uint8_t)((sqm(arow)->f[sq_curs] & ~3) | (f < 0 ? 0 : f > 3 ? 3 : f)); } }     /* FLAG: accent, tie */
         else { sq_goto(SQCUR(arow) + s); sq_clamp(); }                       /* SECTION: every lane moves to it */
     } else {
-        if (k == 0) sq_copy_prev();                     /* COPY PREV */
-        else if (k == 1) {                            /* jump to a bar of the lane */
-            int b = sq_curs / 16 + s, nb = (L + 15) / 16;
-            b = b < 0 ? 0 : b >= nb ? nb - 1 : b;
-            sq_curs = b * 16 + sq_curs % 16;
-            sq_clamp();
-        } else if (k == 2) sq_metro = (uint8_t)(d > 0 ? 1 : 0);        /* the metronome: turn right for on, left for off */
-        else { pb_k = 3; pb_t = plat_ms(); seq_random(); message = "RANDOM"; }
+        if (k == 0) sq_metro = (uint8_t)(d > 0 ? 1 : 0);        /* the metronome: turn right for on, left for off */
+        else if (k == 1) { pb_k = 1; pb_t = plat_ms(); seq_random(); message = "RANDOM"; }
     }
 }
 static float rec_q0[NKEYS];                            /* where each recorded key went down (quarters of a step) */

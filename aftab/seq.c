@@ -44,6 +44,7 @@ static ArE ar_e[AR_MAX];                               /* the song: a list of se
 static uint8_t ar_n, ar_mode;                          /* its length; 0 live (the list is not followed), 1 song (to the end, then stop), 2 loop */
 static volatile int8_t ar_i;                           /* the entry playing */
 static volatile uint8_t ar_c;                          /* the passes of it done */
+static int8_t sq_clip = -1;                            /* the section COPY took (its place is kept, not its notes: PASTE copies it then) */
 static volatile int8_t sq_next = -1;                   /* a section waiting for the end of this one (-1: none) */
 static volatile float sq_acc;                          /* samples into the step */
 static volatile int sq_stp[4];                         /* each lane's step now */
@@ -63,7 +64,7 @@ static void sq_def_pat(SqM *m) { m->len = 16; for (int s = 0; s < SQ_STEPS; s++)
 static void seq_clean(void)
 {
     for (int m = 0; m < 3; m++) for (int p = 0; p < SQ_NPAT; p++) sq_def_pat(&sqs[m][p]);
-    sqd.swing = 0; ar_n = 0; ar_mode = 0; ar_i = 0; ar_c = 0; sq_next = -1;
+    sq_clip = -1; sqd.swing = 0; ar_n = 0; ar_mode = 0; ar_i = 0; ar_c = 0; sq_next = -1;
     for (int r = 0; r < 4; r++) sqd.cur[r] = 0;
     for (int p = 0; p < SQ_NPAT; p++) { sqd.p[p].len = 16; sq_dclear(&sqd.p[p]); }
 }
