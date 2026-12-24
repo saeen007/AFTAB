@@ -32,7 +32,7 @@ void voice_init(Voice *v) {
     v->rng = 0x12345678u; v->lr = 0x9E3779B9u;
     v->vel = 1.0f; v->bend = 1.0f; v->det = 1.0f; v->uo = 0.0f; v->ag = 0.0f;
     v->p = (Patch){ .saw = .7f, .square = .4f, .sub = .5f, .noise = 0, .pw = .5f, .pwm = .2f,
-        .sub_mode = SUB_1SIN, .cutoff = 500, .reso = .5f, .mix = 1.0f,
+        .sub_mode = SUB_1SQ, .cutoff = 500, .reso = .5f, .mix = 1.0f,
         .a = .005f, .d = .25f, .s = .4f, .r = .2f, .lfo_hz = {4, 4, 4}, .legato = 0, .glide = 0, .detune = 12,
         .saw_ratio = 1.0f, .sqr_ratio = 1.0f };
 }
@@ -164,10 +164,9 @@ void voice_render(Voice *v, float *out, int n) {
             in += gs[1] * (sqt ? pulse(v->qph[0], dq, pwv) : pulse(v->ph, dt, pwv));
         }
         if (use_sub) {
-            int div = p->sub_mode == SUB_1SQ || p->sub_mode == SUB_1SIN ? 2 : 4;
+            int div = p->sub_mode == SUB_1SQ ? 2 : 4;
             float sph = ((v->cycle & (div - 1)) + v->ph) * (div == 2 ? 0.5f : 0.25f);
-            if (p->sub_mode >= SUB_1SIN) in += gs[2] * 1.15f * fm_sinf(6.2831853f * sph);                  /* a sine: no upper harmonics, a little more level to match the square */
-            else in += gs[2] * pulse(sph, dt * (div == 2 ? 0.5f : 0.25f), p->sub_mode == SUB_2PULSE ? 0.25f : 0.5f);
+            in += gs[2] * pulse(sph, dt * (div == 2 ? 0.5f : 0.25f), p->sub_mode == SUB_2PULSE ? 0.25f : 0.5f);
         }
         if (use_noise) {
             v->rng ^= v->rng << 13; v->rng ^= v->rng >> 17; v->rng ^= v->rng << 5;

@@ -6,7 +6,7 @@
 #define FT_N 12
 #define FT_COMB0 9                   /* the filter types from here on are combs: COMB+ COMB- COMB FF */
 #define CB_N 1024                    /* a comb's delay line: down to 43 Hz */
-typedef enum { SUB_1SQ, SUB_2SQ, SUB_2PULSE, SUB_1SIN, SUB_2SIN } SubMode;
+typedef enum { SUB_1SQ, SUB_2SQ, SUB_2PULSE } SubMode;
 /* what an LFO or the envelope can move (LFO/envelope TARGET) */
 enum { MT_OFF, MT_FREQ, MT_RESO, MT_AMP, MT_SAWA, MT_SAWS, MT_SAWF, MT_SQRA, MT_SQRS, MT_SQRF, MT_SUBA, MT_NOIA, MT_PITCH, MT_DET, MT_N };
 typedef struct {
