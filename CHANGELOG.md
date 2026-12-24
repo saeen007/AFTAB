@@ -3,7 +3,7 @@
 Versions follow `MAJOR.MINOR.PATCH`. Each release is a git tag and a GitHub Release with `aftab.fwsc`.
 Work in progress is listed under **Unreleased** until a version is cut.
 
-## Unreleased
+## 1.7.6 - 2026-12-24
 
 ### Added
 - Key map: hold HOME on the lanes page for a moment (a quick tap does not show it) and a small keyboard is drawn under a short list of the lanes, showing what every key does (the lane mutes A to D, the live FX, the six sections); lit keys are on. The lane's own dials stay below it.
