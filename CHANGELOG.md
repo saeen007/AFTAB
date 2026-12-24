@@ -3,6 +3,10 @@
 Versions follow `MAJOR.MINOR.PATCH`. Each release is a git tag and a GitHub Release with `aftab.fwsc`.
 Work in progress is listed under **Unreleased** until a version is cut.
 
+## Unreleased
+
+- Text fits its boxes: the song list rows, the FM / DRONE switch on the lanes page, and the OFF / SOUNDING label of a drone lane no longer hang below their highlight.
+
 ## 1.7.7 - 2026-12-25
 
 - Five new drum kits (eight in all): JUNGLE (for drum and bass), 606, TRAP, LO-FI and ELECTRO. The kit name no longer runs into the drum name on the drum page.

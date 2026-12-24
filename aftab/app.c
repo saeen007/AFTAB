@@ -2558,7 +2558,7 @@ static void gfx_rows(void)
         else { nm[0] = 0; cat(nm, r == 1 ? fmi[1].p.name : bp_nm()); }
         cv_text(34, y + 2, &FONT_B, nm, mu ? C_DIM : C_WHITE);
         if (r == 1 && !lane_c_fm) {
-            cv_text(34, y + 17, &FONT_XS, dn_on ? "SOUNDING" : "OFF", dn_on ? C_HI : C_DIM);
+            cv_text(34, y + 14, &FONT_XS, dn_on ? "SOUNDING" : "OFF", dn_on ? C_HI : C_DIM);
         } else {
             for (int i = 0; i < 16; i++) {                                   /* the first bar of the pattern, and where it is now */
                 int on = 0;
@@ -2573,10 +2573,10 @@ static void gfx_rows(void)
         cv_rect(168, y + 17, 62 * lvl / 100, 7, mu ? C_DIM : sel ? C_HI : ORG);
         if (pm_pend[r]) cv_text(168, y + 3, &FONT_XS, mu ? "IN NEXT" : "MUTE NEXT", C_HI);
         else if (r == 1) {                                                   /* ALGO switches this lane's engine: a two-part switch, the one in use filled */
-            cv_rect(150, y + 2, 82, 11, C_LINE);
-            cv_rect(lane_c_fm ? 151 : 177, y + 3, lane_c_fm ? 25 : 54, 9, C_HI);
-            cv_text(157, y + 2, &FONT_XS, "FM", lane_c_fm ? C_BLACK : C_GRAY);
-            cv_text(184, y + 2, &FONT_XS, "DRONE", lane_c_fm ? C_GRAY : C_BLACK);
+            cv_rect(150, y + 2, 82, 13, C_LINE);
+            cv_rect(lane_c_fm ? 151 : 177, y + 3, lane_c_fm ? 25 : 54, 11, C_HI);
+            cv_text(157, y + 1, &FONT_XS, "FM", lane_c_fm ? C_BLACK : C_GRAY);
+            cv_text(184, y + 1, &FONT_XS, "DRONE", lane_c_fm ? C_GRAY : C_BLACK);
         } else if (mu) cv_text(168, y + 3, &FONT_XS, "MUTED", RGB(230, 70, 60));
     }
     cv_blit(0, 26);
@@ -2781,13 +2781,13 @@ static void gfx_song(void)                              /* the song: a row for e
         if (cur) cv_rect(2, y, 236, 11, RGB(60, 36, 10));
         char b[8]; num(i + 1, b);
         if (i < ar_n) {
-            cv_text(8, y + 2, &FONT_XS, b, cur ? C_WHITE : C_GRAY);
-            cv_text(36, y + 2, &FONT_XS, SQ_SEC[ar_e[i].sec], cur ? C_WHITE : C_GRAY);
-            char r[8] = "X"; num(ar_e[i].rep, r + 1); cv_text(140, y + 2, &FONT_XS, r, cur ? C_HI : C_GRAY);
-            if (playing) { char p[12]; num(ar_c + 1, p); int n = 0; while (p[n]) n++; p[n++] = '/'; num(ar_e[i].rep, p + n); cv_text(176, y + 2, &FONT_XS, p, C_WHITE); cv_rect(228, y + 2, 6, 7, C_HI); }
+            cv_text(8, y - 2, &FONT_XS, b, cur ? C_WHITE : C_GRAY);
+            cv_text(36, y - 2, &FONT_XS, SQ_SEC[ar_e[i].sec], cur ? C_WHITE : C_GRAY);
+            char r[8] = "X"; num(ar_e[i].rep, r + 1); cv_text(140, y - 2, &FONT_XS, r, cur ? C_HI : C_GRAY);
+            if (playing) { char p[12]; num(ar_c + 1, p); int n = 0; while (p[n]) n++; p[n++] = '/'; num(ar_e[i].rep, p + n); cv_text(176, y - 2, &FONT_XS, p, C_WHITE); cv_rect(228, y + 2, 6, 7, C_HI); }
         } else {
-            cv_text(8, y + 2, &FONT_XS, b, RGB(70, 70, 70));
-            cv_text(36, y + 2, &FONT_XS, "END", cur ? C_WHITE : RGB(90, 90, 90));
+            cv_text(8, y - 2, &FONT_XS, b, RGB(70, 70, 70));
+            cv_text(36, y - 2, &FONT_XS, "END", cur ? C_WHITE : RGB(90, 90, 90));
         }
     }
     cv_blit(0, 26);
