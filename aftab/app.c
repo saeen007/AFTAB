@@ -836,6 +836,8 @@ static uint32_t page = PG_ROWS, old_keys, old_btn;
 static int redraw = 1, focus = -1;                      /* focus: the dial just turned (0..3) */
 static uint8_t playing[NKEYS][5], nplay[NKEYS], prow[NKEYS];      /* prow: the row a held key plays */
 static const char *message = "";
+static const char *toast; static uint32_t toast_t; static int toast_new;     /* a pop-up message on any page, for a second and a half */
+static void say(const char *s) { message = s; toast = s; toast_t = plat_ms() | 1u; toast_new = 1; redraw = 1; }
 static void lane_c_switch(int fm)                       /* lane C: the second FM or the drone. The one that was playing is let go, and takes no CPU */
 {
     fm = fm ? 1 : 0;
@@ -3667,18 +3669,18 @@ static void turn(int k, int d)
     case PG_SONG:
         if (grp == 0) {
             if (k == 0) { int n = sg_sel + (d > 0 ? 1 : -1); song_select(n < 0 ? 0 : n >= SG_N ? SG_N - 1 : n); sg_del_t = 0; }
-            else if (k == 3) { pb_k = 3; pb_t = plat_ms(); sg_del_t = 0; const int ur = song_undo(); message = ur > 0 ? "UNDONE" : ur == 0 ? "NOTHING TO UNDO" : "UNDO FAILED"; }
+            else if (k == 3) { pb_k = 3; pb_t = plat_ms(); sg_del_t = 0; const int ur = song_undo(); say(ur > 0 ? "UNDONE" : ur == 0 ? "NOTHING TO UNDO" : "UNDO FAILED"); }
             else if (k <= 2) {
                 pb_k = k; pb_t = plat_ms();
-                if (k == 1) { sg_del_t = 0; const int lr = song_load(); message = lr > 0 ? "SONG LOADED" : lr == 0 ? "EMPTY SLOT" : "CANNOT READ"; }
+                if (k == 1) { sg_del_t = 0; const int lr = song_load(); say(lr > 0 ? "SONG LOADED" : lr == 0 ? "EMPTY SLOT" : "CANNOT READ"); }
                 else if (!sg_ix[sg_sel].used) { sg_del_t = 0; message = "EMPTY SLOT"; }
-                else if (sg_del_t && plat_ms() - sg_del_t < 3000u) { sg_del_t = 0; message = song_delete() == 0 ? "SONG DELETED" : "SAVE FAILED"; }
+                else if (sg_del_t && plat_ms() - sg_del_t < 3000u) { sg_del_t = 0; say(song_delete() == 0 ? "SONG DELETED" : "SAVE FAILED"); }
                 else { sg_del_t = plat_ms() | 1u; message = "PRESS DELETE AGAIN"; }              /* the first press only asks */
             }
         } else if (k == 2) {
             pb_k = 2; pb_t = plat_ms();
-            if (sg_new_t && plat_ms() - sg_new_t < 3000u) { sg_new_t = 0; song_new(); message = "NEW SONG"; }
-            else { sg_new_t = plat_ms() | 1u; message = "TURN AGAIN: CLEARS ALL SECTIONS"; }       /* the first turn only asks */
+            if (sg_new_t && plat_ms() - sg_new_t < 3000u) { sg_new_t = 0; song_new(); say("NEW SONG"); }
+            else { sg_new_t = plat_ms() | 1u; say("TURN AGAIN TO CLEAR ALL"); }       /* the first turn only asks */
         } else if (k == 0) { int n = sg_pos + (d > 0 ? 1 : -1); sg_pos = (uint8_t)(n < 0 ? 0 : n > 7 ? 7 : n); }
         else if (k == 1) { int n = (char_idx(sg_nm[sg_pos]) + (d > 0 ? 1 : -1) + NCH) % NCH; sg_nm[sg_pos] = CHARS[n]; }
         break;
@@ -4030,7 +4032,7 @@ static void input(void)
     }
     uint32_t save_go = down & (1u << B_SAVE);
     if (save_go && page == PG_ROWS) { page = PG_SONG; grp = 0; home_pend = 0; song_select(sg_sel); redraw = 1; save_go = 0; }      /* SAVE on the lanes page: the songs (a sound is saved on its own lane's page) */
-    if (save_go && page == PG_SONG) { { int e = song_store(); message = e == 0 ? "SONG SAVED" : e == -2 ? "SONG TOO BIG" : "SAVE FAILED"; } redraw = 1; save_go = 0; }
+    if (save_go && page == PG_SONG) { { int e = song_store(); say(e == 0 ? "SONG SAVED" : e == -2 ? "SONG TOO BIG" : "SAVE FAILED"); } redraw = 1; save_go = 0; }
     if (save_go) {                                      /* SAVE: name it and pick a slot; SAVE again stores it */
         if (page == PG_SAVE) save_commit();
         else if (page == PG_SEQ) { page = PG_SONG; grp = 0; home_pend = 0; song_select(sg_sel); }
@@ -4273,4 +4275,15 @@ void app_frame(void)
     const int stp = step_rec && !armed && !intro_on && page != PG_SUN;
     if (stp) { if (top_painted || !was_step) gfx_step_badge(); } else if (was_step) redraw = 1;
     was_step = stp;
+    if (toast) {
+        if (plat_ms() - toast_t > 1500u) { toast = 0; redraw = 1; }                 /* gone: repaint the page under it */
+        else if (top_painted || toast_new) {
+            const int w = slen(toast) * 10 + 22, x = (240 - w) / 2;
+            cv_begin(w, 34, C_BLACK);
+            cv_rect(0, 0, w, 34, ORG); cv_rect(2, 2, w - 4, 30, C_BLACK);
+            cv_text(12, 9, &FONT_B, toast, C_WHITE);
+            cv_blit(x, 96);
+            toast_new = 0;
+        }
+    }
 }

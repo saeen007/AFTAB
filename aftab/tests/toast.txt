@@ -1,0 +1,22 @@
+wait 4500
+tap SEQ
+wait 300
+tap SAVE
+wait 300
+tap SAVE
+wait 300
+shot t1.png
+shot t1.png
+wait 1800
+shot t2.png
+shot t2.png
+spin K2 1
+wait 300
+shot t3.png
+shot t3.png
+spin K3 1
+wait 100
+spin K3 1
+wait 300
+shot t4.png
+shot t4.png
