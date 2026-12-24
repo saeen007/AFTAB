@@ -4,6 +4,7 @@
 #define APP_NAME "AFTAB"
 #define APP_SPLASH_RGB RGB(255, 150, 40)
 #define APP_BLOCK 256u
+#define MR_SEGW 60u                       /* the screen mirror's change detection: 60-pixel segments (3.8 KB of pool less) */
 #define APP_REDRAW                       /* the screen mirror lost a part: draw the page again */
 #define APP_BTDEV                        /* Bluetooth MIDI devices (lib/btdev.h) */
 #define APP_BLE_AT_BOOT (!aftab_ble_off())   /* Bluetooth at power-on: as it was left in Settings */
