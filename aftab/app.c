@@ -68,14 +68,14 @@ static void lf_set_tgt(Set *s, int i, int t) { s->lf[i][4] = (uint8_t)((s->lf[i]
 
 typedef struct { Set s; char name[16]; uint8_t tag, pad; } Preset;      /* a sound, its name (16 letters, space-padded) and tag */
 /* one store object. Bank 0 also keeps what is in use: the slot of row A (cur) and row B (cur1), the drum kit, the row levels, and the drums' settings */
-typedef struct { uint32_t magic; uint8_t cur, cur1, kit, lvl[3], pad; uint8_t dp[NKIT][NDRUM][4]; Preset p[PER]; } Bank;
+typedef struct { uint32_t magic; uint8_t cur, cur1, kit, lvl[3], pad; uint8_t dp[NKIT_B][NDRUM][4]; Preset p[PER]; } Bank;
 /* the older banks, by the size of a sound's settings: 78 (V1, V2), 86 (V3), 94 (V4) bytes, then name, tag, pad */
 static uint8_t eq3_p[3][4] = {{50, 50, 50, 50}, {50, 50, 50, 50}, {50, 50, 50, 50}};     /* the EQ of lane B, C and D (A has its own, in its sound) */
 static Eq3S eq3_s[5];                                   /* its filters: B, C (a drone's left), D's send, D's dry, a drone's right */
 static Set rowset[NROW];                                    /* the two synth rows' sounds */
 static int srow, arow;                                  /* the synth row the screens edit; the row the keys play (2: drums) */
 #define set (rowset[srow])
-#define BANK_HDR (4 + 7 + NKIT * NDRUM * 4)               /* magic, the slots and levels, the drums' settings: what comes before the sounds */
+#define BANK_HDR (4 + 7 + NKIT_B * NDRUM * 4)               /* magic, the slots and levels, the drums' settings: what comes before the sounds */
 _Static_assert(sizeof(Bank) <= BANK_HDR + PER * sizeof(Preset) + 3, "the bank header is as counted");
 #define HALF (PER / 2)
 #define BANK_P0 (BANK_HDR + HALF * (int)sizeof(Preset))       /* a bank is kept in two store objects: the header and the first half of its sounds, then the second half */
@@ -644,7 +644,7 @@ static void factory_fill(int b)                        /* bank 0: INIT first, th
 static int bank_ok(const Bank *b)
 {
     if (b->magic != MAGIC || b->cur >= NPRE || b->cur1 >= NPRE || b->kit >= NKIT || b->lvl[0] > 100 || b->lvl[1] > 100 || b->lvl[2] > 100) return 0;
-    for (int k = 0; k < NKIT; k++)
+    for (int k = 0; k < NKIT_B; k++)
         for (int d = 0; d < NDRUM; d++)
             for (int i = 0; i < 4; i++) if (b->dp[k][d][i] > 100) return 0;
     for (int i = 0; i < PER; i++) {
@@ -711,7 +711,7 @@ static void bank_defaults(int n)
     banks[n].magic = MAGIC; banks[n].cur = 0; banks[n].cur1 = 0;
     drum_defaults();
     banks[n].kit = drm.kit; banks[n].lvl[0] = drm.lvl[0]; banks[n].lvl[1] = drm.lvl[1]; banks[n].lvl[2] = drm.lvl[2]; banks[n].pad = (uint8_t)(100 - drm.ds);
-    for (int k = 0; k < NKIT; k++)
+    for (int k = 0; k < NKIT_B; k++)
         for (int d = 0; d < NDRUM; d++)
             for (int i = 0; i < 4; i++) banks[n].dp[k][d][i] = drm.p[k][d][i];
     for (int i = 0; i < PER; i++) preset_init(&banks[n].p[i]);
@@ -721,14 +721,14 @@ static void bank_defaults(int n)
 
 static float comb_buf[NROW * NVOICE][CB_N] PLAT_POOL;                 /* each voice's comb filter */
 /* ---- Settings (kept in OBJ_CFG; more will join Bluetooth here) ---- */
-typedef struct { uint32_t magic; uint8_t ble_off; int8_t tune; uint8_t pad[2]; uint8_t dr[40]; uint8_t ca[10]; uint8_t e3[12]; uint8_t us; uint8_t pad3[1]; } Cfg;   /* us: the song slot the last save or delete changed, plus one (0x80: it was empty), for UNDO */      /* tune: master tune in cents */
+typedef struct { uint32_t magic; uint8_t ble_off; int8_t tune; uint8_t pad[2]; uint8_t dr[40]; uint8_t ca[10]; uint8_t e3[12]; uint8_t us; uint8_t pad3[1]; uint8_t kp[NKIT - NKIT_B][NDRUM][4]; } Cfg;   /* us: the song slot the last save or delete changed, plus one (0x80: it was empty), for UNDO */      /* tune: master tune in cents */
 #define CFG_MAGIC 0x43464731u
 static Cfg acfg;
 int aftab_ble_off(void) { return acfg.ble_off; }
 static void cfg_load(void)
 {
     const int cn = plat_store_load(OBJ_CFG, &acfg, sizeof acfg);       /* (a config saved before lane C had an arpeggiator is shorter: its ca[] stays zero) */
-    if (cn < (int)offsetof(Cfg, ca) || acfg.magic != CFG_MAGIC || acfg.ble_off > 1 || acfg.tune < -50 || acfg.tune > 50) { acfg.magic = CFG_MAGIC; acfg.ble_off = 0; acfg.tune = 0; acfg.pad[0] = acfg.pad[1] = 0; for (int i = 0; i < 10; i++) acfg.ca[i] = 0; acfg.us = 0; for (int i = 0; i < 12; i++) acfg.e3[i] = 0; for (int i = 0; i < 40; i++) acfg.dr[i] = i < DN_N ? DN_DEF[i] : 0; acfg.dr[DN_X_LVL] = 80; acfg.dr[DN_X_MODE] = 1; }
+    if (cn < (int)offsetof(Cfg, ca) || acfg.magic != CFG_MAGIC || acfg.ble_off > 1 || acfg.tune < -50 || acfg.tune > 50) { acfg.magic = CFG_MAGIC; acfg.ble_off = 0; acfg.tune = 0; acfg.pad[0] = acfg.pad[1] = 0; for (int i = 0; i < 10; i++) acfg.ca[i] = 0; acfg.us = 0; for (int i = 0; i < 12; i++) acfg.e3[i] = 0; for (int k = 0; k < NKIT - NKIT_B; k++) for (int d = 0; d < NDRUM; d++) for (int i = 0; i < 4; i++) acfg.kp[k][d][i] = 0; for (int i = 0; i < 40; i++) acfg.dr[i] = i < DN_N ? DN_DEF[i] : 0; acfg.dr[DN_X_LVL] = 80; acfg.dr[DN_X_MODE] = 1; }
     for (int i = 0; i < DN_N; i++) if (acfg.dr[i] > 100) acfg.dr[i] = DN_DEF[i];
     for (int i = 0; i < 32; i++) dn_p[i] = acfg.dr[i];       /* (the first 32 are the drone's) */
     if (dn_p[DN_INT] > 13) dn_p[DN_INT] = 1;
@@ -757,7 +757,7 @@ static void cfg_load(void)
     }
 }
 static int cfg_dirty;                                  /* the tune was turned: kept once the page is left (not at every click: the flash) */
-static void cfg_save(void) { for (int i = 0; i < 32; i++) acfg.dr[i] = dn_p[i]; for (int i = 0; i < 10; i++) acfg.ca[i] = arp_c[i]; for (int i = 0; i < 12; i++) acfg.e3[i] = eq3_p[i >> 2][i & 3]; plat_store_save(OBJ_CFG, &acfg, sizeof acfg); }
+static void cfg_save(void) { for (int i = 0; i < 32; i++) acfg.dr[i] = dn_p[i]; for (int i = 0; i < 10; i++) acfg.ca[i] = arp_c[i]; for (int i = 0; i < 12; i++) acfg.e3[i] = eq3_p[i >> 2][i & 3]; for (int k = NKIT_B; k < NKIT; k++) for (int d = 0; d < NDRUM; d++) for (int i = 0; i < 4; i++) acfg.kp[k - NKIT_B][d][i] = drm.p[k][d][i]; plat_store_save(OBJ_CFG, &acfg, sizeof acfg); }
 static void song_init(void);
 void app_init(void)
 {
@@ -788,11 +788,16 @@ void app_init(void)
     drm.kit = banks[0].kit;                              /* the drums' settings live in bank 0 */
     for (int i = 0; i < 3; i++) drm.lvl[i] = banks[0].lvl[i];
     drm.ds = banks[0].pad > 100 ? 0 : (uint8_t)(100 - banks[0].pad);
-    for (int k = 0; k < NKIT; k++)
+    for (int k = 0; k < NKIT_B; k++)
         for (int d = 0; d < NDRUM; d++)
             for (int i = 0; i < 4; i++) drm.p[k][d][i] = banks[0].dp[k][d][i];
     rowset[0] = APRE(banks[0].cur).s;
     seq_clean();
+    for (int k = NKIT_B; k < NKIT; k++) {                /* the other kits: from the config, or the plain start */
+        int ok = 0;
+        for (int d = 0; d < NDRUM; d++) for (int i = 0; i < 4; i++) { if (acfg.kp[k - NKIT_B][d][i]) ok = 1; if (acfg.kp[k - NKIT_B][d][i] > 100) ok = -1; }
+        for (int d = 0; d < NDRUM; d++) for (int i = 0; i < 4; i++) acfg.kp[k - NKIT_B][d][i] = drm.p[k][d][i] = ok > 0 ? acfg.kp[k - NKIT_B][d][i] : (uint8_t)(i == 2 ? 70 : i == 3 ? 25 : 50);
+    }
     fm_init();
     bass_init();
     song_init();
@@ -2318,9 +2323,12 @@ static void drm_to_bank0(void)
     banks[0].kit = drm.kit;
     for (int i = 0; i < 3; i++) banks[0].lvl[i] = drm.lvl[i];
     banks[0].pad = (uint8_t)(100 - drm.ds);
-    for (int k = 0; k < NKIT; k++)
+    for (int k = 0; k < NKIT_B; k++)
         for (int d = 0; d < NDRUM; d++)
             for (int i = 0; i < 4; i++) banks[0].dp[k][d][i] = drm.p[k][d][i];
+    for (int k = NKIT_B; k < NKIT; k++)                  /* the other kits' settings go with the config */
+        for (int d = 0; d < NDRUM; d++)
+            for (int i = 0; i < 4; i++) { if (acfg.kp[k - NKIT_B][d][i] != drm.p[k][d][i]) cfg_dirty = 1; acfg.kp[k - NKIT_B][d][i] = drm.p[k][d][i]; }
 }
 
 /* keep half h of bank b (0: the header and the first sounds, 1: the rest); a bank made or brought along since it was last kept goes whole, the second half first
@@ -2970,6 +2978,7 @@ static void seq_cells(void)
     } else {
         switch_cell(0, "METRO", sq_metro, sq_metro ? "ON" : "OFF");
         button_cell(1, "RANDOM", 1);
+        if (arow == 2) button_cell(2, "BREAK", 1);
     }
     cells_end();
 }
@@ -2980,6 +2989,27 @@ static void seq_clear_row(void)
 {
     if (arow == 2) sq_dclear(sqdp());
     else for (int s = 0; s < SQ_STEPS; s++) { sq_clear_step(arow, s); sqm(arow)->f[s] = 0; }
+}
+/* drum patterns to start from: bars of 16 steps, one string a sound (x a hit, X an accent); two bars each */
+typedef struct { const char *name; uint8_t len; const char *r[NDRUM]; } DrPat;
+static const DrPat DPATS[] = {
+    {"AMEN", 32, {"X.x.......x.....x.x.....x.....x.", "....X..x.x..X.....x.X..x.x..X..x", 0, "x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.", 0, 0, 0, 0, 0, 0, 0}},
+    {"DNB 2-STEP", 32, {"X.........x.....X.........x.....", "....X.......X.......X.......X...", 0, "x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.", 0, 0, 0, 0, 0, 0, 0}},
+    {"HOUSE", 32, {"X...X...X...X...X...X...X...X...", 0, "....X.......X.......X.......X...", "..x...x...x...x...x...x...x...x.", "..x...x...x...x...x...x...x...x.", 0, 0, 0, 0, 0, 0}},
+    {"BOOM BAP", 32, {"X.........x.....X.....x.........", "....X.......X.......X.......X...", 0, "x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.", 0, 0, 0, 0, 0, 0, 0}},
+    {"TRAP", 32, {"X.......x.x.....X.........x.....", "........X...............X.......", "........X...............X.......", "x.x.x.x.x.xxx.x.x.x.x.x.x.xxxxx.", 0, 0, 0, 0, 0, 0, 0}},
+};
+#define NDPAT ((int)(sizeof DPATS / sizeof DPATS[0]))
+static int dpat_i;
+static void seq_break(void)
+{
+    const DrPat *q = &DPATS[dpat_i];
+    sq_dclear(sqdp());
+    for (int l = 0; l < NDRUM; l++) if (q->r[l])
+        for (int s = 0; s < q->len && q->r[l][s]; s++) if (q->r[l][s] != '.') sq_dput(l, s, 1, q->r[l][s] == 'X');
+    SQLEN(2) = q->len; sq_clamp();
+    message = q->name; say(q->name);
+    dpat_i = (dpat_i + 1) % NDPAT;
 }
 static void seq_random(void)
 {
@@ -3086,6 +3116,7 @@ static void seq_turn(int k, int d)
     } else {
         if (k == 0) sq_metro = (uint8_t)(d > 0 ? 1 : 0);        /* the metronome: turn right for on, left for off */
         else if (k == 1) { pb_k = 1; pb_t = plat_ms(); seq_random(); message = "RANDOM"; }
+        else if (k == 2 && arow == 2) { pb_k = 2; pb_t = plat_ms(); seq_break(); }
     }
 }
 static float rec_q0[NKEYS];                            /* where each recorded key went down (quarters of a step) */
@@ -3513,7 +3544,7 @@ static void draw_page(void)
         cv_begin(240, 24, C_BLACK);
         cv_text(10, 2, &FONT_B, "DRUMS", C_WHITE);
         cv_text(72, 2, &FONT_B, KITN[drm.kit], C_HI);
-        cv_text(108, 2, &FONT_B, DRUMN[grp], C_WHITE);
+        { int kl = 0; while (KITN[drm.kit][kl]) kl++; cv_text(72 + (kl > 3 ? 12 * kl + 6 : 36), 2, &FONT_B, DRUMN[grp], C_WHITE); }
         cv_blit(0, 0);
         gfx_drm(); cells_begin();
         pct(u[0], t[0]); pct(u[1], t[1]); pct(u[2], t[2]); pct(u[3], t[3]);

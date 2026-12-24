@@ -1,0 +1,61 @@
+wait 4500
+tap SEQ
+wait 200
+tap SEQ
+wait 200
+tap SEQ
+wait 200
+tap SEQ
+wait 200
+spin SELECT 1
+wait 50
+spin SELECT 1
+wait 50
+spin K3 1
+wait 300
+tap PLAY
+wait 500
+wav kit0.wav
+wait 3800
+wavstop
+spin PRESET 1
+wait 300
+wav kit1.wav
+wait 3800
+wavstop
+spin PRESET 1
+wait 300
+wav kit2.wav
+wait 3800
+wavstop
+spin PRESET 1
+wait 300
+wav kit3.wav
+wait 3800
+wavstop
+spin PRESET 1
+wait 300
+wav kit4.wav
+wait 3800
+wavstop
+spin PRESET 1
+wait 300
+wav kit5.wav
+wait 3800
+wavstop
+spin PRESET 1
+wait 300
+wav kit6.wav
+wait 3800
+wavstop
+spin PRESET 1
+wait 300
+wav kit7.wav
+wait 3800
+wavstop
+spin PRESET 1
+wait 300
+shot kz.png
+shot kz.png
+tap PLAY
+wait 200

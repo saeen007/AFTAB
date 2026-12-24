@@ -1,0 +1,30 @@
+wait 4500
+tap SEQ
+wait 200
+tap SEQ
+wait 200
+tap SEQ
+wait 200
+tap SEQ
+wait 200
+tap EDIT
+wait 300
+shot kp.png
+shot kp.png
+spin PRESET 1
+wait 100
+spin PRESET 1
+wait 100
+spin PRESET 1
+wait 100
+spin PRESET 1
+wait 100
+spin PRESET 1
+wait 100
+spin PRESET 1
+wait 100
+spin PRESET 1
+wait 100
+wait 200
+shot kp2.png
+shot kp2.png
