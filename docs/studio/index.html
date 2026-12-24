@@ -79,6 +79,7 @@ a { color: var(--accent-ink); }
 .err { color: var(--accent-ink); font-weight: 600; }
 @media (prefers-reduced-motion: reduce) { .ring.pulse, .delta.show { animation-duration: .01s; } }
 /* AFTAB Studio: the recorder */
+.stage { isolation: isolate; }
 .rec { background: var(--card); border: 1px solid var(--rule); border-radius: 12px; padding: 14px 18px; margin: 1.2rem 0 0; }
 .rec h2 { font: 600 1.15rem "Barlow Semi Condensed", "Barlow", sans-serif; margin: 0 0 .5rem; }
 .rec label { display: inline-flex; flex-direction: column; font-size: .9rem; color: var(--muted); gap: 2px; }
@@ -153,11 +154,12 @@ body.recording #rtimer { color: #d9422f; }
   <div class="row">
     <span id="rtimer">0:00</span>
     <label class="inl"><input type="checkbox" id="vchk"> Also record the screen as video</label>
-    <label>Video size<select id="vsz"><option value="720">720 &times; 720</option><option value="960" selected>960 &times; 960</option><option value="1200">1200 &times; 1200</option></select></label>
+    <label>Video shows<select id="vsrc"><option value="tab" selected>Screen and panel</option><option value="screen">Screen only</option></select></label>
+    <label>Screen-only size<select id="vsz"><option value="720">720 &times; 720</option><option value="960" selected>960 &times; 960</option><option value="1200">1200 &times; 1200</option></select></label>
     <button id="arec" type="button" class="primary">Record</button>
     <button id="astop" type="button" disabled>Stop</button>
   </div>
-  <p class="note">Video needs the screen connected above (the dot is green). Keep this tab in view while recording, or the browser slows the picture down. Every take also keeps the lossless audio, saved as WAV or MP3.</p>
+  <p class="note">Video needs the screen connected above (the dot is green). <b>Screen and panel</b> records this tab, cropped to the screen and the panel, so the keys you press light up: the browser asks once to share this tab, choose it and press Share. Keep this tab in view while recording, or the browser slows the picture down. Every take also keeps the lossless audio, saved as WAV or MP3.</p>
   <ul id="takes"></ul>
 </section>
 
@@ -907,7 +909,7 @@ addEventListener("pagehide", () => { if (control) setControl(false); send(0); })
 const $ = (id) => document.getElementById(id);
 const devSel = $("adev"), chsSel = $("achs"), info = $("rinfo"), errEl = $("rerr"), meter = $("ameter"), scr = $("screen");
 let ctx = null, stream = null, node = null, dest = null, recording = false, chunks = [], nch = 2, frames = 0, takeN = 0;
-let vrec = null, vparts = [], vcan = null, vtimer = 0, vmime = "", vstart = 0;
+let vtrackKeep = null, vrec = null, vparts = [], vcan = null, vtimer = 0, vmime = "", vstart = 0;
 
 function fail(m) { errEl.textContent = m; errEl.hidden = !m; }
 function fmt(s) { s = Math.floor(s); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
@@ -1006,7 +1008,21 @@ function pickMime() {
   return ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"].find((m) => MediaRecorder.isTypeSupported(m)) || "";
 }
 
-function startRec() {
+// this tab, cropped to the screen and the panel (Chrome's Region Capture): the keys light up in the video as they do here
+async function grabStage() {
+  if (!navigator.mediaDevices.getDisplayMedia) throw new Error("This browser can't capture the tab. Use Chrome or Edge, or choose Screen only.");
+  const ds = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 30, cursor: "never" }, audio: false, preferCurrentTab: true, selfBrowserSurface: "include", surfaceSwitching: "exclude" });
+  const track = ds.getVideoTracks()[0], el = document.querySelector(".stage");
+  try {
+    if (track.getSettings().displaySurface !== "browser") throw new Error("Pick this tab (AFTAB Studio) in the sharing window, not a screen or another window.");
+    if (window.RestrictionTarget && track.restrictTo) await track.restrictTo(await RestrictionTarget.fromElement(el));
+    else if (window.CropTarget && track.cropTo) await track.cropTo(await CropTarget.fromElement(el));
+    else throw new Error("This browser can't capture just the screen and panel. Update Chrome, or choose Screen only.");
+  } catch (e) { track.stop(); throw e; }
+  return track;
+}
+
+async function startRec() {
   fail("");
   const wantVideo = $("vchk").checked;
   if (wantVideo) {
@@ -1014,14 +1030,23 @@ function startRec() {
     vmime = pickMime();
     if (!vmime) { fail("This browser can't record video. Use Chrome or Edge."); return; }
   }
+  let vs = null, vtrack = null;
+  if (wantVideo && $("vsrc").value === "tab") {          // the screen and the panel: this tab, cropped to them
+    try { vtrack = await grabStage(); } catch (e) { fail(e.message || "The tab could not be captured."); return; }
+    vs = new MediaStream([vtrack]);
+    vtrack.onended = () => { if (recording) stopRec(); };
+  }
   chunks = []; frames = 0; recording = true;
   if (wantVideo) {
-    const S = +$("vsz").value;
-    vcan = document.createElement("canvas"); vcan.width = vcan.height = S;
-    const vc = vcan.getContext("2d");
-    const draw = () => { vc.fillStyle = "#000"; vc.fillRect(0, 0, S, S); vc.imageSmoothingEnabled = false; vc.drawImage(scr, 0, 0, S, S); };
-    draw(); vtimer = setInterval(draw, 1000 / 30);
-    const vs = vcan.captureStream(30);
+    if (!vs) {
+      const S = +$("vsz").value;
+      vcan = document.createElement("canvas"); vcan.width = vcan.height = S;
+      const vc = vcan.getContext("2d");
+      const draw = () => { vc.fillStyle = "#000"; vc.fillRect(0, 0, S, S); vc.imageSmoothingEnabled = false; vc.drawImage(scr, 0, 0, S, S); };
+      draw(); vtimer = setInterval(draw, 1000 / 30);
+      vs = vcan.captureStream(30);
+    }
+    vtrackKeep = vtrack;
     if (dest) dest.stream.getAudioTracks().forEach((t) => vs.addTrack(t));
     vparts = [];
     vrec = new MediaRecorder(vs, { mimeType: vmime, videoBitsPerSecond: 10000000, audioBitsPerSecond: 192000 });
@@ -1039,6 +1064,7 @@ function tick() { clearInterval(tickT); tickT = setInterval(() => { if (recordin
 function stopRec() {
   if (!recording) return;
   recording = false; clearInterval(tickT);
+  if (vtrackKeep) { const t = vtrackKeep; vtrackKeep = null; setTimeout(() => t.stop(), 300); }
   document.body.classList.remove("recording");
   $("arec").disabled = !node; $("astop").disabled = true; $("aconnect").disabled = false;
   if (node) node.port.postMessage(false);
