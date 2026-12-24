@@ -17,3 +17,4 @@ void app_ui_init(void);
 void app_frame(void);
 void app_input_only(void);
 void app_say(const char *a, const char *b);
+void app_redraw(void);                /* the screen mirror lost a part: draw the page again (APP_REDRAW) */
