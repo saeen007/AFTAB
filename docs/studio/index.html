@@ -909,7 +909,7 @@ addEventListener("pagehide", () => { if (control) setControl(false); send(0); })
 const $ = (id) => document.getElementById(id);
 const devSel = $("adev"), chsSel = $("achs"), info = $("rinfo"), errEl = $("rerr"), meter = $("ameter"), scr = $("screen");
 let ctx = null, stream = null, node = null, dest = null, recording = false, chunks = [], nch = 2, frames = 0, takeN = 0;
-let vtrackKeep = null, vrec = null, vparts = [], vcan = null, vtimer = 0, vmime = "", vstart = 0;
+let vcleanup = null, vrec = null, vparts = [], vcan = null, vtimer = 0, vmime = "", vstart = 0;
 
 function fail(m) { errEl.textContent = m; errEl.hidden = !m; }
 function fmt(s) { s = Math.floor(s); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
@@ -1022,6 +1022,36 @@ async function grabStage() {
   return track;
 }
 
+// The captured tab is drawn onto a canvas of one fixed size (a multiple of 16), and that canvas is what gets recorded.
+// Recording the cropped tab directly gave a video that changed size and broke the encoder (a take that would not play).
+async function stageCanvas(track) {
+  const el = document.querySelector(".stage");
+  const bail = (m) => { track.stop(); throw new Error(m); };
+  el.scrollIntoView({ block: "start" });
+  await new Promise((r) => setTimeout(r, 150));
+  if (el.getBoundingClientRect().bottom > innerHeight + 1) bail("The window is too short to show the whole screen and panel: make it taller or zoom out (Ctrl and minus), then try again.");
+  const vid = document.createElement("video"); vid.muted = true; vid.playsInline = true; vid.srcObject = new MediaStream([track]);
+  await vid.play();
+  await new Promise((r) => setTimeout(r, 500));                         // the crop takes a moment to apply
+  const vw = vid.videoWidth, vh = vid.videoHeight;
+  if (!vw || !vh) bail("The tab capture gave no picture. Try again, or choose Screen only.");
+  const W = Math.min(1920, Math.max(320, Math.round(vw / 16) * 16)), H = Math.max(16, Math.round(W * vh / vw / 16) * 16);
+  const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+  const c2 = cv.getContext("2d", { alpha: false });
+  let on = true;
+  const draw = () => {
+    if (!on) return;
+    c2.fillStyle = "#000"; c2.fillRect(0, 0, W, H);
+    const w = vid.videoWidth, h2 = vid.videoHeight;
+    if (w && h2) { const s = Math.min(W / w, H / h2); c2.imageSmoothingQuality = "high"; c2.drawImage(vid, (W - w * s) / 2, (H - h2 * s) / 2, w * s, h2 * s); }
+  };
+  let timer = 0;
+  if (vid.requestVideoFrameCallback) { const loop = () => { if (!on) return; draw(); vid.requestVideoFrameCallback(loop); }; vid.requestVideoFrameCallback(loop); }
+  else timer = setInterval(draw, 1000 / 30);
+  draw();
+  return { stream: cv.captureStream(30), stop() { on = false; clearInterval(timer); track.stop(); vid.srcObject = null; } };
+}
+
 async function startRec() {
   fail("");
   const wantVideo = $("vchk").checked;
@@ -1032,9 +1062,12 @@ async function startRec() {
   }
   let vs = null, vtrack = null;
   if (wantVideo && $("vsrc").value === "tab") {          // the screen and the panel: this tab, cropped to them
-    try { vtrack = await grabStage(); } catch (e) { fail(e.message || "The tab could not be captured."); return; }
-    vs = new MediaStream([vtrack]);
-    vtrack.onended = () => { if (recording) stopRec(); };
+    try {
+      vtrack = await grabStage();
+      vtrack.onended = () => { if (recording) stopRec(); };
+      const sc = await stageCanvas(vtrack);
+      vs = sc.stream; vcleanup = sc.stop;
+    } catch (e) { fail(e.message || "The tab could not be captured."); return; }
   }
   chunks = []; frames = 0; recording = true;
   if (wantVideo) {
@@ -1046,7 +1079,6 @@ async function startRec() {
       draw(); vtimer = setInterval(draw, 1000 / 30);
       vs = vcan.captureStream(30);
     }
-    vtrackKeep = vtrack;
     if (dest) dest.stream.getAudioTracks().forEach((t) => vs.addTrack(t));
     vparts = [];
     vrec = new MediaRecorder(vs, { mimeType: vmime, videoBitsPerSecond: 10000000, audioBitsPerSecond: 192000 });
@@ -1064,7 +1096,7 @@ function tick() { clearInterval(tickT); tickT = setInterval(() => { if (recordin
 function stopRec() {
   if (!recording) return;
   recording = false; clearInterval(tickT);
-  if (vtrackKeep) { const t = vtrackKeep; vtrackKeep = null; setTimeout(() => t.stop(), 300); }
+  if (vcleanup) { const c = vcleanup; vcleanup = null; setTimeout(c, 400); }
   document.body.classList.remove("recording");
   $("arec").disabled = !node; $("astop").disabled = true; $("aconnect").disabled = false;
   if (node) node.port.postMessage(false);
