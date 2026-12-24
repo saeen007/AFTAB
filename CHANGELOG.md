@@ -3,6 +3,11 @@
 Versions follow `MAJOR.MINOR.PATCH`. Each release is a git tag and a GitHub Release with `aftab.fwsc`.
 Work in progress is listed under **Unreleased** until a version is cut.
 
+## Unreleased
+
+### Changed
+- The synth's SUB is now a sine wave by default (it was a square): new sounds and the factory sounds use SUB TYPE -1 SINE or -2 SINE, which has no upper harmonics and keeps the low end clean. The old squares are still there as -1 SQ, -2 SQ and -2 PULSE, and sounds you saved before keep the square they had.
+
 ## 1.7.6 - 2026-12-24
 
 ### Added

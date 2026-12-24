@@ -565,7 +565,7 @@ static void set_defaults_d(Set *p, const uint8_t (*def)[4])
     p->octave = 0;                                     /* 8' */
     for (int i = 0; i < 4; i++)
         for (int k = 0; k < 4; k++) p->v[i][k] = def[i][k];
-    p->sub = 0; p->pwm = 0; p->src = 0; p->root = 0; p->scale = 0; p->chord = 0; p->ft = 0;
+    p->sub = 3; p->pwm = 0; p->src = 0; p->root = 0; p->scale = 0; p->chord = 0; p->ft = 0;
     for (int j = 0; j < 3; j++) {                       /* three LFOs, each off: 4 Hz-ish, triangle, free, no delay, no target */
         p->lf[j][0] = 35; p->lf[j][1] = 0; p->lf[j][2] = 0; p->lf[j][3] = 0; p->lf[j][4] = 0;
     }
@@ -603,7 +603,7 @@ static int set_ok(const Set *p)
     if (p->v[3][0] >= MT_N || p->v[3][1] > 100) return 0;
     for (int j = 0; j < 3; j++)
         if (LF_RATE(p, j) > 100 || LF_DEP(p, j) > 100 || LF_DLY(p, j) > 100 || LF_WAVE(p, j) > 5 || LF_MODE(p, j) > 2 || LF_TGT(p, j) >= MT_N || (LF_SYNC(p, j) && LF_RATE(p, j) >= NDIV)) return 0;
-    return p->sub <= 2 && p->src <= 4 && p->root <= 11 && p->scale < NSCALE
+    return p->sub <= 4 && p->src <= 4 && p->root <= 11 && p->scale < NSCALE
         && p->bpm >= 40 && p->bpm <= 240 && (p->chord & 15) < NCHORD && (p->chord >> 4) < 3
         && p->poly <= 2 && p->legato <= 1 && p->glide <= 100 && p->octave >= -3 && p->octave <= 2;
 }
@@ -628,7 +628,7 @@ static void fact_apply(Preset *p, const Fact *f)      /* a built-in sound (facto
     s->v[3][0] = MT_FREQ; s->v[3][1] = f->env;
     s->lf[0][0] = f->lrate; s->lf[0][1] = f->lflt; s->lf[1][1] = f->lpit;
     lf_set_wave(s, 0, f->lwave); lf_set_mode(s, 0, f->lmode); lf_set_sync(s, 0, f->lsync);
-    s->pwm = f->pwm; s->src = f->psrc; s->sub = f->subo; s->ft = f->ft; s->poly = f->poly; s->legato = f->leg; s->glide = f->gl;
+    s->pwm = f->pwm; s->src = f->psrc; s->sub = (uint8_t)(f->subo == 0 ? 3 : f->subo <= 2 ? 4 : f->subo);                 /* the factory sounds get a sine sub: -1 and -2 octaves */ s->ft = f->ft; s->poly = f->poly; s->legato = f->leg; s->glide = f->gl;
     s->xs[XS_DT] = f->det; s->xs[XS_RT] = f->trg; s->xs[XS_AG] = f->ag;
     for (int i = 0; i < 5; i++) s->dl[i] = f->dl[i];
     s->rv[0] = f->rv[0]; s->rv[1] = f->rv[1]; s->rv[4] = f->rv[2];
@@ -1446,7 +1446,7 @@ static void switch_cell(int k, const char *name, int on, const char *txt)   /* a
 static void gfx_osc(void)                               /* the oscillators mixed together, as set */
 {
     float L[4], w = 0.5f - 0.45f * (float)set.v[1][3] / 100.0f, sw = set.sub == 2 ? 0.25f : 0.5f;
-    int div = set.sub ? 4 : 2, last = 60;
+    int div = set.sub == 0 || set.sub == 3 ? 2 : 4, last = 60;
     for (int i = 0; i < 4; i++) L[i] = (float)set.v[0][i] / 100.0f;
     float norm = fm_maxf(1.0f, L[0] + L[1] + L[2] + L[3]);
     cv_begin(240, 120, C_BLACK);
@@ -1454,7 +1454,7 @@ static void gfx_osc(void)                               /* the oscillators mixed
     for (int x = 0; x < 240; x++) {                    /* four cycles of the main oscillator */
         float ph = (float)(x % 60) / 60.0f;
         float saw = 2.0f * ph - 1.0f, sq = ph < w ? 1.0f : -1.0f;
-        float sph = ((float)((x / 60) % div) + ph) / (float)div, sb = sph < sw ? 1.0f : -1.0f;
+        float sph = ((float)((x / 60) % div) + ph) / (float)div, sb = set.sub >= 3 ? fm_sinf(6.2831853f * sph) : sph < sw ? 1.0f : -1.0f;
         float s = (L[0] * saw + L[1] * sq + L[2] * sb + L[3] * rnd1((uint32_t)x * 13u + 7u)) / norm;
         int y = 60 - (int)(s * 52.0f);
         if (x) thick(x - 1, last, x, y, ORG);
@@ -3272,12 +3272,12 @@ static void draw_page(void)
         cells_end();
         break;
     case PG_PW: {
-        static const char *const SRCN[3] = {"LFO", "NONE", "ENV"}, *const SUBS3[3] = {"-1", "-2", "-2P"};
+        static const char *const SRCN[3] = {"LFO", "NONE", "ENV"}, *const SUBS3[5] = {"-1 SQ", "-2 SQ", "-2 PULSE", "-1 SINE", "-2 SINE"};
         const int su = set.src == 4 ? 2 : set.src ? 0 : 1;
         strip(0); gfx_pw(); cells_begin();
         knob_cell(0, "DEPTH", set.pwm);
         pick_cell(1, "SOURCE", su, 2, SRCN[su]);
-        pick_cell(2, "SUB OCT", set.sub, 2, SUBS3[set.sub]);
+        pick_cell(2, "SUB TYPE", set.sub, 4, SUBS3[set.sub]);
         cells_end();
         break;
     }
@@ -3713,7 +3713,7 @@ static void turn(int k, int d)
     case PG_PW:
         if (k == 0) knob(&set.pwm, d);
         else if (k == 1) { uint8_t su = set.src == 4 ? 2 : set.src ? 0 : 1; pick(&su, d, 2); set.src = su == 2 ? 4 : su == 0 ? 1 : 0; }
-        else if (k == 2) pick(&set.sub, d, 2);
+        else if (k == 2) pick(&set.sub, d, 4);
         break;
     case PG_LFO: {
         uint8_t t;
