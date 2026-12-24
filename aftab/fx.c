@@ -19,7 +19,11 @@ static int16_t ch_lb[FX_ROWS][CH_N] PLAT_POOL, ch_rb[FX_ROWS][CH_N] PLAT_POOL;
 typedef struct { float ph, fl, fr, ic1, ic2, z[2][4][2]; int w; } fz_t;
 static fz_t fzs[FX_ROWS];
 static int16_t dy_l[DY_MAX] PLAT_POOL, dy_r[DY_MAX] PLAT_POOL;
-static float rv_pre_b[RV_PRE + 4];                     /* (main RAM: the pool keeps its spare) */
+#ifdef AF_RAM_KEEP
+static float rv_pre_b[RV_PRE + 4];                     /* (the Studio build: main RAM, so the pool keeps its spare) */
+#else
+static float rv_pre_b[RV_PRE + 4] PLAT_POOL;
+#endif
 static float rv_mem[RV_CAP(71) + RV_CAP(54) + RV_CAP(190) + RV_CAP(139) + RV_CAP(336) + RV_CAP(900) + RV_CAP(454)
                     + RV_CAP(1328) + RV_CAP(2227) + RV_CAP(1860) + RV_CAP(2109) + RV_CAP(1582)] PLAT_POOL;
 

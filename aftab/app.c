@@ -81,7 +81,7 @@ _Static_assert(sizeof(Bank) <= BANK_HDR + PER * sizeof(Preset) + 3, "the bank he
 #define BANK_P0 (BANK_HDR + HALF * (int)sizeof(Preset))       /* a bank is kept in two store objects: the header and the first half of its sounds, then the second half */
 #define BANK_P1 (HALF * (int)sizeof(Preset))
 _Static_assert(BANK_P0 <= PLAT_STORE_MAX && BANK_P1 <= PLAT_STORE_MAX, "half a bank must fit one store object");
-static Bank banks[NBANK] PLAT_POOL;                       /* (in the pool: the main RAM is full with the screen mirror) */
+static Bank banks[NBANK] AF_POOL_SAVE;                    /* (in the pool in the Studio build: the main RAM is full with the screen mirror) */
 static const uint8_t BANK_OBJ[NBANK] = {OBJ_SETTINGS, OBJ_P1, OBJ_P2, OBJ_P3};
 static const uint8_t BANK_OBJ2[NBANK] = {OBJ_PH0, OBJ_PH1, OBJ_PH2, OBJ_PH3};
 static uint8_t bank_full;                               /* a bit a bank: it was made or brought along since it was last kept, so both halves are written */

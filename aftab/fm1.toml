@@ -22,4 +22,5 @@ cpu2 = true
 cpu2_fallback = true
 cpu2_stack = 4096
 
-mirror = true                  # the screen and panel mirrored over USB (AFTAB Studio); off until a viewer asks
+# The screen mirror (AFTAB Studio) is not part of releases. A private build asks for it:
+#   FM1B_MIRROR=1 python3 tools/build.py aftab

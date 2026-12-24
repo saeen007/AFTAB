@@ -4,8 +4,14 @@
 #define APP_NAME "AFTAB"
 #define APP_SPLASH_RGB RGB(255, 150, 40)
 #define APP_BLOCK 256u
-#define MR_SEGW 60u                       /* the screen mirror's change detection: 60-pixel segments (3.8 KB of pool less) */
-#define APP_REDRAW                       /* the screen mirror lost a part: draw the page again */
+#if defined FM1B_MIRROR && FM1B_MIRROR          /* the private Studio build (FM1B_MIRROR=1): the screen mirrored over USB */
+#define MR_SEGW 60u                       /* its change detection: 60-pixel segments (3.8 KB of pool less) */
+#define APP_REDRAW                       /* it lost a part: draw the page again */
+#define AF_POOL_SAVE PLAT_POOL            /* the preset banks go to the pool: main RAM is full with the mirror */
+#define AF_RAM_KEEP                       /* and the reverb pre-delay stays in main RAM */
+#else
+#define AF_POOL_SAVE
+#endif
 #define APP_BTDEV                        /* Bluetooth MIDI devices (lib/btdev.h) */
 #define APP_BLE_AT_BOOT (!aftab_ble_off())   /* Bluetooth at power-on: as it was left in Settings */
 int aftab_ble_off(void);
