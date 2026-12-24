@@ -1118,6 +1118,7 @@ static void ble_set(int on)                            /* Bluetooth on or off, a
     message = on ? "BLUETOOTH ON" : "BLUETOOTH OFF"; redraw = 1;
 }
 
+void app_redraw(void) { redraw = 1; }
 void app_say(const char *a, const char *b) { (void)b; message = a; redraw = 1; }
 
 static void num(int v, char *t)

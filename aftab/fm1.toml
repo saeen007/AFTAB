@@ -21,3 +21,5 @@ ble_central = true             # and connects to Bluetooth MIDI devices (one lin
 cpu2 = true
 cpu2_fallback = true
 cpu2_stack = 4096
+
+mirror = true                  # the screen and panel mirrored over USB (AFTAB Studio); off until a viewer asks

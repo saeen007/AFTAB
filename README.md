@@ -11,7 +11,7 @@ sequencer, arpeggiator, FX, live mutes and FX on the lanes page, 16 song slots, 
 
 ## Project page
 Live emulator, screenshots and manual: https://saeen007.github.io/AFTAB/ (docs in `docs/`, manual in `docs/MANUAL.md`).
-AFTAB Studio, to record your FM-1 as WAV or MP3: https://saeen007.github.io/AFTAB/studio/
+AFTAB Studio, to see your FM-1 live and record video, WAV or MP3: https://saeen007.github.io/AFTAB/studio/
 To enable it: Settings -> Pages -> Deploy from a branch -> `main` / `/docs`.
 
 ## What's new
