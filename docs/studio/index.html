@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AFTAB Studio</title>
+<meta name="description" content="Record your FM-1 running AFTAB as WAV or MP3, straight from the USB audio, in the browser.">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<style>
+:root { --ground: #faf4e8; --ink: #48392f; --muted: #6e5c4b; --rule: #e6dccb; --accent: #b84a1e; --teal: #1b776e; --card: #fffaf1;
+        --bad: #a3271b; --focus: #1f6fd1; color-scheme: light; }
+@media (prefers-color-scheme: dark) {
+  :root { --ground: #1c1814; --ink: #f2e8d8; --muted: #b3a28e; --rule: #3a322a; --accent: #f28a5a; --teal: #4cc3b6; --card: #26201b; --bad: #ff8a73; --focus: #79adff; color-scheme: dark; }
+}
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+body { background: var(--ground); color: var(--ink); margin: 0; padding: 28px 16px 48px; font: 400 16px/1.55 "Barlow", "Helvetica Neue", Arial, sans-serif; }
+main, header { max-width: 760px; margin: 0 auto; }
+header { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem 1.2rem; margin-bottom: 1rem; }
+h1 { font: 700 2rem/1.1 "Barlow Semi Condensed", "Barlow", sans-serif; margin: 0; }
+h2 { font: 600 1.15rem/1.2 "Barlow Semi Condensed", "Barlow", sans-serif; margin: 0 0 .6rem; }
+header p { margin: 0; color: var(--muted); }
+header nav { margin-left: auto; }
+a { color: var(--accent); }
+section { background: var(--card); border: 1px solid var(--rule); border-radius: 12px; padding: 16px 18px; margin-bottom: 14px; }
+label { display: block; font-size: .9rem; color: var(--muted); margin-bottom: 2px; }
+select, button { font: inherit; color: var(--ink); background: var(--ground); border: 1px solid var(--rule); border-radius: 8px; padding: 7px 12px; min-height: 40px; }
+button { cursor: pointer; }
+button.primary { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
+:root button.primary { color: #fff; }
+button:disabled { opacity: .45; cursor: default; }
+.row { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+.row > div { min-width: 0; }
+#meter { height: 14px; background: var(--rule); border-radius: 7px; overflow: hidden; margin-top: 10px; position: relative; }
+#meter i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--teal); }
+#meter.hot i { background: var(--bad); }
+#info { color: var(--muted); font-size: .9rem; margin-top: 6px; min-height: 1.4em; }
+#timer { font: 600 1.6rem/1 "Barlow Semi Condensed", sans-serif; font-variant-numeric: tabular-nums; min-width: 6ch; }
+.rec #timer { color: var(--bad); }
+#takes { list-style: none; margin: 0; padding: 0; }
+#takes li { border-top: 1px solid var(--rule); padding: 10px 0; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+#takes li:first-child { border-top: 0; }
+#takes .nm { flex: 1 1 200px; font-weight: 600; }
+#takes .nm small { display: block; color: var(--muted); font-weight: 400; }
+#err { color: var(--bad); margin: 8px 0 0; }
+.note { color: var(--muted); font-size: .92rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1>AFTAB Studio</h1>
+  <p>Record your FM-1 as WAV or MP3.</p>
+  <nav><a href="../index.html">AFTAB</a> &middot; <a href="../emu/index.html">Emulator</a></nav>
+</header>
+<main>
+<section id="src">
+  <h2>1. The FM-1</h2>
+  <p class="note">Plug the FM-1 in with USB. Your computer sees it as an audio input. The browser asks for the microphone only because that is how it exposes audio inputs; nothing is sent anywhere.</p>
+  <div class="row">
+    <div><label for="dev">Audio input</label><select id="dev"><option value="">(press Connect)</option></select></div>
+    <div><label for="chs">Channels</label><select id="chs"><option value="2">2 (the main mix)</option><option value="4">4 (the lanes, if the FM-1 is set to send them)</option></select></div>
+    <div><button id="connect" class="primary">Connect</button></div>
+  </div>
+  <div id="meter" aria-label="Level"><i></i></div>
+  <div id="info" role="status"></div>
+  <p id="err" role="alert" hidden></p>
+</section>
+
+<section id="recsec">
+  <h2>2. Record</h2>
+  <div class="row">
+    <div id="timer">0:00</div>
+    <div><button id="rec" class="primary" disabled>Record</button> <button id="stop" disabled>Stop</button></div>
+  </div>
+  <p class="note">Take your time: nothing is cut off at the start. Long takes use memory (about 21 MB a minute for stereo), so a 15 minute take is fine and an hour is not.</p>
+</section>
+
+<section>
+  <h2>3. Takes</h2>
+  <p class="note" id="empty">No takes yet.</p>
+  <ul id="takes"></ul>
+  <p class="note">MP3 needs two channels, so a 4-channel take is saved as a 4-channel WAV, or as MP3 of channels 1 and 2.</p>
+</section>
+
+<p class="note">Coming next: the screen of your FM-1 mirrored here, and video capture of the screen with the sound.</p>
+</main>
+
+<script src="lame.min.js"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const devSel = $("dev"), chsSel = $("chs"), info = $("info"), errEl = $("err"), meter = $("meter");
+let ctx = null, stream = null, node = null, recording = false, chunks = [], nch = 2, frames = 0, takeN = 0, t0 = 0;
+
+function fail(m) { errEl.textContent = m; errEl.hidden = !m; }
+function fmt(s) { s = Math.floor(s); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
+
+const WORKLET = `
+class Cap extends AudioWorkletProcessor {
+  constructor() { super(); this.on = false; this.buf = []; this.n = 0; this.pk = 0; this.last = 0;
+    this.port.onmessage = e => { this.on = e.data; if (!this.on) this.flush(); }; }
+  flush() { if (this.n) { this.port.postMessage({ pcm: this.buf, n: this.n }, this.buf.map(b => b.buffer)); this.buf = []; this.n = 0; } }
+  process(inputs) {
+    const i = inputs[0];
+    if (!i || !i.length) return true;
+    const L = i[0].length;
+    for (const c of i) for (let k = 0; k < L; k++) { const a = Math.abs(c[k]); if (a > this.pk) this.pk = a; }
+    if (this.on) {
+      if (!this.n) this.buf = i.map(() => new Float32Array(4096));
+      for (let c = 0; c < i.length; c++) this.buf[c].set(i[c], this.n);
+      this.n += L;
+      if (this.n >= 4096) { this.port.postMessage({ pcm: this.buf, n: this.n }, this.buf.map(b => b.buffer)); this.buf = []; this.n = 0; }
+    }
+    if (currentTime - this.last > 0.05) { this.port.postMessage({ peak: this.pk }); this.pk = 0; this.last = currentTime; }
+    return true;
+  }
+}
+registerProcessor("cap", Cap);`;
+
+async function listDevices(pick) {
+  const all = await navigator.mediaDevices.enumerateDevices();
+  const ins = all.filter(d => d.kind === "audioinput");
+  devSel.innerHTML = "";
+  let guess = "";
+  for (const d of ins) {
+    const o = document.createElement("option");
+    o.value = d.deviceId; o.textContent = d.label || "Audio input";
+    devSel.appendChild(o);
+    if (!guess && /fm-?1|m-?vave|aftab/i.test(d.label)) guess = d.deviceId;
+  }
+  devSel.value = pick || guess || (ins[0] && ins[0].deviceId) || "";
+  return !!guess;
+}
+
+async function connect() {
+  fail("");
+  if (!navigator.mediaDevices || !window.AudioWorklet) { fail("This browser can't record audio inputs. Use Chrome or Edge."); return; }
+  stopStream();
+  try {
+    // first press: ask permission, so the device names appear
+    if (!devSel.value) { const t = await navigator.mediaDevices.getUserMedia({ audio: true }); t.getTracks().forEach(x => x.stop()); const found = await listDevices(); if (!found) info.textContent = "The FM-1 isn't in the list by name; pick it, then press Connect again."; if (!found && devSel.options.length > 1) return; }
+    const want = +chsSel.value;
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: devSel.value }, channelCount: { ideal: want }, echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    const st = stream.getAudioTracks()[0].getSettings();
+    nch = st.channelCount || want;
+    ctx = new AudioContext({ latencyHint: "interactive", sampleRate: st.sampleRate || 44100 });
+    await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: "application/javascript" })));
+    const src = ctx.createMediaStreamSource(stream);
+    node = new AudioWorkletNode(ctx, "cap", { numberOfInputs: 1, numberOfOutputs: 0, channelCount: nch, channelCountMode: "explicit", channelInterpretation: "discrete" });
+    node.port.onmessage = onMsg;
+    src.connect(node);
+    info.textContent = "Connected: " + (devSel.selectedOptions[0].textContent) + ", " + nch + " channel" + (nch > 1 ? "s" : "") + ", " + ctx.sampleRate + " Hz. Play something: the bar should move.";
+    $("rec").disabled = false; $("connect").textContent = "Reconnect";
+    await listDevices(devSel.value);
+  } catch (e) {
+    fail(e.name === "NotAllowedError" ? "The browser didn't get permission to use the audio input. Allow it for this page." : "Could not open that input: " + e.message);
+  }
+}
+
+function stopStream() {
+  if (recording) stopRec();
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  if (ctx) ctx.close();
+  stream = ctx = node = null; $("rec").disabled = true;
+}
+
+let hot = 0;
+function onMsg(e) {
+  const d = e.data;
+  if (d.peak !== undefined) {
+    const db = d.peak > 0 ? 20 * Math.log10(d.peak) : -90;
+    meter.firstElementChild.style.width = Math.max(0, Math.min(100, (db + 60) / 60 * 100)) + "%";
+    if (d.peak >= 0.995) hot = performance.now();
+    meter.classList.toggle("hot", performance.now() - hot < 1500);
+    if (recording) $("timer").textContent = fmt(frames / ctx.sampleRate);
+  } else if (d.pcm && recording) {
+    const n = d.n || d.pcm[0].length;
+    chunks.push(d.pcm.map(b => b.subarray(0, n)));
+    frames += n;
+  }
+}
+
+function startRec() {
+  chunks = []; frames = 0; recording = true; t0 = Date.now();
+  node.port.postMessage(true);
+  document.body.classList.add("rec");
+  $("rec").disabled = true; $("stop").disabled = false; $("connect").disabled = true;
+}
+function stopRec() {
+  if (!recording) return;
+  node.port.postMessage(false);
+  recording = false;
+  // the worklet sends its last block on the next message; take it before saving
+  setTimeout(() => { addTake(); }, 120);
+  document.body.classList.remove("rec");
+  $("rec").disabled = false; $("stop").disabled = true; $("connect").disabled = false;
+}
+
+function channelsOf(take) {
+  const out = [];
+  for (let c = 0; c < take.nch; c++) {
+    const a = new Float32Array(take.frames); let o = 0;
+    for (const ch of take.chunks) { a.set(ch[c], o); o += ch[c].length; }
+    out.push(a);
+  }
+  return out;
+}
+
+function wavBlob(take, bits) {
+  const ch = channelsOf(take), n = take.frames, nc = ch.length, bps = bits / 8;
+  const buf = new ArrayBuffer(44 + n * nc * bps), v = new DataView(buf);
+  const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, "RIFF"); v.setUint32(4, 36 + n * nc * bps, true); w(8, "WAVE"); w(12, "fmt ");
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, nc, true); v.setUint32(24, take.rate, true);
+  v.setUint32(28, take.rate * nc * bps, true); v.setUint16(32, nc * bps, true); v.setUint16(34, bits, true);
+  w(36, "data"); v.setUint32(40, n * nc * bps, true);
+  let o = 44;
+  for (let i = 0; i < n; i++) for (let c = 0; c < nc; c++) {
+    const x = Math.max(-1, Math.min(1, ch[c][i]));
+    if (bits === 16) { v.setInt16(o, Math.round(x < 0 ? x * 32768 : x * 32767), true); o += 2; }
+    else { const s = Math.round(x < 0 ? x * 8388608 : x * 8388607); v.setUint8(o, s & 255); v.setUint8(o + 1, (s >> 8) & 255); v.setUint8(o + 2, (s >> 16) & 255); o += 3; }
+  }
+  return new Blob([buf], { type: "audio/wav" });
+}
+
+async function mp3Blob(take, kbps, prog) {
+  const ch = channelsOf(take).slice(0, 2), n = take.frames;
+  const enc = new lamejs.Mp3Encoder(ch.length, take.rate, kbps), parts = [], B = 1152 * 8;
+  const to16 = (a, s, e) => { const o = new Int16Array(e - s); for (let i = s; i < e; i++) { const x = Math.max(-1, Math.min(1, a[i])); o[i - s] = x < 0 ? x * 32768 : x * 32767; } return o; };
+  for (let s = 0; s < n; s += B) {
+    const e = Math.min(n, s + B);
+    const r = ch.length === 2 ? enc.encodeBuffer(to16(ch[0], s, e), to16(ch[1], s, e)) : enc.encodeBuffer(to16(ch[0], s, e));
+    if (r.length) parts.push(r);
+    if ((s / B) % 40 === 0) { prog(s / n); await new Promise(r => setTimeout(r)); }
+  }
+  const f = enc.flush(); if (f.length) parts.push(f);
+  return new Blob(parts, { type: "audio/mpeg" });
+}
+
+function save(blob, name) {
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 20000);
+}
+
+function addTake() {
+  if (!frames) return;
+  const take = { chunks, frames, nch, rate: ctx.sampleRate, name: "AFTAB take " + (++takeN) };
+  chunks = [];
+  $("empty").hidden = true;
+  const li = document.createElement("li");
+  li.innerHTML = '<div class="nm"></div>';
+  li.firstChild.textContent = take.name;
+  const sm = document.createElement("small"); sm.textContent = fmt(take.frames / take.rate) + ", " + take.nch + " ch, " + take.rate + " Hz";
+  li.firstChild.appendChild(sm);
+  const mk = (t, f) => { const b = document.createElement("button"); b.textContent = t; b.onclick = f; li.appendChild(b); return b; };
+  mk("WAV 16-bit", () => save(wavBlob(take, 16), take.name + ".wav"));
+  mk("WAV 24-bit", () => save(wavBlob(take, 24), take.name + ".wav"));
+  const sel = document.createElement("select"); sel.setAttribute("aria-label", "MP3 quality");
+  for (const k of [128, 192, 256, 320]) sel.add(new Option(k + " kbps", k, k === 192, k === 192));
+  const mb = mk("MP3", async () => {
+    mb.disabled = true; const t = mb.textContent;
+    try { save(await mp3Blob(take, +sel.value, p => { mb.textContent = Math.round(p * 100) + "%"; }), take.name + ".mp3"); } finally { mb.textContent = t; mb.disabled = false; }
+  });
+  li.appendChild(sel);
+  mk("Delete", () => { li.remove(); take.chunks = null; if (!$("takes").children.length) $("empty").hidden = false; });
+  $("takes").prepend(li);
+}
+
+$("connect").onclick = connect;
+$("rec").onclick = startRec;
+$("stop").onclick = stopRec;
+devSel.onchange = () => { if (stream) connect(); };
+window.addEventListener("beforeunload", e => { if ($("takes").children.length || recording) { e.preventDefault(); e.returnValue = ""; } });
+if (navigator.mediaDevices) navigator.mediaDevices.addEventListener("devicechange", () => { if (stream) listDevices(devSel.value); });
+</script>
+</body>
+</html>

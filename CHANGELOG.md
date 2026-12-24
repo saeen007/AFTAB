@@ -5,6 +5,7 @@ Work in progress is listed under **Unreleased** until a version is cut.
 
 ## Unreleased
 
+- AFTAB Studio (`docs/studio/`, https://saeen007.github.io/AFTAB/studio/): a web page that records your FM-1's USB audio as WAV (16 or 24 bit) or MP3, with a level meter and several takes. It needs no firmware change. Chrome or Edge.
 - Five new drum kits (eight in all): JUNGLE (for drum and bass), 606, TRAP, LO-FI and ELECTRO. The kit name no longer runs into the drum name on the drum page.
 - BREAK on the SEQ page (drum lane): writes a ready drum pattern, AMEN, DNB 2-STEP, HOUSE, BOOM BAP or TRAP, with a pop-up of its name.
 - The new kits keep their DECAY, TONE, LEVEL and FX settings in the config; the older three stay in the sound bank as before.
