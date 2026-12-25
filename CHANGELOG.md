@@ -4,6 +4,8 @@ Versions follow `MAJOR.MINOR.PATCH`. Each release is a git tag and a GitHub Rele
 Work in progress is listed under **Unreleased** until a version is cut.
 
 ## Unreleased
+- BASS: no factory sound starts with the FEEL octave pattern on (ROLLING and ROLLSUB had it).
+- FX on lanes B, C and D: only the effects that lane has (reverb, delay, EQ); chorus and distortion are the synth lane's and no longer show there. The reverb's second page (LOW CUT, HI CUT, DAMP; the room is shared) now shows on every lane.
 - GLO: the factory-sounds restore page is gone; the fourth page is now ABOUT, with the AFTAB version and the battery percentage (approximate).
 - FX: SELECT walks through every effect's pages (reverb, delay, chorus, distortion, EQ). The dots now show the effect, and "1/2" the page within it.
 - SEQ: SWING / LENGTH / METRO / RANDOM share one page (FLAG and SECTION knobs removed; drums have BREAK in place of METRO, the SEQ + PLAY shortcut stays). One page fewer: the song is page 3.

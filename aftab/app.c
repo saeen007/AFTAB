@@ -1985,7 +1985,7 @@ static char name_at(const char *s, int i) { for (int j = 0; j <= i; j++) if (!s[
 static uint8_t eq3_dummy;                              /* the EQ page of lanes B, C and D has no type to pick */
 static int eq3_ix(void) { return arow == 3 ? 0 : arow == 1 ? 1 : 2; }
 static int eq_dirty;                                   /* an EQ was turned: kept once the page is left */
-static int page_ngrp(void) { return page == PG_SONG ? 2 : page == PG_BASS ? (grp < 3 ? 3 : 1) : page == PG_DRN ? DN_NPG : page == PG_FM ? 10 : page == PG_OSC ? 1 : page == PG_ENV ? 2 : page == PG_LFO ? 2 : page == PG_DRM ? NDRUM : page == PG_SEQ ? 4 : page == PG_ARP ? 3 : page == PG_GLO ? 4 : page == PG_REV || page == PG_CHO || page == PG_DIS || page == PG_EQ ? (arow ? 1 : 2) : 1; }
+static int page_ngrp(void) { return page == PG_SONG ? 2 : page == PG_BASS ? (grp < 3 ? 3 : 1) : page == PG_DRN ? DN_NPG : page == PG_FM ? 10 : page == PG_OSC ? 1 : page == PG_ENV ? 2 : page == PG_LFO ? 2 : page == PG_DRM ? NDRUM : page == PG_SEQ ? 4 : page == PG_ARP ? 3 : page == PG_GLO ? 4 : page == PG_REV ? 2 : page == PG_CHO || page == PG_DIS || page == PG_EQ ? (arow ? 1 : 2) : 1; }
 static int page_ntype(void) { return page == PG_FM ? 8 : page == PG_ARP ? ARP_N : page == PG_REV ? 3 : page == PG_DLY ? 4 : page == PG_CHO ? 2 : page == PG_DIS ? 5 : page == PG_EQ ? (arow ? 1 : 2) : page == PG_FILT ? FT_N : page == PG_DRM ? NKIT : 1; }
 /* the send the REV and DLY pages edit: the lane being edited's own (the synth, the FM, the drums) */
 static uint8_t *rev_send(void) { return IS_DR ? &dn_p[DN_RV] : arow == 2 ? &drm.lvl[1] : IS_FM ? &fmp.rv : IS_BASS ? &bp.rv : &rowset[srow].rv[4]; }
@@ -2008,7 +2008,8 @@ static void fx_strip(const char *title, const char *type)
     else if (page == PG_REV || page == PG_DLY) cv_text(150, 6, &FONT_XS, "SHARED", C_GRAY);   /* one room and one echo; each engine sends */
     if (page == PG_REV || page == PG_DLY || page == PG_CHO || page == PG_DIS || page == PG_EQ) {   /* FX: a dot each effect, and "1/2" for the page within it */
         const int e = page == PG_REV ? 0 : page == PG_DLY ? 1 : page == PG_CHO ? 2 : page == PG_DIS ? 3 : 4;
-        for (int i = 0; i < 5; i++) cv_rect(238 - 8 * (5 - i), 4, 5, 5, e == i ? C_HI : C_DIM);
+        { const int ne = arow ? 3 : 5, ce = arow && e == 4 ? 2 : e;      /* the lanes B, C and D: reverb, delay, EQ */
+          for (int i = 0; i < ne; i++) cv_rect(238 - 8 * (ne - i), 4, 5, 5, ce == i ? C_HI : C_DIM); }
         if (page_ngrp() > 1) { char p[4] = {(char)('1' + grp), '/', (char)('0' + page_ngrp()), 0}; cv_text(214, 10, &FONT_XS, p, C_GRAY); }
     } else grp_dots();
     cv_blit(0, 0);
@@ -3968,7 +3969,7 @@ static void input(void)
         home_pend = 0;
     }
     if (down & (1u << B_FX))                            /* FX: reverb, delay, chorus, distortion, EQ, round again */
-        page = page == PG_REV ? PG_DLY : page == PG_DLY ? PG_CHO : page == PG_CHO ? PG_DIS : page == PG_DIS ? PG_EQ : PG_REV;
+        page = page == PG_REV ? PG_DLY : page == PG_DLY ? (arow ? PG_EQ : PG_CHO) : page == PG_CHO ? PG_DIS : page == PG_DIS ? PG_EQ : PG_REV;   /* chorus and distortion belong to the synth lane only */
     if (down & (1u << B_ARP)) { page = page == PG_ARP ? PG_ROWS : PG_ARP; if (arow != 0 && !(arow == 1 && lane_c_fm)) set_arow(srow); redraw = 1; }
     if (down & (1u << B_SEQ)) seq_pend = 1;
     if (seq_pend && (btn & (1u << B_SEQ)) && (down & (1u << B_REC))) {      /* SEQ held + REC: step recording on or off */
@@ -4091,7 +4092,7 @@ static void input(void)
         else if (ds && (page == PG_REV || page == PG_DLY || page == PG_CHO || page == PG_DIS || page == PG_EQ)) {   /* FX: SELECT walks every effect's pages in turn */
             static const uint8_t FXP[5] = {PG_REV, PG_DLY, PG_CHO, PG_DIS, PG_EQ};
             int i = 0, pos = 0, tot = 0, n[5];
-            for (int e = 0; e < 5; e++) { n[e] = FXP[e] == PG_DLY ? 1 : arow ? 1 : 2; if (FXP[e] == page) { i = e; pos = tot + (grp < n[e] ? grp : 0); } tot += n[e]; }
+            for (int e = 0; e < 5; e++) { n[e] = FXP[e] == PG_DLY ? 1 : FXP[e] == PG_REV ? 2 : arow ? ((FXP[e] == PG_CHO || FXP[e] == PG_DIS) ? 0 : 1) : 2; if (FXP[e] == page) { i = e; pos = tot + (grp < n[e] ? grp : 0); } tot += n[e]; }
             pos += ds > 0 ? 1 : -1; pos = pos < 0 ? 0 : pos >= tot ? tot - 1 : pos;
             for (int e = 0; e < 5; e++) { if (pos < n[e]) { page = FXP[e]; grp = pos; break; } pos -= n[e]; }
             (void)i; shown = page; focus = -1; changed_pre = 1; redraw = 1;
