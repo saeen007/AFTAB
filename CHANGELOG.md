@@ -8,7 +8,7 @@ Work in progress is listed under **Unreleased** until a version is cut.
 - FM lane: SELECT stays inside the set you opened: EDIT's pages (global, the operators' tones, filter) or ENV's four envelopes. ENV from another page now opens OP1 ENV, not GLOBAL.
 - Drum lane: the ENV and LFO keys do nothing there (they showed lane A's pages).
 - FX on lanes B, C and D: only the effects that lane has (reverb, delay, EQ); chorus and distortion are the synth lane's and no longer show there. The reverb's second page (LOW CUT, HI CUT, DAMP; the room is shared) now shows on every lane.
-- GLO: the factory-sounds restore page is gone; the fourth page is now ABOUT, with the AFTAB version and the battery percentage (approximate).
+- GLO: the fourth page is now ABOUT, with the AFTAB version and the battery percentage (approximate). RESTORE (four turns right) puts the factory synth sounds back, but only in slots that still hold that sound or an untouched INIT; sounds you saved under your own name stay. It no longer overwrites bank 1 wholesale.
 - FX: SELECT walks through every effect's pages (reverb, delay, chorus, distortion, EQ). The dots now show the effect, and "1/2" the page within it.
 - SEQ: SWING / LENGTH / METRO / RANDOM share one page (FLAG and SECTION knobs removed; drums have BREAK in place of METRO, the SEQ + PLAY shortcut stays). One page fewer: the song is page 3.
 

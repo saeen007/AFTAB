@@ -616,6 +616,7 @@ static void preset_init(Preset *p)
 }
 
 #include "factory.h"
+static char f_nm(const char *nm, int c) { int l = 0; while (l < 16 && nm[l]) l++; return c < l ? nm[c] : ' '; }
 static void fact_apply(Preset *p, const Fact *f)      /* a built-in sound (factory.h) as a preset */
 {
     Set *s = &p->s;
@@ -641,6 +642,20 @@ static void factory_fill(int b)                        /* bank 0: INIT first, th
     for (int i = 0; i < NFACT && i + 1 < PER; i++) fact_apply(&banks[b].p[i + 1], &FACT[i]);
 }
 
+static int factory_restore(void)                       /* the built-in sounds back in bank 1: only slots still holding that sound, edited or not, or an untouched INIT; sounds you saved stay */
+{
+    int n = 0;
+    for (int i = 0; i < NFACT && i + 1 < PER; i++) {
+        Preset *p = &banks[0].p[i + 1], init, fac;
+        int same = 1;
+        for (int c = 0; c < 16; c++) { const char fc = f_nm(FACT[i].name, c); if (p->name[c] != fc) same = 0; }
+        preset_init(&init);
+        if (!same && memcmp(p, &init, sizeof init) != 0) continue;      /* a sound of yours */
+        fact_apply(&fac, &FACT[i]);
+        if (memcmp(p, &fac, sizeof fac) != 0) { *p = fac; n++; }
+    }
+    return n;
+}
 static int bank_ok(const Bank *b)
 {
     if (b->magic != MAGIC || b->cur >= NPRE || b->cur1 >= NPRE || b->kit >= NKIT || b->lvl[0] > 100 || b->lvl[1] > 100 || b->lvl[2] > 100) return 0;
@@ -1344,6 +1359,7 @@ static int sq_grp_mem;                                  /* the SEQ page's group 
 static uint32_t shown = 99;                             /* the page drawn last */
 #define DN_NPG 5                                        /* the drone's pages: SOUND, STRINGS, FILTER, SPACE, MORPH */
 static int page_ngrp(void);
+static int fact_clicks;                                         /* about page: restore, turns right in a row */
 static int grp_lit(void);
 static int fm_env_grp(void) { return grp >= 2 && grp <= 8 && (grp & 1) == 0; }   /* FM: the operators' envelope pages (ENV key); the others are EDIT's */
 static int fm_pos(void) { return fm_env_grp() ? grp / 2 - 1 : grp == 0 ? 0 : (grp + 1) / 2; }
@@ -3393,7 +3409,12 @@ static void draw_page(void)
                 cv_text(120, 74, &FONT_B, b, pc < 20 ? RGB(255, 70, 50) : C_HI);
                 cv_text(170, 78, &FONT_XS, chg == 2 ? "CHARGING" : chg == 1 || bar == 4 ? "USB" : "", C_GRAY);
             }
+            cv_text(10, 94, &FONT_XS, "RESTORE PUTS THE FACTORY SYNTH SOUNDS", C_GRAY);
+            cv_text(10, 105, &FONT_XS, "BACK; SOUNDS YOU SAVED STAY", C_GRAY);
             cv_blit(0, 26);
+            cells_begin();
+            pick_cell(0, "RESTORE", fact_clicks, 4, fact_clicks ? "KEEP GOING" : "TURN >");
+            cells_end();
             break;
         }
         if (grp == 2) {                                 /* the third page: what the engine is costing */
@@ -3788,7 +3809,18 @@ static void turn(int k, int d)
             }
             break;
         }
-        if (grp == 3) break;                            /* about: nothing to turn */
+        if (grp == 3) {                                 /* about: the factory sounds back, four turns right */
+            if (k == 0) {
+                if (d < 0) fact_clicks = 0;
+                else if (++fact_clicks >= 4) {
+                    fact_clicks = 0;
+                    const int n = factory_restore();
+                    if (n) { bank_full |= 1u; say(bank_keep(0, 0) ? "FACTORY SOUNDS BACK" : "SAVE FAILED"); load_slot(ACUR); }
+                    else say("NOTHING TO RESTORE");
+                }
+            }
+            break;
+        }
         if (grp == 2) { cpu_pk = 0; xr0 = plat_xruns(); break; }      /* any dial: start the peak and the xruns again */
         if (k == 0 && IS_BASS) { }                      /* the bass is always mono */
         else if (k == 0) {
