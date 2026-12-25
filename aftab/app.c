@@ -800,6 +800,11 @@ void app_init(void)
         }
         if (!got || !bank_ok(&banks[b])) bank_defaults(b);
     }
+    for (int i = 0; i < NFACTOLD; i++) {                 /* the bass sounds that were on lane A (the bass lane has its own now): swapped for the new sounds where still untouched */
+        Preset *q = i < 8 ? &banks[0].p[i + 1] : &banks[1].p[i - 8], was;
+        fact_apply(&was, &FACTOLD[i]);
+        if (memcmp(q, &was, sizeof was) == 0) fact_apply(q, i < 8 ? &FACT[i] : &FACT2[i - 8]);
+    }
     for (int i = 0; i < NFACT2; i++) {                   /* the minimal sounds: bank 2, in slots still untouched (an edited and saved slot is left alone) */
         Preset *q = &banks[1].p[i];
         if (q->name[0] == 'I' && q->name[1] == 'N' && q->name[2] == 'I' && q->name[3] == 'T' && q->name[4] == ' ' && q->tag == NTAG - 1) fact_apply(q, &FACT2[i]);

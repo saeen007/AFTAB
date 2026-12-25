@@ -4,6 +4,7 @@ Versions follow `MAJOR.MINOR.PATCH`. Each release is a git tag and a GitHub Rele
 Work in progress is listed under **Unreleased** until a version is cut.
 
 ## Unreleased
+- Lane A: the factory bass sounds are replaced (the bass lane has its own): dreamwave pads (DREAMWAVE, NEON PAD, SUNSET PAD, TAPE PAD), house leads (HOUSE LEAD, SAW HOOK, PLUCK LEAD), techno (TECHNO STAB, HYPNO LEAD) and drum and bass / jungle (JUNGLE STAB, NEURO LEAD, LIQUID PAD). A slot you edited or saved over keeps your sound; a slot still holding an old bass sound gets the new one.
 - Drone lane: its HOME + key is a plain mute now (lane C shows unmuted at power-up, with the drone off). It no longer starts and stops the drone; a key, PLAY or the DRONE switch does.
 - Stutter (live FX) loops the last eighth note, in time with the tempo, instead of a 32nd that buzzed like many tiny sounds. Under 120 BPM it uses a sixteenth (the buffer holds 250 ms).
 - FM: a new factory library of 32 sounds for chords: 16 stabs and 16 held chord sounds, replacing the old ones. A slot you edited or saved over keeps your sound.
