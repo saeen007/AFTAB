@@ -3526,11 +3526,7 @@ static void draw_page(void)
         break;
     }
     case PG_ROWS: {
-        if (btn_held_home || pf_on) {
-            const char *nm = "HOME: F G A B MUTE";
-            for (int f = NPFX - 1; f >= 0; f--) if (pf_on & (1u << f)) nm = HFXN[f];
-            strip(nm);
-        } else lanes_title();
+        lanes_title();                                  /* (the tempo bar stays while HOME is held: the key map shows what is on) */
         if (btn_held_home && home_map) { gfx_home_map(); draw_dials(); break; }
         if (btn_held_home) { gfx_rows(); draw_dials(); break; }      /* HOME held: the key map in place of the lanes, and the four knobs are the selected lane's own (its HOME dials) */
         gfx_rows();

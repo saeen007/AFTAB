@@ -5,6 +5,7 @@ Work in progress is listed under **Unreleased** until a version is cut.
 
 ## Unreleased
 
+- The tempo bar (LANES, BPM, play position) stays on screen while HOME is held.
 - Text fits its boxes: the song list rows, the FM / DRONE switch on the lanes page, and the OFF / SOUNDING label of a drone lane no longer hang below their highlight.
 
 ## 1.7.7 - 2026-12-25
