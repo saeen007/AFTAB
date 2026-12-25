@@ -3,8 +3,9 @@
 Versions follow `MAJOR.MINOR.PATCH`. Each release is a git tag and a GitHub Release with `aftab.fwsc`.
 Work in progress is listed under **Unreleased** until a version is cut.
 
-## 1.8.1 - 2026-12-25
-- Fixes a crash at power-up in 1.8.0. The About page no longer reads the chip's battery registers (it shows the battery in quarters instead of a percentage), and the first start no longer writes the FM library to flash.
+## 1.8.1 - 2026-12-26
+- Fixes the start-up hang of 1.8.0 (the FM-1 went to safe mode). It only happened with the drone-lane mute change on top of the other changes (cause not found), so that change is taken out: HOME + the lane C key starts and stops the drone as it did in 1.7.7. Everything else of 1.8.0 stays.
+- The About page shows the battery in quarters (75 TO 100%, USB POWER when plugged in) instead of a percentage, and the first start no longer writes the FM library to flash.
 
 ## 1.8.0 - 2026-12-25
 - Lane A: the factory bass sounds are replaced (the bass lane has its own): dreamwave pads (DREAMWAVE, NEON PAD, SUNSET PAD, TAPE PAD), house leads (HOUSE LEAD, SAW HOOK, PLUCK LEAD), techno (TECHNO STAB, HYPNO LEAD) and drum and bass / jungle (JUNGLE STAB, NEURO LEAD, LIQUID PAD). A slot you edited or saved over keeps your sound; a slot still holding an old bass sound gets the new one.
