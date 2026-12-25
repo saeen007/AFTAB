@@ -1,5 +1,5 @@
 #pragma once
-#define AFTAB_VERSION "1.8.0c3"                 /* release.sh sets it */
+#define AFTAB_VERSION "1.8.0c5"                 /* release.sh sets it */
 #include <stdint.h>
 #include "plat.h"
 #define APP_NAME "AFTAB"

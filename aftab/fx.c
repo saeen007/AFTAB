@@ -436,7 +436,7 @@ void fx_space(const float *dbus, const float *rbus, float *ol, float *or_, int n
 #define PF_RS 64u                                       /* riser: a high-pass and a noise sweep climbing over two bars while the key is held; let go and it drops */
 #define PF_LF 128u                                      /* lo-fi: the mix crushed to a low sample rate and few bits */
 #define PF_NR 256u                                      /* note repeat: the last notes and drums played again every half step (the sequencer does it) */
-#define PF_ST 512u                                      /* stutter: the last 32nd of the mix looped */
+#define PF_ST 512u                                      /* stutter: the last eighth note (or the longest note value that fits 250 ms) of the mix looped */
 #define PF_TS 1024u                                     /* tape stop: the mix slows to a halt, half a second */
 static volatile uint32_t pf_on;                         /* the effects held right now (the screen sets it, the audio reads it) */
 static float pf_lhz = 20000.0f, pf_hhz = 20.0f;         /* the two cutoffs, gliding */
@@ -521,7 +521,7 @@ static void pf_fx2(float *l, float *r, int n, float ph, float dph)
 }
 
 /* stutter and tape stop share one half-rate mono ring of the finished mix (in the spare RAM, outside the budget): it records all the time; the stutter
- * freezes it and loops the last 32nd, the tape stop keeps recording and reads it back slower and slower. Both play mono while they are on. */
+ * freezes it and loops the last eighth note, the tape stop keeps recording and reads it back slower and slower. Both play mono while they are on. */
 #define PF_RN 6400
 static int16_t pf_ring[PF_RN] PLAT_SPARE;
 static int pf_rw, pf_rodd, pf_mode;                     /* the write place, which half of a pair, 0 none / 1 stutter / 2 tape stop */
@@ -539,8 +539,10 @@ static void pf_tape(float *l, float *r, int n, float dph)
     const uint32_t on = pf_on;
     if (pf_mode == 0) {
         if (on & PF_ST) {
-            pf_mode = 1; int sl = (int)(1.0f / (dph * 16.0f));
-            pf_sl = sl < 128 ? 128 : sl > 6000 ? 6000 : sl; pf_ss = (pf_rw - pf_sl + PF_RN) % PF_RN; pf_rp = 0.0f;
+            pf_mode = 1;
+            int sl = (int)(1.0f / (dph * 4.0f));                        /* an eighth note; the ring holds 250 ms, so at under 120 BPM a sixteenth, and so on: always a whole note value, in time */
+            while (sl > 6000 && sl > 200) sl /= 2;
+            pf_sl = sl < 128 ? 128 : sl; pf_ss = (pf_rw - pf_sl + PF_RN) % PF_RN; pf_rp = 0.0f;
         } else if (on & PF_TS) { pf_mode = 2; pf_tp = (float)pf_rw; pf_tt = 0.0f; }
     }
     const int live = pf_mode == 1 ? (on & PF_ST) != 0 : pf_mode == 2 ? (on & PF_TS) != 0 : 0;
