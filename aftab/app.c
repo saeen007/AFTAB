@@ -491,12 +491,16 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     {   const float dsd = (float)drm.ds / 100.0f, dsr = (float)drm.lvl[1] / 100.0f;             /* the drums' sends: to the delay, to the reverb */
         for (uint32_t i = 0; i < n; i++) { dryl[i] += byp[i]; dryr[i] += byp[i]; dbus[i] += tmp[i] * dsd; rbus[i] += tmp[i] * dsr; } }
     if (!lane_c_fm && dn_active()) {                    /* the drone: its level and sends */
+        static float dmg = 1.0f;                        /* the mute, eased */
+        const float dmt = sq_mute[1] ? 0.0f : 1.0f, dm0 = dmg;
+        dmg += (dmt - dmg) * 0.5f;
         const float lv = (float)dn_p[DN_LVL] / 100.0f, sd = (float)dn_p[DN_DL] / 100.0f, sr = (float)dn_p[DN_RV] / 100.0f;
         static float rowr[APP_BLOCK];
         dn_render(rowb, rowr, (int)n);
         fx_eq3(&eq3_s[1], eq3_p[1], rowb, (int)n); fx_eq3(&eq3_s[4], eq3_p[1], rowr, (int)n);
         for (uint32_t i = 0; i < n; i++) {
-            const float l = rowb[i] * lv, r = rowr[i] * lv, m = 0.5f * (l + r);
+            const float gm = dm0 + (dmg - dm0) * (float)i / (float)n;
+            const float l = rowb[i] * lv * gm, r = rowr[i] * lv * gm, m = 0.5f * (l + r);
             buf[i] += m; dryl[i] += l; dryr[i] += r; dbus[i] += m * sd; rbus[i] += m * sr;
         }
     }
@@ -2522,7 +2526,7 @@ static void trim_name(const Preset *p, char *o)
 }
 
 /* ---- the lanes page is the perform screen: the four lanes, their steps and mutes, and a level knob for each ---- */
-static int perf_muted(int r) { return r == 1 && !lane_c_fm ? !dn_on : sq_mute[r]; }
+static int perf_muted(int r) { return sq_mute[r]; }
 static void perf_toggle(int p)                          /* hold HOME and press the white keys F G A B: lane A..D in or out, on the next bar while playing */
 {
     const int r = ROW_ORD[p];
