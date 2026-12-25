@@ -800,12 +800,6 @@ void app_init(void)
         }
         if (!got || !bank_ok(&banks[b])) bank_defaults(b);
     }
-    for (int i = 0; i < NFACTOLD; i++) {                 /* the bass sounds that were on lane A (the bass lane has its own now): swapped for the new sounds where still untouched */
-        static Preset was;                                /* (not on the stack: this runs at start-up) */
-        Preset *q = i < 8 ? &banks[0].p[i + 1] : &banks[1].p[i - 8];
-        fact_apply(&was, &FACTOLD[i]);
-        if (memcmp(q, &was, sizeof was) == 0) fact_apply(q, i < 8 ? &FACT[i] : &FACT2[i - 8]);
-    }
     for (int i = 0; i < NFACT2; i++) {                   /* the minimal sounds: bank 2, in slots still untouched (an edited and saved slot is left alone) */
         Preset *q = &banks[1].p[i];
         if (q->name[0] == 'I' && q->name[1] == 'N' && q->name[2] == 'I' && q->name[3] == 'T' && q->name[4] == ' ' && q->tag == NTAG - 1) fact_apply(q, &FACT2[i]);
@@ -836,15 +830,8 @@ void app_init(void)
         }
         if (!ok) fm_defaults();
     }
-    {   /* the stabs and chords replace the old library: slots still holding an old factory sound, or a plain INIT, get the new one; sounds you edited or saved stay */
-        int ch = 0;
-        for (int i = 0; i < FM_NFAC; i++) {
-            const FmPatch *q = &fmst.p[i];
-            const int old = i < 16 && memcmp(q, &FM_OLD[i], sizeof *q) == 0, init = q->name[0] == 'I' && q->name[1] == 'N' && q->name[2] == 'I' && q->name[3] == 'T';
-            if ((old || init) && memcmp(q, &FM_FAC[i], sizeof *q) != 0) { fmst.p[i] = FM_FAC[i]; ch = 1; }
-        }
-        (void)ch;                                       /* not saved here: the swap repeats each start until you save the library */
-    }
+    for (int i = 8; i < FM_NFAC; i++)                    /* the minimal sounds: in slots that are still a plain INIT */
+        if (fmst.p[i].name[0] == 'I' && fmst.p[i].name[1] == 'N' && fmst.p[i].name[2] == 'I' && fmst.p[i].name[3] == 'T') fmst.p[i] = FM_FAC[i];
     fm_voice_unpack(&fmi[0]);
     fm_load_slot(&fmi[0], fmst.cur);
     lane_c_fm = acfg.dr[DN_X_ENG] ? 1 : 0;                                  /* lane C: its engine, and the second FM's slot, level and voice settings */

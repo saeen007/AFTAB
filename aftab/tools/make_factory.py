@@ -14,14 +14,14 @@ def P(name, tag, **k):
 # psrc: 0 off, 1 LFO, 4 ENV.  poly: 0 mono, 1 poly 4, 2 unison.  dl = (type 0-3, time L, time R, feedback, send); 9 = 1/4, 12 = 1/8 (1/4 = 9, 1/8 = 12, 1/16 = 15)
 # rv = (type 0 off 1 plate 2 hall, size, send); ds = (type 0-4, drive, mix)
 S = [
- P("DREAMWAVE", PAD, saw=100, cut=46, res=8, env=58, a=50, d=55, s=85, r=60, ft=LP24, poly=2, det=60, ch=1, lflt=18, lrate=20, dl=(1, 9, 12, 40, 25), rv=(2, 70, 40)),
- P("NEON PAD", PAD, saw=100, sqr=40, cut=58, res=15, env=60, a=35, d=45, s=80, r=50, poly=2, det=50, ch=1, lpit=3, lrate=40, dl=(1, 12, 15, 35, 25), rv=(2, 55, 35)),
- P("HOUSE LEAD", LEAD, saw=100, sqr=50, cut=60, res=25, env=68, d=26, s=55, r=16, ft=LP24, leg=1, gl=8, ch=1, dl=(1, 12, 15, 35, 30), rv=(1, 35, 18)),
- P("SAW HOOK", LEAD, saw=100, sub=30, cut=55, res=30, env=72, d=22, s=40, r=12, ft=LP24, leg=1, gl=14, dl=(1, 9, 12, 40, 30), rv=(1, 30, 15)),
- P("TECHNO STAB", SYNTH, saw=100, sqr=30, cut=40, res=40, env=78, d=14, s=0, r=8, ft=LP24, poly=1, dl=(1, 12, 12, 45, 35), rv=(1, 30, 15)),
- P("HYPNO LEAD", LEAD, saw=100, cut=36, res=55, env=82, d=18, s=20, r=10, ft=LP24, leg=1, gl=16, lflt=15, lrate=45, dl=(1, 12, 15, 50, 30)),
- P("JUNGLE STAB", SYNTH, saw=100, sqr=50, cut=48, res=25, env=70, d=18, s=0, r=12, poly=1, ch=1, dl=(1, 9, 12, 55, 40), rv=(1, 40, 25)),
- P("NEURO LEAD", LEAD, saw=100, sqr=40, cut=42, res=45, env=60, d=30, s=70, r=14, ft=LP24, leg=1, lflt=55, lrate=60, ds=(2, 45, 45)),
+ P("ACID SQUEAL", BASS, saw=100, cut=36, res=70, env=78, d=22, s=10, r=10, ft=LP24, leg=1, gl=18),
+ P("SUB THUMP", BASS, saw=30, sub=100, cut=34, res=0, env=58, d=20, s=60, r=12, ft=LP24),
+ P("SH BASS", BASS, saw=80, sqr=50, sub=60, cut=40, res=25, env=70, d=25, s=40, r=10, pwm=30, psrc=1, lrate=45),
+ P("FAT UNISON", BASS, saw=100, sub=40, cut=45, res=15, env=65, d=30, s=50, r=12, ft=LP24, poly=2, det=40),
+ P("ROLLER", BASS, saw=70, sqr=40, sub=50, cut=38, res=30, env=70, d=14, s=0, r=8, ft=LP18),
+ P("WOBBLE", BASS, saw=100, sub=50, cut=40, res=40, env=50, d=30, s=70, r=12, lflt=45, lrate=60, ft=LP24),
+ P("PULSE BASS", BASS, sqr=100, sub=40, cut=42, res=10, env=55, d=22, s=50, r=10, pwm=40, psrc=1, lrate=40),
+ P("DEEP MONO", BASS, saw=60, sqr=40, sub=80, cut=30, res=5, env=50, d=30, s=80, r=14, ft=LP24, leg=1, gl=12),
  P("CLASSIC LEAD", LEAD, saw=100, sqr=30, cut=58, res=20, env=60, a=2, d=30, s=70, r=14, ft=LP24, leg=1, gl=10, lpit=12, lrate=71, dl=(1, 9, 12, 30, 20)),
  P("PWM LEAD", LEAD, sqr=100, cut=62, res=15, env=55, d=35, s=70, r=14, pwm=60, psrc=1, lrate=45, dl=(1, 9, 9, 35, 25)),
  P("SYNC LEAD", LEAD, saw=100, sqr=60, cut=66, res=25, env=55, d=30, s=70, r=14, lpit=10, lrate=71, dl=(1, 9, 12, 30, 25), rv=(1, 35, 15)),
@@ -46,26 +46,11 @@ S = [
  P("SH NOISE", MISC, noi=100, cut=52, res=20, env=70, d=20, s=0, r=14),
 ]
 assert len(S) <= 31, len(S)
-OB = [
- P("ACID SQUEAL", BASS, saw=100, cut=36, res=70, env=78, d=22, s=10, r=10, ft=LP24, leg=1, gl=18),
- P("SUB THUMP", BASS, saw=30, sub=100, cut=34, res=0, env=58, d=20, s=60, r=12, ft=LP24),
- P("SH BASS", BASS, saw=80, sqr=50, sub=60, cut=40, res=25, env=70, d=25, s=40, r=10, pwm=30, psrc=1, lrate=45),
- P("FAT UNISON", BASS, saw=100, sub=40, cut=45, res=15, env=65, d=30, s=50, r=12, ft=LP24, poly=2, det=40),
- P("ROLLER", BASS, saw=70, sqr=40, sub=50, cut=38, res=30, env=70, d=14, s=0, r=8, ft=LP18),
- P("WOBBLE", BASS, saw=100, sub=50, cut=40, res=40, env=50, d=30, s=70, r=12, lflt=45, lrate=60, ft=LP24),
- P("PULSE BASS", BASS, sqr=100, sub=40, cut=42, res=10, env=55, d=22, s=50, r=10, pwm=40, psrc=1, lrate=40),
- P("DEEP MONO", BASS, saw=60, sqr=40, sub=80, cut=30, res=5, env=50, d=30, s=80, r=14, ft=LP24, leg=1, gl=12),
+M = [
  P("MIN SUB", BASS, saw=0, sub=100, cut=28, res=0, env=50, d=22, s=0, r=10, ft=LP24),
  P("LONG SUB", BASS, saw=15, sub=100, cut=28, res=0, env=50, d=30, s=85, r=16, ft=LP24, leg=1, gl=10),
  P("DUB BASS", BASS, saw=60, sqr=30, sub=70, cut=34, res=20, env=65, d=22, s=30, r=12, ft=LP24, dl=(1, 9, 12, 45, 25)),
  P("ROLLING", BASS, saw=80, sub=60, cut=32, res=25, env=70, d=14, s=0, r=8, ft=LP24),
-]
-
-M = [
- P("SUNSET PAD", PAD, saw=70, sqr=50, sub=30, cut=40, res=10, env=55, a=55, d=60, s=85, r=65, ft=LP24, poly=1, ch=1, dl=(1, 9, 9, 45, 30), rv=(2, 75, 45)),
- P("TAPE PAD", PAD, saw=100, sqr=60, cut=34, res=5, env=52, a=40, d=55, s=85, r=60, ft=LP24, poly=1, ch=1, lpit=4, lrate=25, lflt=10, dl=(1, 12, 12, 50, 30), rv=(1, 55, 35), ds=(1, 30, 25)),
- P("PLUCK LEAD", LEAD, saw=80, sqr=40, cut=44, res=30, env=78, d=16, s=0, r=14, poly=1, ch=1, dl=(1, 12, 12, 45, 35), rv=(1, 35, 20)),
- P("LIQUID PAD", PAD, saw=60, sqr=40, cut=50, res=12, env=55, a=45, d=55, s=85, r=60, poly=1, ch=1, dl=(1, 15, 15, 35, 20), rv=(2, 70, 40)),
  P("DUB STAB", PLUCK, saw=70, sqr=30, cut=40, res=25, env=70, d=18, s=0, r=14, poly=1, dl=(1, 9, 12, 55, 40), rv=(1, 30, 15)),
  P("MIN BLIP", PLUCK, saw=0, sqr=100, cut=46, res=30, env=80, d=8, s=0, r=6, dl=(1, 12, 15, 40, 25)),
  P("TECH CHORD", SYNTH, saw=100, sqr=30, cut=44, res=25, env=65, d=20, s=0, r=12, poly=1, ft=LP24, dl=(1, 9, 12, 50, 40), rv=(1, 35, 18)),
@@ -102,6 +87,5 @@ for d in map(chk, S):
     out.append('    {"%s", %s},' % (d['name'], ', '.join(str(x) for x in v)))
 out.append("};")
 out += emit('FACT2', 0, M)
-out += emit('FACTOLD', 0, OB)
 open(sys.argv[1] if len(sys.argv) > 1 else 'factory.h', 'w').write('\n'.join(out) + '\n')
 print(len(S), 'sounds')
