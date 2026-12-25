@@ -3,6 +3,9 @@
 Versions follow `MAJOR.MINOR.PATCH`. Each release is a git tag and a GitHub Release with `aftab.fwsc`.
 Work in progress is listed under **Unreleased** until a version is cut.
 
+## 1.8.1 - 2026-12-25
+- Fixes a crash at power-up in 1.8.0. The About page no longer reads the chip's battery registers (it shows the battery in quarters instead of a percentage), and the first start no longer writes the FM library to flash.
+
 ## 1.8.0 - 2026-12-25
 - Lane A: the factory bass sounds are replaced (the bass lane has its own): dreamwave pads (DREAMWAVE, NEON PAD, SUNSET PAD, TAPE PAD), house leads (HOUSE LEAD, SAW HOOK, PLUCK LEAD), techno (TECHNO STAB, HYPNO LEAD) and drum and bass / jungle (JUNGLE STAB, NEURO LEAD, LIQUID PAD). A slot you edited or saved over keeps your sound; a slot still holding an old bass sound gets the new one.
 - Drone lane: its HOME + key is a plain mute now (lane C shows unmuted at power-up, with the drone off). It no longer starts and stops the drone; a key, PLAY or the DRONE switch does.
@@ -13,7 +16,7 @@ Work in progress is listed under **Unreleased** until a version is cut.
 - FM lane: SELECT stays inside the set you opened: EDIT's pages (global, the operators' tones, filter) or ENV's four envelopes. ENV from another page now opens OP1 ENV, not GLOBAL.
 - Drum and drone lanes: the ENV and LFO keys do nothing there (they showed lane A's pages).
 - FX on lanes B, C and D: only the effects that lane has (reverb, delay, EQ); chorus and distortion are the synth lane's and no longer show there. The reverb's second page (LOW CUT, HI CUT, DAMP; the room is shared) now shows on every lane.
-- GLO: the fourth page is now ABOUT, with the AFTAB version and the battery in quarters (75 TO 100%, and so on; USB POWER when plugged in). RESTORE (four turns right) puts the factory synth sounds back, but only in slots that still hold that sound or an untouched INIT; sounds you saved under your own name stay. It no longer overwrites bank 1 wholesale.
+- GLO: the fourth page is now ABOUT, with the AFTAB version and the battery percentage (approximate). RESTORE (four turns right) puts the factory synth sounds back, but only in slots that still hold that sound or an untouched INIT; sounds you saved under your own name stay. It no longer overwrites bank 1 wholesale.
 - FX: SELECT walks through every effect's pages (reverb, delay, chorus, distortion, EQ). The dots now show the effect, and "1/2" the page within it.
 - SEQ: SWING / LENGTH / METRO / RANDOM share one page (FLAG and SECTION knobs removed; drums have BREAK in place of METRO, the SEQ + PLAY shortcut stays). One page fewer: the song is page 3.
 
