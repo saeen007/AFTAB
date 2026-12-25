@@ -826,8 +826,15 @@ void app_init(void)
         }
         if (!ok) fm_defaults();
     }
-    for (int i = 8; i < FM_NFAC; i++)                    /* the minimal sounds: in slots that are still a plain INIT */
-        if (fmst.p[i].name[0] == 'I' && fmst.p[i].name[1] == 'N' && fmst.p[i].name[2] == 'I' && fmst.p[i].name[3] == 'T') fmst.p[i] = FM_FAC[i];
+    {   /* the stabs and chords replace the old library: slots still holding an old factory sound, or a plain INIT, get the new one; sounds you edited or saved stay */
+        int ch = 0;
+        for (int i = 0; i < FM_NFAC; i++) {
+            const FmPatch *q = &fmst.p[i];
+            const int old = i < 16 && memcmp(q, &FM_OLD[i], sizeof *q) == 0, init = q->name[0] == 'I' && q->name[1] == 'N' && q->name[2] == 'I' && q->name[3] == 'T';
+            if ((old || init) && memcmp(q, &FM_FAC[i], sizeof *q) != 0) { fmst.p[i] = FM_FAC[i]; ch = 1; }
+        }
+        if (ch) plat_store_save(OBJ_FM, &fmst, sizeof fmst);
+    }
     fm_voice_unpack(&fmi[0]);
     fm_load_slot(&fmi[0], fmst.cur);
     lane_c_fm = acfg.dr[DN_X_ENG] ? 1 : 0;                                  /* lane C: its engine, and the second FM's slot, level and voice settings */
@@ -4358,7 +4365,8 @@ void app_frame(void)
     if (toast) {
         if (plat_ms() - toast_t > 1500u) { toast = 0; redraw = 1; }                 /* gone: repaint the page under it */
         else if (top_painted || toast_new) {
-            const int w = slen(toast) * 10 + 22, x = (240 - w) / 2;
+            cv_begin(240, 34, C_BLACK);
+            const int tw = cv_text(0, 9, &FONT_B, toast, C_BLACK), w = tw + 24, x = (240 - w) / 2;      /* the text's real width (the face is not fixed-width) */
             cv_begin(w, 34, C_BLACK);
             cv_rect(0, 0, w, 34, ORG); cv_rect(2, 2, w - 4, 30, C_BLACK);
             cv_text(12, 9, &FONT_B, toast, C_WHITE);
