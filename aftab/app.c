@@ -2762,14 +2762,14 @@ static void gfx_cards(void)                             /* the six sections as c
         for (int i = 0; i < 4; i++) {
             const int r = ROW_ORD[i];
             if (r == 1 && !lane_c_fm) continue;
-            const int len = r == 2 ? sqd.p[p].len : sqm_at(r, p)->len, w = (len + 1) / 2, yy = y + 18 + 8 * i;
+            const int len = r == 2 ? sqd.p[p].len : sqm_at(r, p)->len, w = (len + 1) / 2, yy = y + 18 + 6 * i;
             if (len > longest) longest = len;
-            cv_rect(x + 5, yy, w < 64 ? w : 64, 5, RGB(30, 30, 30));
-            for (int c = 0; c < w; c++) if (sq_lane_has(r, p, 2 * c, 2 * c + 2 < len ? 2 * c + 2 : len)) cv_rect(x + 5 + c, yy, 1, 5, cur ? C_HI : RGB(150, 100, 30));
+            cv_rect(x + 5, yy, w < 64 ? w : 64, 4, RGB(30, 30, 30));
+            for (int c = 0; c < w; c++) if (sq_lane_has(r, p, 2 * c, 2 * c + 2 < len ? 2 * c + 2 : len)) cv_rect(x + 5 + c, yy, 1, 4, cur ? C_HI : RGB(150, 100, 30));
         }
-        if (p == sq_clip) cv_text(x + 47, y + 44, &FONT_XS, "COPY", RGB(215, 60, 60));
-        if (emp) cv_text(x + 6, y + 44, &FONT_XS, "EMPTY", RGB(70, 70, 70));
-        else { char b[8]; num(longest, b); cv_text(x + 6, y + 44, &FONT_XS, b, RGB(120, 120, 120)); }
+        if (p == sq_clip) cv_text(x + 47, y + 40, &FONT_XS, "COPY", RGB(215, 60, 60));
+        if (emp) cv_text(x + 6, y + 40, &FONT_XS, "EMPTY", RGB(70, 70, 70));
+        else { char b[8]; num(longest, b); cv_text(x + 6, y + 40, &FONT_XS, b, RGB(120, 120, 120)); }
     }
     cv_blit(0, 26);
 }

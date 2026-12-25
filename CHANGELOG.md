@@ -4,6 +4,7 @@ Versions follow `MAJOR.MINOR.PATCH`. Each release is a git tag and a GitHub Rele
 Work in progress is listed under **Unreleased** until a version is cut.
 
 ## Unreleased
+- Section cards: the EMPTY label and the length number sit inside the card, clear of the lane strips.
 - FM lane: SELECT stays inside the set you opened: EDIT's pages (global, the operators' tones, filter) or ENV's four envelopes. ENV from another page now opens OP1 ENV, not GLOBAL.
 - Drum lane: the ENV and LFO keys do nothing there (they showed lane A's pages).
 - FX on lanes B, C and D: only the effects that lane has (reverb, delay, EQ); chorus and distortion are the synth lane's and no longer show there. The reverb's second page (LOW CUT, HI CUT, DAMP; the room is shared) now shows on every lane.
