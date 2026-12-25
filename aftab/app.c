@@ -1345,9 +1345,11 @@ static uint32_t shown = 99;                             /* the page drawn last *
 #define DN_NPG 5                                        /* the drone's pages: SOUND, STRINGS, FILTER, SPACE, MORPH */
 static int page_ngrp(void);
 static int grp_lit(void);
+static int fm_env_grp(void) { return grp >= 2 && grp <= 8 && (grp & 1) == 0; }   /* FM: the operators' envelope pages (ENV key); the others are EDIT's */
+static int fm_pos(void) { return fm_env_grp() ? grp / 2 - 1 : grp == 0 ? 0 : (grp + 1) / 2; }
 static void grp_dots_at(int y)                         /* a page of several groups: a dot each, the one shown lit (top right) */
 {
-    const int n = page_ngrp(), g = grp_lit();
+    const int n = page == PG_FM ? (fm_env_grp() ? 4 : 6) : page_ngrp(), g = page == PG_FM ? fm_pos() : grp_lit();
     if (n < 2 || n > 12) return;
     const int sp = n > 6 ? 6 : 8, sz = n > 6 ? 4 : 5;
     for (int i = 0; i < n; i++) cv_rect(238 - sp * (n - i), y, sz, sz, g == i ? C_HI : C_DIM);
@@ -3955,6 +3957,7 @@ static void input(void)
         grp = 0; page = PG_FM; focus = -1; lcd_fill(0, 0, 240, 240, C_BLACK);
     }
     else if (down & (1u << B_EDIT)) page = arow == 2 ? PG_DRM : IS_FM ? PG_FM : IS_DR ? PG_DRN : page == PG_OSC ? PG_FILT : page == PG_FILT ? PG_PW : page == PG_PW ? PG_UNI : PG_OSC;   /* EDIT: OSC, FILTER, PWM and round; the drum row edits drums */
+    if (arow == 2 && (down & ((1u << B_ENV) | (1u << B_LFO)))) { message = (down & (1u << B_ENV)) ? "NO ENVELOPE ON DRUMS" : "NO LFO ON DRUMS"; down &= ~((1u << B_ENV) | (1u << B_LFO)); }   /* those pages are the synth's, not the drums' */
     if (IS_DR && (down & ((1u << B_ENV) | (1u << B_LFO) | (1u << B_ARP)))) set_arow(0);      /* these belong to the synth */
     if ((down & (1u << B_ENV)) && !IS_FM && !IS_BASS) page = PG_ENV;
     if ((down & (1u << B_LFO)) && !IS_FM && !IS_BASS) {          /* LFO: LFO 1, and each press after the next LFO */
@@ -4098,6 +4101,15 @@ static void input(void)
             (void)i; shown = page; focus = -1; changed_pre = 1; redraw = 1;
             lcd_fill(0, 0, 240, 240, C_BLACK);
         }
+        else if (ds && page == PG_FM) {                                  /* FM: SELECT stays in its set: EDIT's global, tone pages and filter, or ENV's four envelopes */
+            static const uint8_t TG[6] = {0, 1, 3, 5, 7, 9}, EG[4] = {2, 4, 6, 8};
+            const int env = fm_env_grp(), n = env ? 4 : 6;
+            int p = fm_pos() + (ds > 0 ? 1 : -1);
+            p = p < 0 ? 0 : p >= n ? n - 1 : p;
+            grp = env ? EG[p] : TG[p];
+            focus = -1; changed_pre = 1; redraw = 1;
+            lcd_fill(0, 0, 240, 240, C_BLACK);
+        }
         else if (ds && page_ngrp() > 1) {
             int g = grp + (ds > 0 ? 1 : -1);
             grp = g < 0 ? 0 : g >= page_ngrp() ? page_ngrp() - 1 : g;
@@ -4187,7 +4199,7 @@ static void frame_inner(void)
         shown = 99;
     }
     if (page == PG_SEQ && shown == PG_SEQ) sq_grp_mem = grp;                    /* the SEQ page remembers where it was left: the cards, an editor page or the song */
-    if (page != shown) { lcd_fill(0, 0, 240, 240, C_BLACK); shown = page; focus = -1; if (page != PG_BASS) grp = page == PG_SEQ ? sq_grp_mem : 0; redraw = 1; }
+    if (page != shown) { lcd_fill(0, 0, 240, 240, C_BLACK); shown = page; focus = -1; if (page != PG_BASS && page != PG_FM) grp = page == PG_SEQ ? sq_grp_mem : 0; redraw = 1; }
     {   /* the CPU history: a sample every quarter second */
         static uint32_t last_cpu;
         uint32_t tm = plat_ms();
