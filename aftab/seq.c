@@ -51,11 +51,10 @@ static volatile int sq_stp[4];                         /* each lane's step now *
 static uint32_t sq_tick;                               /* external clock ticks since the start */
 static uint8_t sq_mute[4];
 static volatile uint8_t pm_pend[4];                    /* a mute change waiting for the next bar (the perform screen), by sequencer row */
-static void perf_flip(int r)                           /* a lane's mute; the drone's on and off */
+static void perf_flip(int r)                           /* a lane's mute */
 {
     pm_pend[r] = 0;
-    if (r == 1 && !lane_c_fm) { if (dn_on) dn_on = 0; else { dn_on = 1; dn_snap = 1; } }
-    else sq_mute[r] ^= 1u;
+    sq_mute[r] ^= 1u;                                  /* (the drone's own on and off is its switch, a key or PLAY: its mute is a plain mute) */
 }
 static float row_acc[4] = {1.0f, 1.0f, 1.0f, 1.0f};             /* an accented step is louder */
 
