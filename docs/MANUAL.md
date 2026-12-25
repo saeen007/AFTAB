@@ -34,7 +34,7 @@ The ROWS page is also the performance view. The title bar shows LANES, the tempo
 While HOME is held the four knobs are the selected lane's own HOME knobs (SELECT chooses the lane); letting go returns them to LEVEL. Hold HOME and press a key:
 | Key | What it does |
 |---|---|
-| F, G, A, B | Mute or unmute lane A, B, C or D. While playing, the change lands on the next bar. On a drone lane it mutes the drone, which is a plain mute: a key, PLAY or the DRONE switch starts it. The lit pads show the lanes that are playing. |
+| F, G, A, B | Mute or unmute lane A, B, C or D. While playing, the change lands on the next bar. On a drone lane it starts or stops the drone. The lit pads show the lanes that are playing. |
 | F# | Low-pass sweep: the whole mix goes dull while you hold the key, and opens again when you let go. |
 | G# | High-pass sweep: the bass thins out, then comes back. |
 | A# | Reverb throw: the whole mix goes into the reverb, even from lanes with no reverb send. |
