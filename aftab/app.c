@@ -801,7 +801,8 @@ void app_init(void)
         if (!got || !bank_ok(&banks[b])) bank_defaults(b);
     }
     for (int i = 0; i < NFACTOLD; i++) {                 /* the bass sounds that were on lane A (the bass lane has its own now): swapped for the new sounds where still untouched */
-        Preset *q = i < 8 ? &banks[0].p[i + 1] : &banks[1].p[i - 8], was;
+        static Preset was;                                /* (not on the stack: this runs at start-up) */
+        Preset *q = i < 8 ? &banks[0].p[i + 1] : &banks[1].p[i - 8];
         fact_apply(&was, &FACTOLD[i]);
         if (memcmp(q, &was, sizeof was) == 0) fact_apply(q, i < 8 ? &FACT[i] : &FACT2[i - 8]);
     }
@@ -842,7 +843,7 @@ void app_init(void)
             const int old = i < 16 && memcmp(q, &FM_OLD[i], sizeof *q) == 0, init = q->name[0] == 'I' && q->name[1] == 'N' && q->name[2] == 'I' && q->name[3] == 'T';
             if ((old || init) && memcmp(q, &FM_FAC[i], sizeof *q) != 0) { fmst.p[i] = FM_FAC[i]; ch = 1; }
         }
-        if (ch) plat_store_save(OBJ_FM, &fmst, sizeof fmst);
+        (void)ch;                                       /* not saved here: the swap repeats each start until you save the library */
     }
     fm_voice_unpack(&fmi[0]);
     fm_load_slot(&fmi[0], fmst.cur);
@@ -3408,22 +3409,18 @@ static void draw_page(void)
             break;
         }
         if (grp == 3) {                                 /* the fourth page: about */
-            const int bar = plat_battery(), chg = plat_battery_charging();
-            const int32_t raw = plat_battery_raw();
+            const int bar = plat_battery();
             strip("ABOUT"); cv_begin(240, 120, C_BLACK);
             cv_text(10, 8, &FONT_B, "AFTAB", C_HI);
             cv_text(100, 8, &FONT_B, "V" AFTAB_VERSION, C_WHITE);
             cv_text(10, 34, &FONT_XS, "A GROOVEBOX FOR THE M-VAVE FM-1", C_GRAY);
             cv_text(10, 48, &FONT_XS, "BY JUNAID SYED", C_GRAY);
             cv_text(10, 74, &FONT_B, "BATTERY", C_WHITE);
-            if (raw <= 0) cv_text(120, 74, &FONT_B, "...", C_GRAY);
-            else {
-                int pc = (raw - 500) * 100 / 130;          /* about: the converter's counts, 500 empty .. 630 full (the bars' 531 / 561 / 591 sit between) */
-                char b[12];
-                pc = pc < 0 ? 0 : pc > 100 ? 100 : pc;
-                num(pc, b); cat(b, "%");
-                cv_text(120, 74, &FONT_B, b, pc < 20 ? RGB(255, 70, 50) : C_HI);
-                cv_text(170, 78, &FONT_XS, chg == 2 ? "CHARGING" : chg == 1 || bar == 4 ? "USB" : "", C_GRAY);
+            if (bar < 0) cv_text(120, 74, &FONT_B, "...", C_GRAY);
+            else if (bar >= 4) cv_text(120, 74, &FONT_B, "USB POWER", C_HI);
+            else {                                         /* the bars: a quarter each (the unit reads the battery in steps) */
+                static const char *const PC[4] = {"UNDER 25%", "25 TO 50%", "50 TO 75%", "75 TO 100%"};
+                cv_text(120, 74, &FONT_B, PC[bar], bar == 0 ? RGB(255, 70, 50) : C_HI);
             }
             cv_text(10, 94, &FONT_XS, "RESTORE PUTS THE FACTORY SYNTH SOUNDS", C_GRAY);
             cv_text(10, 105, &FONT_XS, "BACK; SOUNDS YOU SAVED STAY", C_GRAY);
