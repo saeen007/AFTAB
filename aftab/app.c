@@ -4354,7 +4354,8 @@ void app_frame(void)
     if (toast) {
         if (plat_ms() - toast_t > 1500u) { toast = 0; redraw = 1; }                 /* gone: repaint the page under it */
         else if (top_painted || toast_new) {
-            const int w = slen(toast) * 10 + 22, x = (240 - w) / 2;
+            cv_begin(240, 34, C_BLACK);
+            const int tw = cv_text(0, 9, &FONT_B, toast, C_BLACK), w = tw + 24, x = (240 - w) / 2;
             cv_begin(w, 34, C_BLACK);
             cv_rect(0, 0, w, 34, ORG); cv_rect(2, 2, w - 4, 30, C_BLACK);
             cv_text(12, 9, &FONT_B, toast, C_WHITE);
