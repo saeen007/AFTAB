@@ -4,6 +4,9 @@ Versions follow `MAJOR.MINOR.PATCH`. Each release is a git tag and a GitHub Rele
 Work in progress is listed under **Unreleased** until a version is cut.
 
 ## Unreleased
+- GLO: the factory-sounds restore page is gone; the fourth page is now ABOUT, with the AFTAB version and the battery percentage (approximate).
+- FX: SELECT walks through every effect's pages (reverb, delay, chorus, distortion, EQ). The dots now show the effect, and "1/2" the page within it.
+- SEQ: SWING / LENGTH / METRO / RANDOM share one page (FLAG and SECTION knobs removed; drums have BREAK in place of METRO, the SEQ + PLAY shortcut stays). One page fewer: the song is page 3.
 
 - The tempo bar (LANES, BPM, play position) stays on screen while HOME is held.
 - Text fits its boxes: the song list rows, the FM / DRONE switch on the lanes page, and the OFF / SOUNDING label of a drone lane no longer hang below their highlight.

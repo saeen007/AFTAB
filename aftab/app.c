@@ -1985,7 +1985,7 @@ static char name_at(const char *s, int i) { for (int j = 0; j <= i; j++) if (!s[
 static uint8_t eq3_dummy;                              /* the EQ page of lanes B, C and D has no type to pick */
 static int eq3_ix(void) { return arow == 3 ? 0 : arow == 1 ? 1 : 2; }
 static int eq_dirty;                                   /* an EQ was turned: kept once the page is left */
-static int page_ngrp(void) { return page == PG_SONG ? 2 : page == PG_BASS ? (grp < 3 ? 3 : 1) : page == PG_DRN ? DN_NPG : page == PG_FM ? 10 : page == PG_OSC ? 1 : page == PG_ENV ? 2 : page == PG_LFO ? 2 : page == PG_DRM ? NDRUM : page == PG_SEQ ? 5 : page == PG_ARP ? 3 : page == PG_GLO ? 4 : page == PG_REV || page == PG_CHO || page == PG_DIS || page == PG_EQ ? (arow ? 1 : 2) : 1; }
+static int page_ngrp(void) { return page == PG_SONG ? 2 : page == PG_BASS ? (grp < 3 ? 3 : 1) : page == PG_DRN ? DN_NPG : page == PG_FM ? 10 : page == PG_OSC ? 1 : page == PG_ENV ? 2 : page == PG_LFO ? 2 : page == PG_DRM ? NDRUM : page == PG_SEQ ? 4 : page == PG_ARP ? 3 : page == PG_GLO ? 4 : page == PG_REV || page == PG_CHO || page == PG_DIS || page == PG_EQ ? (arow ? 1 : 2) : 1; }
 static int page_ntype(void) { return page == PG_FM ? 8 : page == PG_ARP ? ARP_N : page == PG_REV ? 3 : page == PG_DLY ? 4 : page == PG_CHO ? 2 : page == PG_DIS ? 5 : page == PG_EQ ? (arow ? 1 : 2) : page == PG_FILT ? FT_N : page == PG_DRM ? NKIT : 1; }
 /* the send the REV and DLY pages edit: the lane being edited's own (the synth, the FM, the drums) */
 static uint8_t *rev_send(void) { return IS_DR ? &dn_p[DN_RV] : arow == 2 ? &drm.lvl[1] : IS_FM ? &fmp.rv : IS_BASS ? &bp.rv : &rowset[srow].rv[4]; }
@@ -2006,7 +2006,11 @@ static void fx_strip(const char *title, const char *type)
     if (page == PG_EQ) cv_text(176, 2, &FONT_B, arow == 0 ? "A" : arow == 3 ? "B" : arow == 1 ? "C" : "D", C_WHITE);
     if (page == PG_ARP) cv_text(176, 2, &FONT_B, AR_R ? "C" : "A", C_WHITE);   /* each engine's own */
     else if (page == PG_REV || page == PG_DLY) cv_text(150, 6, &FONT_XS, "SHARED", C_GRAY);   /* one room and one echo; each engine sends */
-    grp_dots();
+    if (page == PG_REV || page == PG_DLY || page == PG_CHO || page == PG_DIS || page == PG_EQ) {   /* FX: a dot each effect, and "1/2" for the page within it */
+        const int e = page == PG_REV ? 0 : page == PG_DLY ? 1 : page == PG_CHO ? 2 : page == PG_DIS ? 3 : 4;
+        for (int i = 0; i < 5; i++) cv_rect(238 - 8 * (5 - i), 4, 5, 5, e == i ? C_HI : C_DIM);
+        if (page_ngrp() > 1) { char p[4] = {(char)('1' + grp), '/', (char)('0' + page_ngrp()), 0}; cv_text(214, 10, &FONT_XS, p, C_GRAY); }
+    } else grp_dots();
     cv_blit(0, 0);
 }
 
@@ -2613,7 +2617,6 @@ static void gfx_drm(void)
 
 /* ---- resources (GLO, second page) ---- */
 static uint8_t cpuh[116];
-static int fact_clicks;                                         /* factory restore: clicks so far */
 static uint32_t cpu_pk, xr0;
 static uint32_t pool_bytes(void) { return (uint32_t)(sizeof dy_l + sizeof dy_r + sizeof rv_pre_b + sizeof rv_mem + sizeof ch_lb + sizeof ch_rb + sizeof sqs + sizeof sqd + sizeof comb_buf + sizeof scope); }
 static uint32_t ram_bytes(void)
@@ -2833,7 +2836,7 @@ static void sq_set_len(int r, int s, int n)             /* n steps: up to 15 by 
 static void gfx_seq(void)
 {
     if (grp == 0) { gfx_cards(); return; }
-    if (grp == 4) { gfx_song(); return; }
+    if (grp == 3) { gfx_song(); return; }
     sq_clamp();
     const int len = SQLEN(arow), base = sq_curs / 16 * 16;      /* sixteen steps are shown: the bar the cursor is in */
     cv_begin(240, 120, C_BLACK);
@@ -2925,7 +2928,7 @@ static void seq_title(void)
     t[n] = 0;
     sq_clamp();
     b[0] = (char)('0' + sq_curs / 16 + 1); b[1] = '/'; b[2] = (char)('0' + (SQLEN(arow) + 15) / 16); b[3] = 0;        /* the bar shown, of how many */
-    if (grp == 0 || grp == 4) { const char *w = grp == 0 ? "SECTIONS" : "SONG"; n = 0; while (*w) t[n++] = *w++; t[n] = 0; b[0] = 0; }      /* the cards: no lane, no bar */
+    if (grp == 0 || grp == 3) { const char *w = grp == 0 ? "SECTIONS" : "SONG"; n = 0; while (*w) t[n++] = *w++; t[n] = 0; b[0] = 0; }      /* the cards: no lane, no bar */
     cv_begin(240, 24, C_BLACK);
     cv_text(10, 2, &FONT_B, t, C_WHITE);
     if (ci_on) { char c[8] = "COUNT "; c[6] = (char)('0' + ci_idx); c[7] = 0; cv_text(80, 2, &FONT_B, c, RGB(255, 60, 60)); }
@@ -2938,7 +2941,7 @@ static void seq_title(void)
 static void seq_cells(void)
 {
     char t[4][8];
-    int on, acc, fl;
+    int on, acc;
     seq_cell_val(sq_curs, &on, &acc);
     cells_begin();
     if (grp == 0) {                      /* the sections */
@@ -2946,7 +2949,7 @@ static void seq_cells(void)
         button_cell(1, "COPY", 0);
         button_cell(2, "PASTE", 0);
         button_cell(3, sq_clr_t && plat_ms() - sq_clr_t < 3000u ? "SURE?" : "CLR SECT", 0);
-    } else if (grp == 4) {               /* the song */
+    } else if (grp == 3) {               /* the song */
         if (sq_ar_cur > ar_n) sq_ar_cur = ar_n;
         if (sq_ar_cur < ar_n) { num(sq_ar_cur + 1, t[0]); cat(t[0], "/"); num(ar_n, t[1]); cat(t[0], t[1]); num(ar_e[sq_ar_cur].rep, t[2]); } else { t[0][0] = 'E'; t[0][1] = 'N'; t[0][2] = 'D'; t[0][3] = 0; t[2][0] = '-'; t[2][1] = 0; }
         cell(0, "ENTRY", ar_n ? sq_ar_cur * 100 / (ar_n > 0 ? ar_n : 1) : 0, t[0]);
@@ -2974,12 +2977,8 @@ static void seq_cells(void)
         num(bpm, t[0]); num(SQSW, t[1]); cat(t[1], "%"); num(SQLEN(arow), t[2]);
         cell(0, "SWING", SQSW, t[1]);
         cell(1, "LENGTH", (SQLEN(arow) - 1) * 100 / (SQ_STEPS - 1), t[2]);
-        if (arow != 2) { fl = sqm(arow)->f[sq_curs] & 3; cell(2, "FLAG", fl * 33, fl == 0 ? "-" : fl == 1 ? "ACC" : fl == 2 ? "TIE" : "A+T"); }   /* the step's flag: accent, tie */
-        cell(3, "SECTION", SQCUR(arow) * 100 / (SQ_NPAT - 1), SQ_SEC[SQCUR(arow)]);
-    } else {
-        switch_cell(0, "METRO", sq_metro, sq_metro ? "ON" : "OFF");
-        button_cell(1, "RANDOM", 1);
-        if (arow == 2) button_cell(2, "BREAK", 1);
+        if (arow == 2) { button_cell(2, "RANDOM", 1); button_cell(3, "BREAK", 1); }      /* (the metronome: SEQ + PLAY) */
+        else { switch_cell(2, "METRO", sq_metro, sq_metro ? "ON" : "OFF"); button_cell(3, "RANDOM", 1); }
     }
     cells_end();
 }
@@ -3060,7 +3059,7 @@ static void seq_turn(int k, int d)
             if (sq_clr_t && plat_ms() - sq_clr_t < 3000u) { sq_clear_sec(); sq_clr_t = 0; message = "SECTION CLEARED"; }
             else { sq_clr_t = plat_ms(); message = "TURN AGAIN TO CLEAR"; }
         }
-    } else if (grp == 4) {
+    } else if (grp == 3) {
         if (sq_ar_cur > ar_n) sq_ar_cur = ar_n;
         if (k == 0) { int c = sq_ar_cur + s; const int mx = ar_n < AR_MAX ? ar_n : AR_MAX - 1; sq_ar_cur = (uint8_t)(c < 0 ? 0 : c > mx ? mx : c); sq_ar_del_t = 0; }
         else if (k == 1) {
@@ -3112,12 +3111,11 @@ static void seq_turn(int k, int d)
     } else if (grp == 2) {
         if (k == 0) knob(&SQSW, d);
         else if (k == 1) { int l = SQLEN(arow) + d; SQLEN(arow) = (uint8_t)(l < 1 ? 1 : l > SQ_STEPS ? SQ_STEPS : l); sq_clamp(); }
-        else if (k == 2) { if (arow != 2) { int f = (sqm(arow)->f[sq_curs] & 3) + s; sqm(arow)->f[sq_curs] = (uint8_t)((sqm(arow)->f[sq_curs] & ~3) | (f < 0 ? 0 : f > 3 ? 3 : f)); } }     /* FLAG: accent, tie */
-        else { sq_goto(SQCUR(arow) + s); sq_clamp(); }                       /* SECTION: every lane moves to it */
-    } else {
-        if (k == 0) sq_metro = (uint8_t)(d > 0 ? 1 : 0);        /* the metronome: turn right for on, left for off */
-        else if (k == 1) { pb_k = 1; pb_t = plat_ms(); seq_random(); message = "RANDOM"; }
-        else if (k == 2 && arow == 2) { pb_k = 2; pb_t = plat_ms(); seq_break(); }
+        else if (arow == 2) {
+            if (k == 2) { pb_k = 2; pb_t = plat_ms(); seq_random(); message = "RANDOM"; }
+            else { pb_k = 3; pb_t = plat_ms(); seq_break(); }
+        } else if (k == 2) sq_metro = (uint8_t)(d > 0 ? 1 : 0);        /* the metronome: turn right for on, left for off */
+        else { pb_k = 3; pb_t = plat_ms(); seq_random(); message = "RANDOM"; }
     }
 }
 static float rec_q0[NKEYS];                            /* where each recorded key went down (quarters of a step) */
@@ -3374,15 +3372,25 @@ static void draw_page(void)
             cells_end();
             break;
         }
-        if (grp == 3) {                                 /* the fourth page: the built-in sounds */
-            static const char *const FW[3] = {"CLICK RIGHT FOUR TIMES", "TO PUT BACK THE FACTORY", "SOUNDS IN BANK 1"};
-            strip("FACTORY SOUNDS"); cv_begin(240, 120, C_BLACK);
-            for (int i = 0; i < 3; i++) cv_text(10, 22 + 18 * i, &FONT_B, FW[i], i == 0 ? C_HI : C_WHITE);
-            cv_text(10, 84, &FONT_XS, "SLOTS 2 TO 31 ARE REPLACED, SLOT 1 STAYS", C_GRAY);
+        if (grp == 3) {                                 /* the fourth page: about */
+            const int bar = plat_battery(), chg = plat_battery_charging();
+            const int32_t raw = plat_battery_raw();
+            strip("ABOUT"); cv_begin(240, 120, C_BLACK);
+            cv_text(10, 8, &FONT_B, "AFTAB", C_HI);
+            cv_text(100, 8, &FONT_B, "V" AFTAB_VERSION, C_WHITE);
+            cv_text(10, 34, &FONT_XS, "A GROOVEBOX FOR THE M-VAVE FM-1", C_GRAY);
+            cv_text(10, 48, &FONT_XS, "BY JUNAID SYED", C_GRAY);
+            cv_text(10, 74, &FONT_B, "BATTERY", C_WHITE);
+            if (raw <= 0) cv_text(120, 74, &FONT_B, "...", C_GRAY);
+            else {
+                int pc = (raw - 500) * 100 / 130;          /* about: the converter's counts, 500 empty .. 630 full (the bars' 531 / 561 / 591 sit between) */
+                char b[12];
+                pc = pc < 0 ? 0 : pc > 100 ? 100 : pc;
+                num(pc, b); cat(b, "%");
+                cv_text(120, 74, &FONT_B, b, pc < 20 ? RGB(255, 70, 50) : C_HI);
+                cv_text(170, 78, &FONT_XS, chg == 2 ? "CHARGING" : chg == 1 || bar == 4 ? "USB" : "", C_GRAY);
+            }
             cv_blit(0, 26);
-            cells_begin();
-            pick_cell(0, "RESTORE", fact_clicks, 4, fact_clicks ? "KEEP GOING" : "TURN >");
-            cells_end();
             break;
         }
         if (grp == 2) {                                 /* the third page: what the engine is costing */
@@ -3777,17 +3785,7 @@ static void turn(int k, int d)
             }
             break;
         }
-        if (grp == 3) {
-            if (k == 0) {
-                if (d < 0) fact_clicks = 0;
-                else if (++fact_clicks >= 4) {
-                    fact_clicks = 0; factory_fill(0); bank_full |= 1u;
-                    message = bank_keep(0, 0) ? "FACTORY SOUNDS BACK" : "SAVE FAILED";
-                    load_slot(ACUR);
-                }
-            }
-            break;
-        }
+        if (grp == 3) break;                            /* about: nothing to turn */
         if (grp == 2) { cpu_pk = 0; xr0 = plat_xruns(); break; }      /* any dial: start the peak and the xruns again */
         if (k == 0 && IS_BASS) { }                      /* the bass is always mono */
         else if (k == 0) {
@@ -4089,6 +4087,15 @@ static void input(void)
             page = pos == 0 ? PG_OSC : pos == 1 ? PG_FILT : pos == 2 ? PG_PW : PG_UNI; grp = 0; shown = page;
             focus = -1; changed_pre = 1; redraw = 1;
             if (page != PG_SEQ) lcd_fill(0, 0, 240, 240, C_BLACK);          /* the SEQ page repaints every part of the screen itself: no blank flash between its pages */
+        }
+        else if (ds && (page == PG_REV || page == PG_DLY || page == PG_CHO || page == PG_DIS || page == PG_EQ)) {   /* FX: SELECT walks every effect's pages in turn */
+            static const uint8_t FXP[5] = {PG_REV, PG_DLY, PG_CHO, PG_DIS, PG_EQ};
+            int i = 0, pos = 0, tot = 0, n[5];
+            for (int e = 0; e < 5; e++) { n[e] = FXP[e] == PG_DLY ? 1 : arow ? 1 : 2; if (FXP[e] == page) { i = e; pos = tot + (grp < n[e] ? grp : 0); } tot += n[e]; }
+            pos += ds > 0 ? 1 : -1; pos = pos < 0 ? 0 : pos >= tot ? tot - 1 : pos;
+            for (int e = 0; e < 5; e++) { if (pos < n[e]) { page = FXP[e]; grp = pos; break; } pos -= n[e]; }
+            (void)i; shown = page; focus = -1; changed_pre = 1; redraw = 1;
+            lcd_fill(0, 0, 240, 240, C_BLACK);
         }
         else if (ds && page_ngrp() > 1) {
             int g = grp + (ds > 0 ? 1 : -1);

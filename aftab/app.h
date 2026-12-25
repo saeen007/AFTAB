@@ -1,4 +1,6 @@
 #pragma once
+#define AFTAB_VERSION "1.7.7"                 /* release.sh sets it */
+#define APP_BATTERY_RAW
 #include <stdint.h>
 #include "plat.h"
 #define APP_NAME "AFTAB"
