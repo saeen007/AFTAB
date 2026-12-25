@@ -4,6 +4,7 @@ Versions follow `MAJOR.MINOR.PATCH`. Each release is a git tag and a GitHub Rele
 Work in progress is listed under **Unreleased** until a version is cut.
 
 ## 1.8.1 - 2026-12-26
+- SEL page: in POLY or UNISON mode, hold pads as a chord and the page names it (Cmaj7, Am7/C, Dsus4 and so on), even with CHORD set to ROOT.
 - Fixes the start-up hang of 1.8.0 (the FM-1 went to safe mode). It only happened with the drone-lane mute change on top of the other changes (cause not found), so that change is taken out: HOME + the lane C key starts and stops the drone as it did in 1.7.7. Everything else of 1.8.0 stays.
 - The About page shows the battery in quarters (75 TO 100%, USB POWER when plugged in) instead of a percentage, and the first start no longer writes the FM library to flash.
 

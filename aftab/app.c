@@ -1861,6 +1861,32 @@ static void chord_quality(int pc, char *q)
     }
 }
 
+static int chord_name(char *o)                          /* the chord the pads held make (3 or more, or a power chord), as "Cmaj7" or "Am7/C"; 0 if none */
+{
+    static const struct { uint16_t m; const char *n; } T[] = {
+        {0x091, ""}, {0x089, "m"}, {0x049, "dim"}, {0x111, "+"}, {0x085, "sus2"}, {0x0A1, "sus4"},
+        {0x291, "6"}, {0x289, "m6"}, {0x491, "7"}, {0x891, "maj7"}, {0x489, "m7"}, {0x889, "mM7"},
+        {0x249, "dim7"}, {0x449, "m7b5"}, {0x511, "7#5"}, {0x4A1, "7sus4"}, {0x095, "add9"}, {0x08D, "madd9"},
+        {0x495, "9"}, {0x895, "maj9"}, {0x48D, "m9"}, {0x411, "7(no5)"}, {0x811, "maj7(no5)"}, {0x409, "m7(no5)"}, {0x081, "5"}};
+    uint32_t m = 0;
+    int bass = -1, np = 0;
+    for (int k = 0; k < NKEYS; k++)
+        if (kheld & (1u << k)) { const int pc = (53 + k) % 12; if (bass < 0) bass = pc; if (!((m >> pc) & 1u)) np++; m |= 1u << pc; }
+    if (np < 2 || np > 6) return 0;
+    for (int pass = 0; pass < 2; pass++)                /* the lowest pad as the root first, then any other */
+        for (int r = 0; r < 12; r++) {
+            if (!((m >> r) & 1u) || (pass == 0 && r != bass)) continue;
+            const uint32_t rot = ((m >> r) | (m << (12 - r))) & 0xFFFu;
+            for (unsigned t = 0; t < sizeof T / sizeof T[0]; t++)
+                if (T[t].m == rot) {
+                    o[0] = 0; cat(o, KEYN[r]); cat(o, T[t].n);
+                    if (r != bass) { cat(o, "/"); cat(o, KEYN[bass]); }
+                    return 1;
+                }
+        }
+    return 0;
+}
+
 static void gfx_key(void)                               /* one octave of piano: the scale lit, each key named by its chord, the pads held shown */
 {
     static const uint8_t WK[7] = {0, 2, 4, 5, 7, 9, 11}, BK[5] = {1, 3, 6, 8, 10}, BW[5] = {0, 1, 3, 4, 5};
@@ -1890,6 +1916,7 @@ static void gfx_key(void)                               /* one octave of piano: 
         }
     }
     if (!V_POLY && CHD) cv_text(10, 98, &FONT_XS, "CHORDS NEED POLY (GLO)", C_GRAY);
+    if (V_POLY) { char cn[24]; if (chord_name(cn)) cv_text(10, 91, &FONT_B, cn, C_HI); }      /* the chord played by hand, named */
     cv_blit(0, 28);
 }
 
