@@ -4,6 +4,7 @@ Versions follow `MAJOR.MINOR.PATCH`. Each release is a git tag and a GitHub Rele
 Work in progress is listed under **Unreleased** until a version is cut.
 
 ## Unreleased
+- Stutter (live FX) loops the last eighth note, in time with the tempo, instead of a 32nd that buzzed like many tiny sounds. Under 120 BPM it uses a sixteenth (the buffer holds 250 ms).
 - FM: a new factory library of 32 sounds for chords: 16 stabs and 16 held chord sounds, replacing the old ones. A slot you edited or saved over keeps your sound.
 - Pop-up messages (SONG SAVED and the like) have their text centred in the box.
 - Section cards: the EMPTY label and the length number sit inside the card, clear of the lane strips.

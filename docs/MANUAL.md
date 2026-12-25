@@ -44,7 +44,7 @@ While HOME is held the four knobs are the selected lane's own HOME knobs (SELECT
 | C# (high, C5 side) | Riser: a high-pass sweep and a growing noise wash that climb over two bars (eight beats, at the current tempo) while held, built around the music, which stays at about 40 % at the top so you still hear the track; let go and it drops straight back. |
 | F# (high, F5 side) | Lo-fi: the mix crushed to a low sample rate and few bits. |
 | F# (F#4) | Note repeat: while the sequencer runs, the last notes and drums are played again half way through every step (32nd notes), also over rests. |
-| G# (G#4) | Stutter: the last 32nd note of the mix is looped while held. It plays in mono. |
+| G# (G#4) | Stutter: the last eighth note of the mix is looped while held (a sixteenth or shorter below 120 BPM, so it stays in time). It plays in mono. |
 | D# (high, D#5) | Tape stop: the mix slows down and stops over half a second, then jumps back when you let go. It plays in mono. |
 
 The gater and pump follow the sequencer's tempo (and the tempo knob when it is stopped). The effects work on the whole mix, glide in and out, and the screen names the one that is on. A quick tap of HOME by itself still goes on to the lane's page; holding it without pressing a key does nothing. The other pads, and the pads while HOME is not held, play notes as usual.
