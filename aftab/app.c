@@ -3996,7 +3996,7 @@ static void input(void)
         grp = 0; page = PG_FM; focus = -1; lcd_fill(0, 0, 240, 240, C_BLACK);
     }
     else if (down & (1u << B_EDIT)) page = arow == 2 ? PG_DRM : IS_FM ? PG_FM : IS_DR ? PG_DRN : page == PG_OSC ? PG_FILT : page == PG_FILT ? PG_PW : page == PG_PW ? PG_UNI : PG_OSC;   /* EDIT: OSC, FILTER, PWM and round; the drum row edits drums */
-    if (arow == 2 && (down & ((1u << B_ENV) | (1u << B_LFO)))) { message = (down & (1u << B_ENV)) ? "NO ENVELOPE ON DRUMS" : "NO LFO ON DRUMS"; down &= ~((1u << B_ENV) | (1u << B_LFO)); }   /* those pages are the synth's, not the drums' */
+    if ((arow == 2 || IS_DR) && (down & ((1u << B_ENV) | (1u << B_LFO)))) { message = (down & (1u << B_ENV)) ? (arow == 2 ? "NO ENVELOPE ON DRUMS" : "NO ENVELOPE ON DRONE") : (arow == 2 ? "NO LFO ON DRUMS" : "NO LFO ON DRONE"); down &= ~((1u << B_ENV) | (1u << B_LFO)); }   /* those pages are the synth's, not the drums' */
     if (IS_DR && (down & ((1u << B_ENV) | (1u << B_LFO) | (1u << B_ARP)))) set_arow(0);      /* these belong to the synth */
     if ((down & (1u << B_ENV)) && !IS_FM && !IS_BASS) page = PG_ENV;
     if ((down & (1u << B_LFO)) && !IS_FM && !IS_BASS) {          /* LFO: LFO 1, and each press after the next LFO */
