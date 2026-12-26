@@ -3203,7 +3203,7 @@ static void seq_rec_key(int k, int row, const int *notes, int n)    /* live reco
     float len = seq_step_len();
     uint32_t pos = sq_pos + (sq_acc > len * 0.5f ? 1u : 0u);       /* it lands on the nearest step */
     const uint32_t now = plat_ms();
-    if (row == grp_row && now - grp_t < 90u) pos = grp_pos;         /* pads put down together are one chord: the same step (not split by the rounding) */
+    if (row == grp_row && now - grp_t < 120u) pos = grp_pos;         /* pads put down together are one chord: the same step (not split by the rounding) */
     else { grp_t = now; grp_pos = pos; grp_row = row; }
     int s = (int)((pos - sq_base) % SQLEN(row));
     rec_fresh[k] = sq_cnt(row, s) == 0;

@@ -3,7 +3,7 @@
  * It runs in the audio thread (app_render), on our own tempo or a computer's MIDI clock (6 ticks a step). */
 #define SQ_STEPS 128
 #define SQ_NPAT 6                                     /* sections */
-#define SQ_POLY 4                                     /* notes a step can hold (a chord) */
+#define SQ_POLY 6                                     /* notes a step can hold (a chord) */
 #define SQ_DW (SQ_STEPS / 32)                         /* 32-bit words a drum sound's steps fill */
 typedef struct {
     uint8_t len;                                       /* steps it plays (1..128) */
