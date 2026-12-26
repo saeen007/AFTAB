@@ -2892,12 +2892,23 @@ static void sq_set_len(int r, int s, int n)             /* n steps: up to 15 by 
         if (n < L) { const int e = (s + n) % L; if (!sq_cnt(r, e)) sqm(r)->f[e] |= 2; }
     }
 }
+static uint32_t sq_gv_t;                                 /* when the GATE knob was last turned: the view follows the end of the note */
+static int sq_view_base(void)                            /* the first step of the bar shown: the cursor's, or where the note being lengthened ends */
+{
+    int at = sq_curs;
+    if (sq_gv_t && plat_ms() - sq_gv_t < 1500u && grp == 1 && arow != 2 && sq_cnt(arow, sq_curs)) {
+        const int n = sq_len_idx(arow, sq_curs), L = SQLEN(arow);
+        at = sq_curs + (n > 1 ? n - 1 : 0);
+        if (at >= L) at = L - 1;
+    }
+    return at / 16 * 16;
+}
 static void gfx_seq(void)
 {
     if (grp == 0) { gfx_cards(); return; }
     if (grp == 3) { gfx_song(); return; }
     sq_clamp();
-    const int len = SQLEN(arow), base = sq_curs / 16 * 16;      /* sixteen steps are shown: the bar the cursor is in */
+    const int len = SQLEN(arow), base = sq_view_base();      /* sixteen steps are shown: the bar the cursor is in (while the GATE turns, the one where the note ends) */
     cv_begin(240, 120, C_BLACK);
     if (arow == 2) {                                   /* eleven lanes of sixteen steps */
         for (int l = 0; l < NDRUM; l++) {
@@ -2986,7 +2997,7 @@ static void seq_title(void)
     for (const char *w = SQ_SEC[SQCUR(arow)]; *w && n < 22; w++) t[n++] = *w;
     t[n] = 0;
     sq_clamp();
-    b[0] = (char)('0' + sq_curs / 16 + 1); b[1] = '/'; b[2] = (char)('0' + (SQLEN(arow) + 15) / 16); b[3] = 0;        /* the bar shown, of how many */
+    b[0] = (char)('0' + sq_view_base() / 16 + 1); b[1] = '/'; b[2] = (char)('0' + (SQLEN(arow) + 15) / 16); b[3] = 0;        /* the bar shown, of how many */
     if (grp == 0 || grp == 3) { const char *w = grp == 0 ? "SECTIONS" : "SONG"; n = 0; while (*w) t[n++] = *w++; t[n] = 0; b[0] = 0; }      /* the cards: no lane, no bar */
     cv_begin(240, 24, C_BLACK);
     cv_text(10, 2, &FONT_B, t, C_WHITE);
@@ -3165,7 +3176,7 @@ static void seq_turn(int k, int d)
                 sq_dput(sq_lane, sq_curs, v > 0, v == 2);
                 if (v) push_row(2, 1, sq_lane);
             } else if (sq_cnt(arow, sq_curs) == 0) message = "NO NOTE ON THIS STEP";
-            else { sq_set_len(arow, sq_curs, sq_len_idx(arow, sq_curs) + s); redraw = 1; }        /* GATE: how many steps the note sounds */
+            else { sq_set_len(arow, sq_curs, sq_len_idx(arow, sq_curs) + s); sq_gv_t = plat_ms() | 1u; redraw = 1; }        /* GATE: how many steps the note sounds */
         }
     } else if (grp == 2) {
         if (k == 0) knob(&SQSW, d);
@@ -3187,8 +3198,13 @@ static void seq_rec_hit(int row, int note)             /* live recording of a dr
 }
 static void seq_rec_key(int k, int row, const int *notes, int n)    /* live recording of a key (a chord when chord mode is on) */
 {
+    static uint32_t grp_t, grp_pos;
+    static int grp_row = -1;
     float len = seq_step_len();
     uint32_t pos = sq_pos + (sq_acc > len * 0.5f ? 1u : 0u);       /* it lands on the nearest step */
+    const uint32_t now = plat_ms();
+    if (row == grp_row && now - grp_t < 90u) pos = grp_pos;         /* pads put down together are one chord: the same step (not split by the rounding) */
+    else { grp_t = now; grp_pos = pos; grp_row = row; }
     int s = (int)((pos - sq_base) % SQLEN(row));
     rec_fresh[k] = sq_cnt(row, s) == 0;
     if (rec_fresh[k]) sqm(row)->f[s] = 0;                /* an end mark of a long note left here would tie the new one */
@@ -3204,6 +3220,9 @@ static void seq_rec_end(int k)                         /* the key came up: how l
     g = (g + 2) / 4;                                    /* quantised: a whole number of steps (a quick tap keeps the usual short gate) */
     if (g > 15) {                                       /* longer than a gate can say: tied, and a mark on the step where it ends */
         const int L = SQLEN(r);
+        const int had = (sqm(r)->f[s] & 2) ? sq_tie_steps(r, s) : 0;
+        if (!rec_fresh[k] && had >= g) return;           /* a chord keeps its longest note */
+        if (had) { const int e0 = (s + had) % L; if (e0 != s && !sq_cnt(r, e0) && (sqm(r)->f[e0] & 2)) sqm(r)->f[e0] &= (uint8_t)~2u; }
         sqm(r)->f[s] = (uint8_t)((sqm(r)->f[s] & 1) | 2 | (63 << 2));
         if (g < L) { const int e = (s + g) % L; if (!sq_cnt(r, e)) sqm(r)->f[e] = 2; }
         return;
@@ -4374,6 +4393,7 @@ static void gfx_step_badge(void)                        /* an amber STEP in the 
 }
 void app_frame(void)
 {
+    if (sq_gv_t && plat_ms() - sq_gv_t >= 1500u) { sq_gv_t = 0; redraw = 1; }                 /* the bar view goes back to the cursor's */
     static int last_n, was_on, last_ph = -1, was_step;
     if (rec_hold == 2) {                                /* the clear countdown owns the screen */
         input();

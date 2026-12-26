@@ -1,0 +1,260 @@
+wait 4500
+tap SEQ
+wait 200
+tap SEQ
+wait 200
+spin SELECT 1
+wait 50
+spin K2 1
+wait 20
+spin K2 1
+wait 20
+spin K2 1
+wait 20
+spin K2 1
+wait 20
+spin K2 1
+wait 20
+spin K2 1
+wait 20
+spin K2 1
+wait 20
+spin K2 1
+wait 20
+spin K2 1
+wait 20
+spin K2 1
+wait 20
+spin K2 1
+wait 20
+spin K2 1
+wait 20
+spin K2 1
+wait 20
+spin K2 1
+wait 20
+spin K2 1
+wait 20
+spin K2 1
+wait 20
+spin K2 1
+wait 20
+spin K2 1
+wait 20
+spin K2 1
+wait 20
+spin K2 1
+wait 20
+spin K2 1
+wait 20
+spin K2 1
+wait 20
+spin K2 1
+wait 20
+spin K2 1
+wait 20
+spin K2 1
+wait 20
+spin K2 1
+wait 20
+spin K2 1
+wait 20
+spin K2 1
+wait 20
+spin K2 1
+wait 20
+spin K2 1
+wait 20
+spin K2 1
+wait 20
+spin SELECT -1
+wait 100
+tap PLAY
+wait 100
+tap REC
+wait 2150
+key 0 down
+wait 35
+key 4 down
+wait 30
+key 7 down
+wait 600
+key 0 up
+wait 20
+key 4 up
+key 7 up
+wait 1200
+shot r.png
+wait 100
+shot r.png
+tap REC
+tap PLAY
+wait 200
+tap REC
+tap PLAY
+wait 300
+spin K1 -1
+wait 10
+spin K1 -1
+wait 10
+spin K1 -1
+wait 10
+spin K1 -1
+wait 10
+spin K1 -1
+wait 10
+spin K1 -1
+wait 10
+spin K1 -1
+wait 10
+spin K1 -1
+wait 10
+spin K1 -1
+wait 10
+spin K1 -1
+wait 10
+spin K1 -1
+wait 10
+spin K1 -1
+wait 10
+spin K1 -1
+wait 10
+spin K1 -1
+wait 10
+spin K1 -1
+wait 10
+spin K1 -1
+wait 10
+spin K1 -1
+wait 10
+spin K1 -1
+wait 10
+spin K1 -1
+wait 10
+spin K1 -1
+wait 10
+spin K1 -1
+wait 10
+spin K1 -1
+wait 10
+spin K1 -1
+wait 10
+spin K1 -1
+wait 10
+spin K1 -1
+wait 10
+spin K1 -1
+wait 10
+spin K1 -1
+wait 10
+spin K1 -1
+wait 10
+spin K1 -1
+wait 10
+spin K1 -1
+wait 10
+spin K1 -1
+wait 10
+spin K1 -1
+wait 10
+spin K1 -1
+wait 10
+spin K1 -1
+wait 10
+spin K1 -1
+wait 10
+spin K1 -1
+wait 10
+spin K1 -1
+wait 10
+spin K1 -1
+wait 10
+spin K1 -1
+wait 10
+spin K1 -1
+wait 10
+spin K1 -1
+wait 10
+spin K1 -1
+wait 10
+spin K1 -1
+wait 10
+spin K1 -1
+wait 10
+spin K1 -1
+wait 10
+spin K1 -1
+wait 10
+spin K1 -1
+wait 10
+spin K1 -1
+wait 10
+spin K1 -1
+wait 10
+spin K1 -1
+wait 10
+spin K1 -1
+wait 10
+spin K1 -1
+wait 10
+spin K1 -1
+wait 10
+spin K1 -1
+wait 10
+spin K1 -1
+wait 10
+spin K1 -1
+wait 10
+spin K1 -1
+wait 10
+spin K1 -1
+wait 10
+spin K1 -1
+wait 10
+spin K1 -1
+wait 10
+spin K1 1
+wait 10
+spin K1 1
+wait 10
+spin K1 1
+wait 10
+spin K1 1
+wait 10
+spin K1 1
+wait 10
+spin K1 1
+wait 10
+spin K1 1
+wait 10
+spin K1 1
+wait 10
+spin K1 1
+wait 10
+spin K1 1
+wait 10
+spin K1 1
+wait 10
+spin K1 1
+wait 10
+spin K1 1
+wait 10
+spin K1 1
+wait 10
+spin K1 1
+wait 10
+spin K1 1
+wait 10
+wait 200
+shot s.png
+wait 100
+shot s.png
+spin K1 1
+wait 20
+spin K1 1
+wait 20
+spin K1 1
+wait 20
+shot s2.png
+wait 100
+shot s2.png
