@@ -440,10 +440,13 @@ void fx_space(const float *dbus, const float *rbus, float *ol, float *or_, int n
 #define PF_TS 1024u                                     /* tape stop: the mix slows to a halt, half a second */
 #define PF_AP 2048u                                     /* auto-pan: the mix swings left and right once a beat */
 #define PF_TR 4096u                                     /* tremolo: the mix's level pulses in sixteenths of the tempo */
+#define PF_PH 8192u                                     /* phaser: four all-pass stages swept slowly through the mix, with some feedback */
+#define PF_FL 16384u                                    /* flanger: a short sweeping echo (1 to 4 ms) with feedback */
 static volatile uint32_t pf_on;                         /* the effects held right now (the screen sets it, the audio reads it) */
 static float pf_lhz = 20000.0f, pf_hhz = 20.0f;         /* the two cutoffs, gliding */
 static float pf_rv, pf_dl;                              /* the two throws, 0..1 */
-static float pf_ap, pf_tr;                              /* auto-pan and tremolo amounts 0..1 */
+static float pf_ap, pf_tr, pf_ph, pf_fl;                /* auto-pan, tremolo, phaser and flanger amounts 0..1 */
+                             /* auto-pan and tremolo amounts 0..1 */
 static float pf_gt, pf_pm, pf_lf, pf_rs;                /* gater, pump and lo-fi amounts 0..1, and how far up the riser is */
 static float pf_a1[2], pf_a2[2], pf_b1[2], pf_b2[2];    /* the filters' poles, a side each */
 
@@ -461,6 +464,10 @@ static void pf_block(int n, float bpm)                              /* once a bl
     pf_tr += ((on & PF_TR ? 1.0f : 0.0f) - pf_tr) * 0.3f;
     if (pf_ap < 0.005f) pf_ap = 0.0f;
     if (pf_tr < 0.005f) pf_tr = 0.0f;
+    pf_ph += ((on & PF_PH ? 1.0f : 0.0f) - pf_ph) * 0.2f;
+    pf_fl += ((on & PF_FL ? 1.0f : 0.0f) - pf_fl) * 0.2f;
+    if (pf_ph < 0.005f) pf_ph = 0.0f;
+    if (pf_fl < 0.005f) pf_fl = 0.0f;
     if (on & PF_RS) { const float st = (float)n * bpm / (480.0f * SR); pf_rs = pf_rs + st < 1.0f ? pf_rs + st : 1.0f; }      /* two bars (eight beats) to the top, at the tempo */
     else { pf_rs *= 0.4f; if (pf_rs < 0.002f) pf_rs = 0.0f; }
     if (pf_gt < 0.005f) pf_gt = 0.0f;
@@ -495,14 +502,49 @@ static void pf_render(float *l, float *r, int n)        /* two poles of low-pass
 static float pf_gg = 1.0f, pf_hl[2], pf_rb1[2], pf_rb2[2];
 static uint32_t pf_seed = 12345u;
 static int pf_hc;
+#define PF_FN 224                                       /* the flanger's two delay lines (in the spare RAM): 4 ms at most */
+static int16_t pf_fd[2][PF_FN] PLAT_SPARE;
+static int pf_fw;
+static float pf_pax[2][4], pf_pay[2][4], pf_pfb[2], pf_plfo, pf_flfo;     /* the phaser's all-pass memories, feedback and sweep place; the flanger's sweep place */
 static float pf_gl = 1.0f, pf_gr = 1.0f;                 /* auto-pan's and tremolo's gains, a side each */
-static void pf_fx2(float *l, float *r, int n, float ph, float dph)
+static void pf_fx2(float *l, float *r, int n, float ph0, float dph)
 {
-    const int gt = pf_gt > 0.0f || pf_pm > 0.0f, lf = pf_lf > 0.0f, rs = pf_rs > 0.0f, ap = pf_ap > 0.0f, tr = pf_tr > 0.0f;
-    if (!gt && !lf && !rs && !ap && !tr) { pf_gg = 1.0f; pf_hc = 0; for (int c = 0; c < 2; c++) pf_rb1[c] = pf_rb2[c] = 0.0f; return; }
+    const int gt = pf_gt > 0.0f || pf_pm > 0.0f, lf = pf_lf > 0.0f, rs = pf_rs > 0.0f, ap = pf_ap > 0.0f, tr = pf_tr > 0.0f, ph = pf_ph > 0.0f, fl = pf_fl > 0.0f;
+    if (!ph) { for (int c = 0; c < 2; c++) { pf_pfb[c] = 0.0f; for (int s = 0; s < 4; s++) pf_pax[c][s] = pf_pay[c][s] = 0.0f; } }
+    if (!fl) { for (int c = 0; c < 2; c++) for (int i = 0; i < PF_FN; i++) pf_fd[c][i] = 0; }
+    if (!gt && !lf && !rs && !ap && !tr && !ph && !fl) { pf_gg = 1.0f; pf_hc = 0; for (int c = 0; c < 2; c++) pf_rb1[c] = pf_rb2[c] = 0.0f; return; }
     const float kr = rs ? one_pole(100.0f * fm_exp2f(5.32f * pf_rs)) : 0.0f, nz = 0.3f * pf_rs * pf_rs, rb = 0.6f;
+    float pa0 = 0.0f, pa1 = 0.0f, fd0 = 0.0f, fd1 = 0.0f;       /* the sweeps at the start and the end of the block: the sample in between is a straight line */
+    const float inv = 1.0f / (float)n;
+    if (ph) { pa0 = 0.62f + 0.3f * fm_sinf(6.2831853f * pf_plfo); pf_plfo += (float)n * (0.35f / SR); pf_plfo -= (float)(int)pf_plfo; pa1 = 0.62f + 0.3f * fm_sinf(6.2831853f * pf_plfo); }
+    if (fl) { fd0 = 100.0f + 90.0f * fm_sinf(6.2831853f * pf_flfo); pf_flfo += (float)n * (0.2f / SR); pf_flfo -= (float)(int)pf_flfo; fd1 = 100.0f + 90.0f * fm_sinf(6.2831853f * pf_flfo); }
     for (int i = 0; i < n; i++) {
-        float p = ph + (float)i * dph; p -= (float)(int)p;
+        float p = ph0 + (float)i * dph; p -= (float)(int)p;
+        if (ph) {
+            const float a = pa0 + (pa1 - pa0) * (float)i * inv;
+            for (int c = 0; c < 2; c++) {
+                const float x = c ? r[i] : l[i];
+                float v = x + 0.55f * pf_pfb[c];
+                for (int s = 0; s < 4; s++) { const float y = a * v + pf_pax[c][s] - a * pf_pay[c][s]; pf_pax[c][s] = v; pf_pay[c][s] = y; v = y; }
+                pf_pfb[c] = v;
+                const float o = x + 0.5f * pf_ph * (v - x);
+                if (c) r[i] = o; else l[i] = o;
+            }
+        }
+        if (fl) {
+            const float d = fd0 + (fd1 - fd0) * (float)i * inv;
+            float q = (float)pf_fw - d; if (q < 0.0f) q += (float)PF_FN;
+            const int i0 = (int)q, i1 = i0 + 1 < PF_FN ? i0 + 1 : 0; const float fr = q - (float)i0;
+            for (int c = 0; c < 2; c++) {
+                const float x = c ? r[i] : l[i];
+                const float del = ((float)pf_fd[c][i0] + fr * (float)(pf_fd[c][i1] - pf_fd[c][i0])) * (1.0f / 16384.0f);
+                float w = x + 0.6f * del; w = w > 1.99f ? 1.99f : w < -1.99f ? -1.99f : w;
+                pf_fd[c][pf_fw] = (int16_t)(w * 16384.0f);
+                const float o = x + 0.5f * pf_fl * (del - x);
+                if (c) r[i] = o; else l[i] = o;
+            }
+            if (++pf_fw >= PF_FN) pf_fw = 0;
+        }
         if (gt || pf_gg < 0.999f) {
             const float s = p * 4.0f - (float)(int)(p * 4.0f);
             const float g1 = 1.0f - pf_gt * (s < 0.5f ? 0.0f : 0.95f);

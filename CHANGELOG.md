@@ -5,7 +5,7 @@ Work in progress is listed under **Unreleased** until a version is cut.
 
 ## Unreleased
 - GLO has a fifth page, LIVE FX: choose which effect each black key plays while HOME is held (KEY, EFFECT, RESET). The choice is saved. A key can be left with NONE, and an effect is on one key only.
-- New live effects, not on a key until you put them there: AUTO PAN and TREMOLO.
+- New live effects, not on a key until you put them there: AUTO PAN, TREMOLO, PHASER and FLANGER. (If you had set a key to NONE on the LIVE FX page before this, press RESET once.)
 
 ## 1.8.3 - 2026-12-27
 - Fixes 1.8.2: songs saved with the first firmware versions showed CANNOT READ (the six-note change altered their layout). They are fixed and nothing was lost. Install 1.8.3, not 1.8.2.

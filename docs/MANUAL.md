@@ -49,7 +49,7 @@ While HOME is held the four knobs are the selected lane's own HOME knobs (SELECT
 
 On the GLO page, SELECT's fifth page (LIVE FX) lets you move the effects between the black keys: KEY picks the key; EFFECT only looks through the list (the screen says which key has it now) and changes nothing; SET (turn right) gives the key that effect, or NONE (a key with no effect); RESET (four turns right) puts the table above back. An effect sits on one key only: setting one that is on another key takes it off that key. It is saved with your settings.
 
-Two more effects are not on a key at first; give them one on the LIVE FX page: **AUTO PAN** (the mix swings left and right once a beat) and **TREMOLO** (the mix's level pulses in sixteenths of the tempo).
+Four more effects are not on a key at first; give them one on the LIVE FX page: **AUTO PAN** (the mix swings left and right once a beat) and **TREMOLO** (the mix's level pulses in sixteenths of the tempo), **PHASER** (four all-pass stages swept slowly through the mix, a soft whoosh) and **FLANGER** (a short sweeping echo with feedback, a sharper jet-like whoosh).
 
 The gater and pump follow the sequencer's tempo (and the tempo knob when it is stopped). The effects work on the whole mix, glide in and out, and the screen names the one that is on. A quick tap of HOME by itself still goes on to the lane's page; holding it without pressing a key does nothing. The other pads, and the pads while HOME is not held, play notes as usual.
 
