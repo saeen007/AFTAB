@@ -438,9 +438,12 @@ void fx_space(const float *dbus, const float *rbus, float *ol, float *or_, int n
 #define PF_NR 256u                                      /* note repeat: the last notes and drums played again every half step (the sequencer does it) */
 #define PF_ST 512u                                      /* stutter: the last eighth note (or the longest note value that fits 250 ms) of the mix looped */
 #define PF_TS 1024u                                     /* tape stop: the mix slows to a halt, half a second */
+#define PF_AP 2048u                                     /* auto-pan: the mix swings left and right once a beat */
+#define PF_TR 4096u                                     /* tremolo: the mix's level pulses in sixteenths of the tempo */
 static volatile uint32_t pf_on;                         /* the effects held right now (the screen sets it, the audio reads it) */
 static float pf_lhz = 20000.0f, pf_hhz = 20.0f;         /* the two cutoffs, gliding */
 static float pf_rv, pf_dl;                              /* the two throws, 0..1 */
+static float pf_ap, pf_tr;                              /* auto-pan and tremolo amounts 0..1 */
 static float pf_gt, pf_pm, pf_lf, pf_rs;                /* gater, pump and lo-fi amounts 0..1, and how far up the riser is */
 static float pf_a1[2], pf_a2[2], pf_b1[2], pf_b2[2];    /* the filters' poles, a side each */
 
@@ -454,6 +457,10 @@ static void pf_block(int n, float bpm)                              /* once a bl
     pf_gt += ((on & PF_GT ? 1.0f : 0.0f) - pf_gt) * 0.4f;
     pf_pm += ((on & PF_PM ? 1.0f : 0.0f) - pf_pm) * 0.4f;
     pf_lf += ((on & PF_LF ? 1.0f : 0.0f) - pf_lf) * 0.25f;
+    pf_ap += ((on & PF_AP ? 1.0f : 0.0f) - pf_ap) * 0.3f;
+    pf_tr += ((on & PF_TR ? 1.0f : 0.0f) - pf_tr) * 0.3f;
+    if (pf_ap < 0.005f) pf_ap = 0.0f;
+    if (pf_tr < 0.005f) pf_tr = 0.0f;
     if (on & PF_RS) { const float st = (float)n * bpm / (480.0f * SR); pf_rs = pf_rs + st < 1.0f ? pf_rs + st : 1.0f; }      /* two bars (eight beats) to the top, at the tempo */
     else { pf_rs *= 0.4f; if (pf_rs < 0.002f) pf_rs = 0.0f; }
     if (pf_gt < 0.005f) pf_gt = 0.0f;
@@ -488,10 +495,11 @@ static void pf_render(float *l, float *r, int n)        /* two poles of low-pass
 static float pf_gg = 1.0f, pf_hl[2], pf_rb1[2], pf_rb2[2];
 static uint32_t pf_seed = 12345u;
 static int pf_hc;
+static float pf_gl = 1.0f, pf_gr = 1.0f;                 /* auto-pan's and tremolo's gains, a side each */
 static void pf_fx2(float *l, float *r, int n, float ph, float dph)
 {
-    const int gt = pf_gt > 0.0f || pf_pm > 0.0f, lf = pf_lf > 0.0f, rs = pf_rs > 0.0f;
-    if (!gt && !lf && !rs) { pf_gg = 1.0f; pf_hc = 0; for (int c = 0; c < 2; c++) pf_rb1[c] = pf_rb2[c] = 0.0f; return; }
+    const int gt = pf_gt > 0.0f || pf_pm > 0.0f, lf = pf_lf > 0.0f, rs = pf_rs > 0.0f, ap = pf_ap > 0.0f, tr = pf_tr > 0.0f;
+    if (!gt && !lf && !rs && !ap && !tr) { pf_gg = 1.0f; pf_hc = 0; for (int c = 0; c < 2; c++) pf_rb1[c] = pf_rb2[c] = 0.0f; return; }
     const float kr = rs ? one_pole(100.0f * fm_exp2f(5.32f * pf_rs)) : 0.0f, nz = 0.3f * pf_rs * pf_rs, rb = 0.6f;
     for (int i = 0; i < n; i++) {
         float p = ph + (float)i * dph; p -= (float)(int)p;
@@ -501,6 +509,14 @@ static void pf_fx2(float *l, float *r, int n, float ph, float dph)
             const float e = 1.0f - p, g2 = 1.0f - pf_pm * 0.85f * e * e * e;
             pf_gg += (g1 * g2 - pf_gg) * 0.02f;
             l[i] *= pf_gg; r[i] *= pf_gg;
+        }
+        if (ap || tr) {                                  /* the two LFOs run on the beat; their gains are worked out every fourth sample */
+            if ((i & 3) == 0) {
+                pf_gl = pf_gr = 1.0f;
+                if (tr) pf_gl = pf_gr = 1.0f - pf_tr * 0.85f * (0.5f + 0.5f * fm_sinf(6.2831853f * 4.0f * p));
+                if (ap) { const float th = 0.7853982f * (1.0f + pf_ap * fm_sinf(6.2831853f * p)); pf_gl *= 1.4142136f * fm_cosf(th); pf_gr *= 1.4142136f * fm_sinf(th); }
+            }
+            l[i] *= pf_gl; r[i] *= pf_gr;
         }
         if (lf) {
             if (pf_hc <= 0) { pf_hl[0] = l[i]; pf_hl[1] = r[i]; pf_hc = 5; }

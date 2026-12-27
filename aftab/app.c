@@ -735,14 +735,16 @@ static void bank_defaults(int n)
 }
 
 static float comb_buf[NROW * NVOICE][CB_N] PLAT_POOL;                 /* each voice's comb filter */
-#define NPFX 11
+#define NPFX 11                                         /* the black keys */
+#define NFX 13                                          /* the effects: bits of pf_on; the first 11 were the keys' own from the start */
+#define HNONE NFX                                       /* a key with no effect */
 static const uint8_t HFX[NPFX] = {1, 3, 5, 8, 10, 17, 20, 25, 13, 15, 22};   /* the black keys F# G# A# C# D# A# C# F#: low-pass, high-pass, reverb throw, delay throw, gater, pump, riser, lo-fi (bit n of pf_on) */
-static const char *const HFXN[NPFX] = {"LOW-PASS", "HIGH-PASS", "REVERB THROW", "DELAY THROW", "GATER", "PUMP", "RISER", "LO-FI", "NOTE REPEAT", "STUTTER", "TAPE STOP"};
-static const char *const HFXS[NPFX] = {"LP", "HP", "RV", "DL", "GT", "PM", "RS", "LF", "RP", "ST", "TP"};
+static const char *const HFXN[NFX + 1] = {"LOW-PASS", "HIGH-PASS", "REVERB THROW", "DELAY THROW", "GATER", "PUMP", "RISER", "LO-FI", "NOTE REPEAT", "STUTTER", "TAPE STOP", "AUTO PAN", "TREMOLO", "NONE"};
+static const char *const HFXS[NFX + 1] = {"LP", "HP", "RV", "DL", "GT", "PM", "RS", "LF", "RP", "ST", "TP", "AP", "TR", "--"};
 static const uint8_t HKEY[NPFX] = {1, 3, 5, 8, 10, 13, 15, 17, 20, 22, 25};     /* the black keys, low to high: the places an effect can sit */
 static uint8_t hmap[NPFX];                              /* the effect on each of those places (a bit number of pf_on); the GLO page changes it */
 static uint8_t hm_sel, hm_clicks;                      /* the GLO page's: the key being set (a place in HKEY), the turns toward RESET */
-static void hmap_default(void) { for (int s = 0; s < NPFX; s++) for (int f = 0; f < NPFX; f++) if (HFX[f] == HKEY[s]) hmap[s] = (uint8_t)f; }
+static void hmap_default(void) { for (int s = 0; s < NPFX; s++) hmap[s] = HNONE; for (int s = 0; s < NPFX; s++) for (int f = 0; f < NPFX; f++) if (HFX[f] == HKEY[s]) hmap[s] = (uint8_t)f; }
 static int hslot(int k) { for (int s = 0; s < NPFX; s++) if (HKEY[s] == k) return s; return -1; }
 
 /* ---- Settings (kept in OBJ_CFG; more will join Bluetooth here) ---- */
@@ -755,7 +757,7 @@ static void cfg_load(void)
     const int cn = plat_store_load(OBJ_CFG, &acfg, sizeof acfg);       /* (a config saved before lane C had an arpeggiator is shorter: its ca[] stays zero) */
     if (cn < (int)offsetof(Cfg, ca) || acfg.magic != CFG_MAGIC || acfg.ble_off > 1 || acfg.tune < -50 || acfg.tune > 50) { acfg.magic = CFG_MAGIC; acfg.ble_off = 0; acfg.tune = 0; acfg.pad[0] = acfg.pad[1] = 0; for (int i = 0; i < 10; i++) acfg.ca[i] = 0; acfg.us = 0; for (int i = 0; i < 12; i++) acfg.e3[i] = 0; for (int k = 0; k < NKIT - NKIT_B; k++) for (int d = 0; d < NDRUM; d++) for (int i = 0; i < 4; i++) acfg.kp[k][d][i] = 0; for (int i = 0; i < 40; i++) acfg.dr[i] = i < DN_N ? DN_DEF[i] : 0; acfg.dr[DN_X_LVL] = 80; acfg.dr[DN_X_MODE] = 1; }
     hmap_default();                                    /* the live-FX keys: as saved (an effect plus one on each), or the factory places */
-    if (cn >= (int)(offsetof(Cfg, hm) + NPFX)) { unsigned seen = 0; int ok = 1; for (int i = 0; i < NPFX; i++) { const int e = (int)acfg.hm[i] - 1; if (e < 0 || e >= NPFX || (seen >> e & 1u)) ok = 0; else seen |= 1u << e; } if (ok) for (int i = 0; i < NPFX; i++) hmap[i] = (uint8_t)(acfg.hm[i] - 1); }
+    if (cn >= (int)(offsetof(Cfg, hm) + NPFX)) { unsigned seen = 0; int ok = 1; for (int i = 0; i < NPFX; i++) { const int e = (int)acfg.hm[i] - 1; if (e < 0 || e > NFX || (e < NFX && (seen >> e & 1u))) ok = 0; else if (e < NFX) seen |= 1u << e; } if (ok) for (int i = 0; i < NPFX; i++) hmap[i] = (uint8_t)(acfg.hm[i] - 1); }
     for (int i = 0; i < DN_N; i++) if (acfg.dr[i] > 100) acfg.dr[i] = DN_DEF[i];
     for (int i = 0; i < 32; i++) dn_p[i] = acfg.dr[i];       /* (the first 32 are the drone's) */
     if (dn_p[DN_INT] > 13) dn_p[DN_INT] = 1;
@@ -2609,7 +2611,7 @@ static void gfx_home_map(void)                          /* HOME held: the lanes 
         const int k = HKEY[sl], f = hmap[sl];
         int w = 0;
         while (WK[w] < k - 1) w++;
-        const int bx = (w + 1) * 15 - 5, on = (pf_on >> f) & 1;
+        const int bx = (w + 1) * 15 - 5, on = f < NFX && (pf_on >> f) & 1;
         cv_rect(bx, 72, 10, 28, on ? ORG : RGB(70, 52, 30));
         cv_text(bx + 5 - 6, 61, &FONT_XS, HFXS[f], on ? C_HI : C_GRAY);
     }
@@ -3474,13 +3476,13 @@ static void draw_page(void)
             note_name(53 + HKEY[hm_sel], kn);
             cv_text(10, 52, &FONT_B, kn, C_HI); cv_text(60, 52, &FONT_B, HFXN[hmap[hm_sel]], C_WHITE);
             cv_text(10, 80, &FONT_XS, "HOLD HOME AND PRESS THE KEY TO USE IT", C_GRAY);
-            cv_text(10, 92, &FONT_XS, "AN EFFECT SITS ON ONE KEY: IT SWAPS", C_GRAY);
-            cv_text(10, 104, &FONT_XS, "PLACES WITH THE ONE THERE NOW", C_GRAY);
+            cv_text(10, 92, &FONT_XS, "AN EFFECT SITS ON ONE KEY ONLY: PICKING", C_GRAY);
+            cv_text(10, 104, &FONT_XS, "ONE IN USE TAKES IT OFF ITS OTHER KEY", C_GRAY);
             cv_blit(0, 26);
             cells_begin();
             cell(0, "KEY", hm_sel * 100 / (NPFX - 1), kn);
             en[0] = 0; cat(en, HFXN[hmap[hm_sel]]);
-            cell(1, "EFFECT", hmap[hm_sel] * 100 / (NPFX - 1), en);
+            cell(1, "EFFECT", hmap[hm_sel] * 100 / NFX, en);
             pick_cell(2, "RESET", hm_clicks, 4, hm_clicks ? "KEEP GOING" : "TURN >");
             cells_end();
             break;
@@ -3902,8 +3904,8 @@ static void turn(int k, int d)
         if (grp == 4) {                                 /* live FX: the key, its effect, the factory places back (four turns right) */
             if (k == 0) { const int n = hm_sel + (d > 0 ? 1 : -1); hm_sel = (uint8_t)(n < 0 ? 0 : n >= NPFX ? NPFX - 1 : n); }
             else if (k == 1) {
-                const int old = hmap[hm_sel], ne = (old + (d > 0 ? 1 : NPFX - 1)) % NPFX;
-                for (int t = 0; t < NPFX; t++) if (hmap[t] == ne) hmap[t] = (uint8_t)old;      /* the effect that was there takes this key's old one */
+                const int old = hmap[hm_sel], ne = (old + (d > 0 ? 1 : NFX)) % (NFX + 1);      /* the effects, then NONE */
+                if (ne < NFX) for (int t = 0; t < NPFX; t++) if (hmap[t] == ne) hmap[t] = HNONE;      /* an effect sits on one key only: the key that had it is left with none */
                 hmap[hm_sel] = (uint8_t)ne; pf_on = 0; cfg_dirty = 1;
             } else if (k == 2) {
                 if (d < 0) hm_clicks = 0;
@@ -4018,7 +4020,7 @@ static void input(void)
             if (page == PG_ROWS && home_pend && (btn & (1u << B_HOME))) {        /* the lanes page: HOME held, the first four white keys mute the lanes */
                 for (int w = 0; w < 4; w++) if (k == HWK[w]) { perf_toggle(w); redraw = 1; }
                 for (int c = 0; c < SQ_NPAT; c++) if (k == HSK[c]) { sec_key(c); redraw = 1; }
-                { const int sl = hslot(k); if (sl >= 0) { pf_on |= 1u << hmap[sl]; redraw = 1; } }
+                { const int sl = hslot(k); if (sl >= 0 && hmap[sl] < NFX) { pf_on |= 1u << hmap[sl]; redraw = 1; } }
                 home_pend = 2;
                 continue;
             }
@@ -4065,7 +4067,7 @@ static void input(void)
             plat_midi_send(0x09u | 0x90u << 8 | (uint32_t)base << 16 | 100u << 24, TO_USB);
         } else if (!(keys & bit) && (old_keys & bit)) {
             seq_rec_end(k);
-            { const int sl = hslot(k); if (sl >= 0 && (pf_on & (1u << hmap[sl]))) { pf_on &= ~(1u << hmap[sl]); redraw = 1; } }
+            { const int sl = hslot(k); if (sl >= 0 && hmap[sl] < NFX && (pf_on & (1u << hmap[sl]))) { pf_on &= ~(1u << hmap[sl]); redraw = 1; } }
             for (int j = 0; j < nplay[k]; j++)
                 if (ncount[prow[k]][playing[k][j]] && --ncount[prow[k]][playing[k][j]] == 0) push_row(prow[k], 0, playing[k][j]);
             if (nplay[k]) plat_midi_send(0x08u | 0x80u << 8 | (uint32_t)(playing[k][0]) << 16, TO_USB);
