@@ -41,7 +41,7 @@ typedef struct {
     uint8_t hn[8];                                       /* notes held, in order (MONO and UNISON go back to the one before) */
     int nh;
     float last_hz;                                       /* the last note's pitch: glide starts from there */
-    uint8_t ft, fcut, fres, fdrv;                        /* the shared filter: OFF LP HP BP, cutoff, resonance, drive */
+    uint8_t br, ft, fcut, fres, fdrv;                        /* the shared filter: OFF LP HP BP, cutoff, resonance, drive */
     float fic1, fic2, fcs;                               /* its state, and the cutoff as smoothed */
     uint8_t lvl, slot;                                   /* its level and the library slot it has loaded (lane B's own are kept in fmst) */
 } FmI;
@@ -84,7 +84,7 @@ static void fm_apply(FmI *f)                               /* the screen's setti
     for (int o = 0; o < 4; o++) {
         const FmOp *p = &fmp.op[o];
         float lv = (float)p->level / 100.0f;
-        fm_amp[o] = lv * lv;
+        fm_amp[o] = lv * lv * ((FM_CAR[fm_algo] >> o) & 1 ? 1.0f : f->br <= 50 ? (float)f->br / 50.0f : 1.0f + (float)(f->br - 50) / 25.0f);      /* BRIGHT: the modulators' level, 50 as the sound was made */
         fm_rf[o] = FM_RAT[p->ratio] * fm_exp2f(((float)p->fine - 50.0f) / 1200.0f);
         fm_ar[o] = 1.0f / (fm_ta(p->a) * SR);
         fm_dc[o] = 1.0f - fm_exp2f(-3.0f * 1.4427f / (fm_td(p->d) * SR));
@@ -99,7 +99,7 @@ static void fm_apply(FmI *f)                               /* the screen's setti
 
 static void fm_init(void)
 {
-    for (int k = 0; k < 2; k++) { FmI *f = &fmi[k]; f->poly = 1; f->legato = 0; f->glide = 0; f->nh = 0; f->last_hz = 0.0f; f->lvl = 80; f->slot = 0; f->lfo_ph = 0.0f; f->age = 0; f->ft = 0; f->fcut = 100; f->fres = 20; f->fdrv = 0; f->fic1 = f->fic2 = 0.0f; f->fcs = -1.0f; }
+    for (int k = 0; k < 2; k++) { FmI *f = &fmi[k]; f->br = 50; f->poly = 1; f->legato = 0; f->glide = 0; f->nh = 0; f->last_hz = 0.0f; f->lvl = 80; f->slot = 0; f->lfo_ph = 0.0f; f->age = 0; f->ft = 0; f->fcut = 100; f->fres = 20; f->fdrv = 0; f->fic1 = f->fic2 = 0.0f; f->fcs = -1.0f; }
     for (int i = 0; i <= FM_TAB; i++) fm_tab[i] = fm_sinf(6.2831853f * (float)i / (float)FM_TAB);
     for (int k = 0; k < 2; k++) {
         FmI *f = &fmi[k];

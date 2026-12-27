@@ -845,6 +845,7 @@ void app_init(void)
     fm_load_slot(&fmi[0], fmst.cur);
     lane_c_fm = acfg.dr[DN_X_ENG] ? 1 : 0;                                  /* lane C: its engine, and the second FM's slot, level and voice settings */
     fmi[1].lvl = acfg.dr[DN_X_LVL];
+    fmi[1].br = acfg.pad3[0] >= 1 && acfg.pad3[0] <= 101 ? (uint8_t)(acfg.pad3[0] - 1) : 50;
     fmi[1].ft = acfg.dr[37]; fmi[1].fcut = acfg.dr[38]; fmi[1].fres = acfg.dr[39]; fmi[1].fdrv = acfg.dr[31];
     fmi[1].poly = acfg.dr[DN_X_MODE] & 3; fmi[1].legato = (acfg.dr[DN_X_MODE] >> 2) & 1; fmi[1].glide = acfg.dr[DN_X_GLIDE];
     fm_load_slot(&fmi[1], acfg.dr[DN_X_SLOT]);
@@ -1983,16 +1984,17 @@ static void gfx_glo(void)                               /* the four settings, a 
 
 /* ---- pages ---- */
 static void pct(int v, char *t);
-static uint8_t *home_p(int k) { if (IS_BASS) return k == 0 ? &bp.cut : k == 1 ? &bp.res : k == 2 ? &bp.drv : &bp.sub; if (IS_DR) return &dn_p[k == 0 ? DN_TILT : k == 1 ? DN_ODD : k == 2 ? DN_SPREAD : DN_DRIFT]; if (arow == 2) return &drm.p[drm.kit][hdrum][k]; if (IS_FM) return k == 0 ? &UIF->fcut : k == 1 ? &fmp.vib : k == 2 ? &fmp.dl : &fmp.rv; return k == 0 ? &set.v[1][0] : k == 1 ? &set.v[1][1] : k == 2 ? &rowset[0].dl[4] : &rowset[0].rv[4]; }       /* FREQ RESO, then the sends to the delay and reverb (lane C: CUTOFF VIBRATO then the same sends) */
+static uint8_t *home_p(int k) { if (IS_BASS) return k == 0 ? &bp.cut : k == 1 ? &bp.res : k == 2 ? &bp.drv : &bp.sub; if (IS_DR) return &dn_p[k == 0 ? DN_TILT : k == 1 ? DN_ODD : k == 2 ? DN_SPREAD : DN_DRIFT]; if (arow == 2) return &drm.p[drm.kit][hdrum][k]; if (IS_FM) return k == 0 ? &UIF->fcut : k == 1 ? &UIF->br : k == 2 ? &fmp.dl : &fmp.rv; return k == 0 ? &set.v[1][0] : k == 1 ? &set.v[2][1] : k == 2 ? &rowset[0].dl[4] : &rowset[0].rv[4]; }       /* FREQ RESO, then the sends to the delay and reverb (lane C: CUTOFF VIBRATO then the same sends) */
 static void draw_dials(void)                            /* HOME: the four dials under the wave */
 {
-    static const char *const NAME[4] = {"FREQ", "RESO", "DLY SEND", "REV SEND"}, *const FNAME[4] = {"CUTOFF", "VIBRATO", "DLY SEND", "REV SEND"}, *const DNAME[4] = {"DECAY", "TONE", "LEVEL", "FX"}, *const RNAME[4] = {"TILT", "ODD/EVEN", "SPREAD", "DRIFT"}, *const BNAME[4] = {"CUTOFF", "RESO", "DRIVE", "SUB"};
+    static const char *const NAME[4] = {"FREQ", "DECAY", "DLY SEND", "REV SEND"}, *const FNAME[4] = {"CUTOFF", "BRIGHT", "DLY SEND", "REV SEND"}, *const DNAME[4] = {"DECAY", "TONE", "LEVEL", "FX"}, *const RNAME[4] = {"TILT", "ODD/EVEN", "SPREAD", "DRIFT"}, *const BNAME[4] = {"CUTOFF", "RESO", "DRIVE", "SUB"};
     cv_begin(240, 90, C_BLACK);
     for (int k = 0; k < 4; k++) {
         char t[10];
         const int v = *home_p(k);
         if (IS_BASS && k == 0) hz_txt(bs_cut_hz(v), t);
         else if (IS_FM && k == 0) hz_txt(fm_flt_hz(v), t);
+        else if (!IS_FM && !IS_BASS && !IS_DR && arow == 0 && k == 1) fmt_time(v ? tsec(v, 0.01f) : 0.0f, t);
         else if (IS_FM || IS_BASS || arow == 2 || IS_DR || k >= 2) pct(v, t);
         else if (k == 0) hz_txt(30.0f * fm_exp2f((float)v * 0.09f), t); else num(v, t);
         sun(30 + 60 * k, 30, v);
@@ -4158,7 +4160,7 @@ static void input(void)
         else if (IS_BASS) message = bass_save() == 0 ? "BASS SAVED" : "SAVE FAILED";
         else if (IS_FM) {
             fmst.p[UIF->slot] = fmp; fm_voice_pack(&fmi[0]);
-            if (arow == 1) { acfg.dr[DN_X_SLOT] = fmi[1].slot; acfg.dr[DN_X_LVL] = fmi[1].lvl; acfg.dr[DN_X_MODE] = (uint8_t)(fmi[1].poly | fmi[1].legato << 2); acfg.dr[DN_X_GLIDE] = fmi[1].glide; acfg.dr[37] = fmi[1].ft; acfg.dr[38] = fmi[1].fcut; acfg.dr[39] = fmi[1].fres; acfg.dr[31] = fmi[1].fdrv; cfg_save(); }
+            if (arow == 1) { acfg.dr[DN_X_SLOT] = fmi[1].slot; acfg.dr[DN_X_LVL] = fmi[1].lvl; acfg.dr[DN_X_MODE] = (uint8_t)(fmi[1].poly | fmi[1].legato << 2); acfg.dr[DN_X_GLIDE] = fmi[1].glide; acfg.pad3[0] = (uint8_t)(fmi[1].br + 1); acfg.dr[37] = fmi[1].ft; acfg.dr[38] = fmi[1].fcut; acfg.dr[39] = fmi[1].fres; acfg.dr[31] = fmi[1].fdrv; cfg_save(); }
             message = plat_store_save(OBJ_FM, &fmst, sizeof fmst) == 0 ? "FM SAVED" : "SAVE FAILED";
         }
         else if (arow == 2) save_drums();
