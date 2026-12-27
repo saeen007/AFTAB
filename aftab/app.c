@@ -1983,20 +1983,21 @@ static void gfx_glo(void)                               /* the four settings, a 
 
 /* ---- pages ---- */
 static void pct(int v, char *t);
-static uint8_t *home_p(int k) { if (IS_BASS) return k == 0 ? &bp.cut : k == 1 ? &bp.res : k == 2 ? &bp.drv : &bp.sub; if (IS_DR) return &dn_p[k == 0 ? DN_TILT : k == 1 ? DN_ODD : k == 2 ? DN_SPREAD : DN_DRIFT]; if (arow == 2) return &drm.p[drm.kit][hdrum][k]; if (IS_FM) return k == 0 ? &fmp.fb : k == 1 ? &fmp.vib : k == 2 ? &fmp.dl : &fmp.rv; return k == 0 ? &set.v[1][0] : k == 1 ? &set.v[1][1] : k == 2 ? &set.lf[0][1] : &set.v[3][1]; }       /* FREQ RESO LFO 1's depth, ENV's amount */
+static uint8_t *home_p(int k) { if (IS_BASS) return k == 0 ? &bp.cut : k == 1 ? &bp.res : k == 2 ? &bp.drv : &bp.sub; if (IS_DR) return &dn_p[k == 0 ? DN_TILT : k == 1 ? DN_ODD : k == 2 ? DN_SPREAD : DN_DRIFT]; if (arow == 2) return &drm.p[drm.kit][hdrum][k]; if (IS_FM) return k == 0 ? &UIF->fcut : k == 1 ? &fmp.vib : k == 2 ? &fmp.dl : &fmp.rv; return k == 0 ? &set.v[1][0] : k == 1 ? &set.v[1][1] : k == 2 ? &rowset[0].dl[4] : &rowset[0].rv[4]; }       /* FREQ RESO, then the sends to the delay and reverb (lane C: CUTOFF VIBRATO then the same sends) */
 static void draw_dials(void)                            /* HOME: the four dials under the wave */
 {
-    static const char *const NAME[4] = {"FREQ", "RESO", "LFO", "ENV"}, *const FNAME[4] = {"FEEDBK", "VIBRATO", "DLY SEND", "REV SEND"}, *const DNAME[4] = {"DECAY", "TONE", "LEVEL", "FX"}, *const RNAME[4] = {"TILT", "ODD/EVEN", "SPREAD", "DRIFT"}, *const BNAME[4] = {"CUTOFF", "RESO", "DRIVE", "SUB"};
+    static const char *const NAME[4] = {"FREQ", "RESO", "DLY SEND", "REV SEND"}, *const FNAME[4] = {"CUTOFF", "VIBRATO", "DLY SEND", "REV SEND"}, *const DNAME[4] = {"DECAY", "TONE", "LEVEL", "FX"}, *const RNAME[4] = {"TILT", "ODD/EVEN", "SPREAD", "DRIFT"}, *const BNAME[4] = {"CUTOFF", "RESO", "DRIVE", "SUB"};
     cv_begin(240, 90, C_BLACK);
     for (int k = 0; k < 4; k++) {
         char t[10];
         const int v = *home_p(k);
         if (IS_BASS && k == 0) hz_txt(bs_cut_hz(v), t);
-        else if (IS_FM || IS_BASS || arow == 2 || IS_DR) pct(v, t);
-        else if (k == 0) hz_txt(30.0f * fm_exp2f((float)v * 0.09f), t); else if (k == 3) sgn(v * 2 - 100, "%", t); else num(v, t);
+        else if (IS_FM && k == 0) hz_txt(fm_flt_hz(v), t);
+        else if (IS_FM || IS_BASS || arow == 2 || IS_DR || k >= 2) pct(v, t);
+        else if (k == 0) hz_txt(30.0f * fm_exp2f((float)v * 0.09f), t); else num(v, t);
         sun(30 + 60 * k, 30, v);
-        cv_text(IS_FM || IS_DR || IS_BASS ? 12 + 60 * k : 16 + 60 * k, 58, &FONT_XS, IS_BASS ? BNAME[k] : IS_DR ? RNAME[k] : arow == 2 ? DNAME[k] : IS_FM ? FNAME[k] : NAME[k], C_GRAY);
-        cv_text(arow >= 1 ? 22 + 60 * k : k == 3 || k == 0 ? 14 + 60 * k : 22 + 60 * k, 74, &FONT_XS, t, C_WHITE);
+        cv_text(IS_FM || IS_DR || IS_BASS || k >= 2 ? 12 + 60 * k : 16 + 60 * k, 58, &FONT_XS, IS_BASS ? BNAME[k] : IS_DR ? RNAME[k] : arow == 2 ? DNAME[k] : IS_FM ? FNAME[k] : NAME[k], C_GRAY);
+        cv_text(arow >= 1 || k >= 2 ? 22 + 60 * k : k == 0 ? 14 + 60 * k : 22 + 60 * k, 74, &FONT_XS, t, C_WHITE);
     }
     cv_blit(0, 148);
 }
@@ -3748,7 +3749,7 @@ static void turn(int k, int d)
         break;
     case PG_EQ: if (arow) { knob(&eq3_p[eq3_ix()][k], d); eq_dirty = 1; } else knob(&rowset[srow].eq[1 + 4 * grp + k], d); break;
     case PG_ROWS:
-        if (btn_held_home) { home_pend = 2; knob(home_p(k), d); if (arow == 2) push_row(2, 1, hdrum); break; }      /* HOME held: the selected lane's HOME knobs (and a release no longer goes to its page) */
+        if (btn_held_home) { home_pend = 2; knob(home_p(k), d); if (IS_FM && k == 0 && !UIF->ft) UIF->ft = 1; if (arow == 2) push_row(2, 1, hdrum); break; }      /* HOME held: the selected lane's HOME knobs (and a release no longer goes to its page) */
         if (k == 0) knob(&drm.lvl[0], d); else if (k == 1) knob(&fmst.lvl, d); else if (k == 2) knob(lane_c_fm ? &fmi[1].lvl : &dn_p[DN_LVL], d); else if (k == 3) knob(&drm.lvl[2], d);
         break;
     case PG_DRM:
@@ -3805,7 +3806,7 @@ static void turn(int k, int d)
         else if (k == 2) { int n = (char_idx(sv_name[sv_pos]) + (d > 0 ? 1 : -1) + NCH) % NCH; sv_name[sv_pos] = CHARS[n]; }
         else { int n = sv_tag + (d > 0 ? 1 : -1); sv_tag = n < 0 ? 0 : n >= NTAG ? NTAG - 1 : n; }
         break;
-    case PG_HOME: knob(home_p(k), d); if (arow == 2) push_row(2, 1, hdrum); break;
+    case PG_HOME: knob(home_p(k), d); if (IS_FM && k == 0 && !UIF->ft) UIF->ft = 1; if (arow == 2) push_row(2, 1, hdrum); break;
     case PG_FILT:
         if (k == 0) knob(&set.v[1][0], d);
         else if (k == 1) knob(&set.v[1][1], d);
