@@ -891,7 +891,9 @@ static void lane_c_switch(int fm)                       /* lane C: the second FM
 #define SG_MAGIC 0x534F4E32u
 typedef struct { uint32_t magic; uint8_t used, bpm, swing, pre, bslot, fslot, kit, lcm, dron; uint8_t cur[4], lvl[4], mute[4], dlvl[3]; char name[8]; } SongHd;
 typedef struct { SongHd h; Set snd; BassP bass; FmPatch fm; uint8_t dk[NDRUM][4]; } SongF;     /* a song: this, then the patterns it uses, packed */
-typedef struct { uint8_t len; uint8_t n[64][SQ_POLY]; uint8_t f[64]; } SqM64;                                    /* a pattern as the first songs held it: 64 steps */
+#define SQ_POLY_OLD 4                                    /* the first songs held four notes a step: their size must not follow SQ_POLY */
+typedef struct { uint8_t len; uint8_t n[64][SQ_POLY_OLD]; uint8_t f[64]; } SqM64;                                    /* a pattern as the first songs held it: 64 steps */
+_Static_assert(sizeof(SqM64) == 321, "the first songs' pattern layout is fixed");
 typedef struct { uint8_t len, pad[3]; uint32_t d[NDRUM][2], da[NDRUM][2]; } SqD64;
 typedef struct { SongHd h; Set snd; BassP bass; FmPatch fm; uint8_t dk[NDRUM][4]; SqM64 pm[3]; SqD64 pd; } SongOld;   /* the first songs: one pattern a lane, fixed size */
 #define SG_MAGIC3 0x534F4E33u
@@ -901,7 +903,7 @@ static union { SongF f; SongOld o; uint8_t b[PLAT_STORE_MAX]; } sgu PLAT_POOL;  
 static struct { uint8_t used, bpm; char name[8]; } sg_ix[SG_N];     /* what each slot holds, for the screen */
 static uint8_t sg_sel, sg_pos;
 static char sg_nm[8];
-static int sq_ok_m(const SqM64 *m) { if (m->len < 1 || m->len > 64) return 0; for (int s = 0; s < 64; s++) for (int j = 0; j < SQ_POLY; j++) if (m->n[s][j] > 127) return 0; return 1; }
+static int sq_ok_m(const SqM64 *m) { if (m->len < 1 || m->len > 64) return 0; for (int s = 0; s < 64; s++) for (int j = 0; j < SQ_POLY_OLD; j++) if (m->n[s][j] > 127) return 0; return 1; }
 static int song_ok(const SongF *f, int old)
 {
     const SongHd *s = &f->h;
@@ -1130,7 +1132,7 @@ static int song_load(void)                              /* the groove back as it
     if (old) {                                          /* the first songs held one pattern a lane: all of them go into MAIN 1 */
         const SongOld *o = &sgu.o;
         static const uint8_t lm[3] = {0, 1, 3};
-        for (int i = 0; i < 3; i++) { SqM *q = sqm_at(lm[i], 1); q->len = o->pm[i].len; for (int st = 0; st < 64; st++) { q->f[st] = o->pm[i].f[st]; for (int j = 0; j < SQ_POLY; j++) q->n[st][j] = o->pm[i].n[st][j]; } }
+        for (int i = 0; i < 3; i++) { SqM *q = sqm_at(lm[i], 1); q->len = o->pm[i].len; for (int st = 0; st < 64; st++) { q->f[st] = o->pm[i].f[st]; for (int j = 0; j < SQ_POLY_OLD; j++) q->n[st][j] = o->pm[i].n[st][j]; for (int j = SQ_POLY_OLD; j < SQ_POLY; j++) q->n[st][j] = 0; } }
         SqD *q = &sqd.p[1]; q->len = o->pd.len;
         for (int i = 0; i < NDRUM; i++) for (int w = 0; w < 2; w++) { q->d[i][w] = o->pd.d[i][w]; q->da[i][w] = o->pd.da[i][w]; }
         sq_goto(1);
