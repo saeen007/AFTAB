@@ -31,7 +31,7 @@ The unit starts on the ROWS page (the lanes page). HOME brings you back to it fr
 ## Performing (the ROWS page)
 The ROWS page is also the performance view. The title bar shows LANES, the tempo, and a grey square when stopped, or a green triangle with the bar and beat while playing. Each lane shows its name, the first bar of its steps with a moving playhead, its level and its state: MUTED, MUTE NEXT or IN NEXT.
 
-While HOME is held the four knobs are the selected lane's own HOME knobs (SELECT chooses the lane); letting go returns them to LEVEL. Hold HOME and press a key:
+While HOME is held the four knobs are the selected lane's own HOME knobs (SELECT chooses the lane); letting go returns them to LEVEL. The HOME knobs by lane: A synth FREQ, DECAY, DLY SEND, REV SEND; B bass CUTOFF, RESO, DRIVE, SUB; C FM CUTOFF, BRIGHT, DLY SEND, REV SEND (BRIGHT is the modulators' level, 50% as the sound was made; turning CUTOFF switches an OFF filter to LP); C drone TILT, ODD/EVEN, SPREAD, TONE; D drums TONE, DECAY, LEVEL, FX. Hold HOME and press a key:
 | Key | What it does |
 |---|---|
 | F, G, A, B | Mute or unmute lane A, B, C or D. While playing, the change lands on the next bar. On a drone lane it starts or stops the drone. The lit pads show the lanes that are playing. |
@@ -85,7 +85,7 @@ Keys set the root and the drone keeps sounding until you press PLAY/STOP or turn
 The drone is not sequenced; REC on it shows "DRONE IS NOT SEQUENCED".
 
 ## Drums (lane D)
-KICK, SNR, CLP, CH, OH, LT, MT, HT, RIM, COW, CRSH. Knobs: DECAY, TONE, LEVEL, FX. The HOME page follows the drum you last played.
+KICK, SNR, CLP, CH, OH, LT, MT, HT, RIM, COW, CRSH. Knobs: TONE, DECAY, LEVEL, FX on the HOME page (the drum's own page lists DECAY first). The HOME page follows the drum you last played.
 
 Eight kits, chosen with the PRESET dial on the drum lane: 808, 909, 707, **JUNGLE** (short hard kick, cracking snare, ride on the open hat), **606** (light and dry), **TRAP** (long tuned sub kick, tight clap, very short hats), **LO-FI** (dark and crunchy) and **ELECTRO** (pitch-dropping toms, fat clap). Each kit keeps its own DECAY, TONE, LEVEL and FX settings; SAVE on the drum lane stores them.
 
