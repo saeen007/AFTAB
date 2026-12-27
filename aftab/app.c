@@ -743,7 +743,8 @@ static const char *const HFXN[NFX + 1] = {"LOW-PASS", "HIGH-PASS", "REVERB THROW
 static const char *const HFXS[NFX + 1] = {"LP", "HP", "RV", "DL", "GT", "PM", "RS", "LF", "RP", "ST", "TP", "AP", "TR", "--"};
 static const uint8_t HKEY[NPFX] = {1, 3, 5, 8, 10, 13, 15, 17, 20, 22, 25};     /* the black keys, low to high: the places an effect can sit */
 static uint8_t hmap[NPFX];                              /* the effect on each of those places (a bit number of pf_on); the GLO page changes it */
-static uint8_t hm_sel, hm_clicks;                      /* the GLO page's: the key being set (a place in HKEY), the turns toward RESET */
+static uint8_t hm_sel, hm_clicks, hm_cand;              /* the GLO page's: the key being set (a place in HKEY), the turns toward RESET, the effect being looked at for it (nothing changes until it is assigned) */
+static int hm_holder(int e) { if (e >= NFX) return -1; for (int t = 0; t < NPFX; t++) if (hmap[t] == e) return t; return -1; }
 static void hmap_default(void) { for (int s = 0; s < NPFX; s++) hmap[s] = HNONE; for (int s = 0; s < NPFX; s++) for (int f = 0; f < NPFX; f++) if (HFX[f] == HKEY[s]) hmap[s] = (uint8_t)f; }
 static int hslot(int k) { for (int s = 0; s < NPFX; s++) if (HKEY[s] == k) return s; return -1; }
 
@@ -790,7 +791,7 @@ static void cfg_save(void) { for (int i = 0; i < NPFX; i++) acfg.hm[i] = (uint8_
 static void song_init(void);
 void app_init(void)
 {
-    cfg_load();
+    cfg_load(); hm_cand = hmap[0];
     for (int b = 0; b < NBANK; b++)
     {
         uint8_t *raw = (uint8_t *)&banks[b];
@@ -3474,16 +3475,22 @@ static void draw_page(void)
                 cv_text(x + 3, 20, &FONT_XS, HFXS[hmap[sl]], on ? C_BLACK : C_GRAY);
             }
             note_name(53 + HKEY[hm_sel], kn);
-            cv_text(10, 52, &FONT_B, kn, C_HI); cv_text(60, 52, &FONT_B, HFXN[hmap[hm_sel]], C_WHITE);
-            cv_text(10, 80, &FONT_XS, "HOLD HOME AND PRESS THE KEY TO USE IT", C_GRAY);
-            cv_text(10, 92, &FONT_XS, "AN EFFECT SITS ON ONE KEY ONLY: PICKING", C_GRAY);
-            cv_text(10, 104, &FONT_XS, "ONE IN USE TAKES IT OFF ITS OTHER KEY", C_GRAY);
+            cv_text(10, 50, &FONT_B, kn, C_HI); cv_text(52, 50, &FONT_B, HFXN[hmap[hm_sel]], C_WHITE);
+            { const int h = hm_holder(hm_cand); char ln[40]; ln[0] = 0;
+              if (hm_cand == hmap[hm_sel]) cat(ln, "IT IS ON THIS KEY NOW");
+              else if (h >= 0) { char o[8]; note_name(53 + HKEY[h], o); cat(ln, "ON "); cat(ln, o); cat(ln, " NOW: IT WILL MOVE HERE"); }
+              else if (hm_cand >= NFX) cat(ln, "TURN SET TO LEAVE THIS KEY EMPTY");
+              else cat(ln, "NOT ON ANY KEY: TURN SET TO USE IT");
+              cv_text(10, 68, &FONT_XS, "LOOKING AT", C_GRAY); cv_text(70, 66, &FONT_B, HFXN[hm_cand], C_HI);
+              cv_text(10, 84, &FONT_XS, ln, hm_cand == hmap[hm_sel] ? C_GRAY : C_WHITE); }
+            cv_text(10, 100, &FONT_XS, "EFFECT ONLY LOOKS; SET MAKES THE CHANGE", C_GRAY);
             cv_blit(0, 26);
             cells_begin();
             cell(0, "KEY", hm_sel * 100 / (NPFX - 1), kn);
-            en[0] = 0; cat(en, HFXN[hmap[hm_sel]]);
-            cell(1, "EFFECT", hmap[hm_sel] * 100 / NFX, en);
-            pick_cell(2, "RESET", hm_clicks, 4, hm_clicks ? "KEEP GOING" : "TURN >");
+            en[0] = 0; cat(en, HFXN[hm_cand]);
+            cell(1, "EFFECT", hm_cand * 100 / NFX, en);
+            pick_cell(2, "SET", 0, 1, hm_cand == hmap[hm_sel] ? "-" : "TURN >");
+            pick_cell(3, "RESET", hm_clicks, 4, hm_clicks ? "KEEP GOING" : "TURN >");
             cells_end();
             break;
         }
@@ -3902,14 +3909,17 @@ static void turn(int k, int d)
             break;
         }
         if (grp == 4) {                                 /* live FX: the key, its effect, the factory places back (four turns right) */
-            if (k == 0) { const int n = hm_sel + (d > 0 ? 1 : -1); hm_sel = (uint8_t)(n < 0 ? 0 : n >= NPFX ? NPFX - 1 : n); }
-            else if (k == 1) {
-                const int old = hmap[hm_sel], ne = (old + (d > 0 ? 1 : NFX)) % (NFX + 1);      /* the effects, then NONE */
-                if (ne < NFX) for (int t = 0; t < NPFX; t++) if (hmap[t] == ne) hmap[t] = HNONE;      /* an effect sits on one key only: the key that had it is left with none */
-                hmap[hm_sel] = (uint8_t)ne; pf_on = 0; cfg_dirty = 1;
-            } else if (k == 2) {
+            if (k == 0) { const int n = hm_sel + (d > 0 ? 1 : -1); hm_sel = (uint8_t)(n < 0 ? 0 : n >= NPFX ? NPFX - 1 : n); hm_cand = hmap[hm_sel]; hm_clicks = 0; }
+            else if (k == 1) hm_cand = (uint8_t)((hm_cand + (d > 0 ? 1 : NFX)) % (NFX + 1));      /* the effects, then NONE: looking only */
+            else if (k == 2) {
+                if (d > 0 && hm_cand != hmap[hm_sel]) {
+                    const int h = hm_holder(hm_cand);
+                    if (h >= 0) hmap[h] = HNONE;                            /* an effect sits on one key only: the key that had it is left with none */
+                    hmap[hm_sel] = hm_cand; pf_on = 0; cfg_dirty = 1; say("KEY SET");
+                }
+            } else if (k == 3) {
                 if (d < 0) hm_clicks = 0;
-                else if (++hm_clicks >= 4) { hm_clicks = 0; hmap_default(); pf_on = 0; cfg_dirty = 1; say("KEYS BACK"); }
+                else if (++hm_clicks >= 4) { hm_clicks = 0; hmap_default(); hm_cand = hmap[hm_sel]; pf_on = 0; cfg_dirty = 1; say("KEYS BACK"); }
             }
             break;
         }

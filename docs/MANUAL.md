@@ -47,7 +47,7 @@ While HOME is held the four knobs are the selected lane's own HOME knobs (SELECT
 | G# (G#4) | Stutter: the last eighth note of the mix is looped while held (a sixteenth or shorter below 120 BPM, so it stays in time). It plays in mono. |
 | D# (high, D#5) | Tape stop: the mix slows down and stops over half a second, then jumps back when you let go. It plays in mono. |
 
-On the GLO page, SELECT's fifth page (LIVE FX) lets you move the effects between the black keys: KEY picks the key, EFFECT picks what it plays (or NONE, a key with no effect), RESET (four turns right) puts the table above back. An effect sits on one key only: choosing one that is on another key takes it off that key. It is saved with your settings.
+On the GLO page, SELECT's fifth page (LIVE FX) lets you move the effects between the black keys: KEY picks the key; EFFECT only looks through the list (the screen says which key has it now) and changes nothing; SET (turn right) gives the key that effect, or NONE (a key with no effect); RESET (four turns right) puts the table above back. An effect sits on one key only: setting one that is on another key takes it off that key. It is saved with your settings.
 
 Two more effects are not on a key at first; give them one on the LIVE FX page: **AUTO PAN** (the mix swings left and right once a beat) and **TREMOLO** (the mix's level pulses in sixteenths of the tempo).
 
