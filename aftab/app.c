@@ -1984,10 +1984,10 @@ static void gfx_glo(void)                               /* the four settings, a 
 
 /* ---- pages ---- */
 static void pct(int v, char *t);
-static uint8_t *home_p(int k) { if (IS_BASS) return k == 0 ? &bp.cut : k == 1 ? &bp.res : k == 2 ? &bp.drv : &bp.sub; if (IS_DR) return &dn_p[k == 0 ? DN_TILT : k == 1 ? DN_ODD : k == 2 ? DN_SPREAD : DN_TONE]; if (arow == 2) return &drm.p[drm.kit][hdrum][k]; if (IS_FM) return k == 0 ? &UIF->fcut : k == 1 ? &UIF->br : k == 2 ? &fmp.dl : &fmp.rv; return k == 0 ? &set.v[1][0] : k == 1 ? &set.v[2][1] : k == 2 ? &rowset[0].dl[4] : &rowset[0].rv[4]; }       /* FREQ RESO, then the sends to the delay and reverb (lane C: CUTOFF VIBRATO then the same sends) */
+static uint8_t *home_p(int k) { if (IS_BASS) return k == 0 ? &bp.cut : k == 1 ? &bp.res : k == 2 ? &bp.drv : &bp.sub; if (IS_DR) return &dn_p[k == 0 ? DN_TILT : k == 1 ? DN_ODD : k == 2 ? DN_SPREAD : DN_TONE]; if (arow == 2) return &drm.p[drm.kit][hdrum][k < 2 ? 1 - k : k];      /* TONE first, then DECAY (the drum's own cells keep DECAY first) */ if (IS_FM) return k == 0 ? &UIF->fcut : k == 1 ? &UIF->br : k == 2 ? &fmp.dl : &fmp.rv; return k == 0 ? &set.v[1][0] : k == 1 ? &set.v[2][1] : k == 2 ? &rowset[0].dl[4] : &rowset[0].rv[4]; }       /* FREQ RESO, then the sends to the delay and reverb (lane C: CUTOFF VIBRATO then the same sends) */
 static void draw_dials(void)                            /* HOME: the four dials under the wave */
 {
-    static const char *const NAME[4] = {"FREQ", "DECAY", "DLY SEND", "REV SEND"}, *const FNAME[4] = {"CUTOFF", "BRIGHT", "DLY SEND", "REV SEND"}, *const DNAME[4] = {"DECAY", "TONE", "LEVEL", "FX"}, *const RNAME[4] = {"TILT", "ODD/EVEN", "SPREAD", "TONE"}, *const BNAME[4] = {"CUTOFF", "RESO", "DRIVE", "SUB"};
+    static const char *const NAME[4] = {"FREQ", "DECAY", "DLY SEND", "REV SEND"}, *const FNAME[4] = {"CUTOFF", "BRIGHT", "DLY SEND", "REV SEND"}, *const DNAME[4] = {"TONE", "DECAY", "LEVEL", "FX"}, *const RNAME[4] = {"TILT", "ODD/EVEN", "SPREAD", "TONE"}, *const BNAME[4] = {"CUTOFF", "RESO", "DRIVE", "SUB"};
     cv_begin(240, 90, C_BLACK);
     for (int k = 0; k < 4; k++) {
         char t[10];
