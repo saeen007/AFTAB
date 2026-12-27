@@ -3,11 +3,13 @@
 Versions follow `MAJOR.MINOR.PATCH`. Each release is a git tag and a GitHub Release with `aftab.fwsc`.
 Work in progress is listed under **Unreleased** until a version is cut.
 
+## 1.8.3 - 2026-12-27
+- Fixes 1.8.2: songs saved with the first firmware versions showed CANNOT READ (the six-note change altered their layout). They are fixed and nothing was lost. Install 1.8.3, not 1.8.2.
+
 ## 1.8.2 - 2026-12-27
 - SEQ editor: while you turn GATE, the step bar follows the end of the note, so a note longer than 16 steps shows which bar it reaches (the title shows 2/4 and so on); it goes back to the cursor's bar about a second and a half after you stop.
 - Recording chords: pads put down within 120 ms of each other land on one step (a chord near a step boundary no longer splits), and a long tied chord note no longer leaves stale end marks.
 - A step holds six notes (was four), so bigger chords record and play back. Songs saved with more than four notes in a step do not load on older firmware.
-- Fixes songs saved with the first firmware versions showing CANNOT READ after the six-note change (their layout is fixed at four notes a step again; nothing was lost).
 - HOME knobs: lane A has DECAY (was RESO) and the DLY SEND and REV SEND (were LFO and ENV); lane C FM has CUTOFF (was FEEDBK) and BRIGHT (was VIBRATO, which stays on the FM page); the drone has TONE (was DRIFT); the drums list TONE before DECAY.
 
 ## 1.8.1 - 2026-12-26
