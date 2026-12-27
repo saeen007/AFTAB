@@ -3,6 +3,9 @@
 Versions follow `MAJOR.MINOR.PATCH`. Each release is a git tag and a GitHub Release with `aftab.fwsc`.
 Work in progress is listed under **Unreleased** until a version is cut.
 
+## Unreleased
+- GLO has a fifth page, LIVE FX: choose which effect each black key plays while HOME is held (KEY, EFFECT, RESET). The choice is saved.
+
 ## 1.8.3 - 2026-12-27
 - Fixes 1.8.2: songs saved with the first firmware versions showed CANNOT READ (the six-note change altered their layout). They are fixed and nothing was lost. Install 1.8.3, not 1.8.2.
 

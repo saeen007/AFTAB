@@ -47,6 +47,8 @@ While HOME is held the four knobs are the selected lane's own HOME knobs (SELECT
 | G# (G#4) | Stutter: the last eighth note of the mix is looped while held (a sixteenth or shorter below 120 BPM, so it stays in time). It plays in mono. |
 | D# (high, D#5) | Tape stop: the mix slows down and stops over half a second, then jumps back when you let go. It plays in mono. |
 
+On the GLO page, SELECT's fifth page (LIVE FX) lets you move the effects between the black keys: KEY picks the key, EFFECT picks what it plays (it swaps with the key that has it now), RESET (four turns right) puts the table above back. It is saved with your settings.
+
 The gater and pump follow the sequencer's tempo (and the tempo knob when it is stopped). The effects work on the whole mix, glide in and out, and the screen names the one that is on. A quick tap of HOME by itself still goes on to the lane's page; holding it without pressing a key does nothing. The other pads, and the pads while HOME is not held, play notes as usual.
 
 ## Synth (lane A)
