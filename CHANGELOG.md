@@ -3,7 +3,7 @@
 Versions follow `MAJOR.MINOR.PATCH`. Each release is a git tag and a GitHub Release with `aftab.fwsc`.
 Work in progress is listed under **Unreleased** until a version is cut.
 
-## Unreleased
+## 1.8.4 - 2026-12-28
 - GLO has a fifth page, LIVE FX: choose which effect each black key plays while HOME is held (KEY, EFFECT, RESET). The choice is saved. A key can be left with NONE, and an effect is on one key only.
 - New live effects, not on a key until you put them there: AUTO PAN, TREMOLO, PHASER and FLANGER. (If you had set a key to NONE on the LIVE FX page before this, press RESET once.)
 
