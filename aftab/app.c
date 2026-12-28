@@ -1433,6 +1433,9 @@ static int grp;                                         /* the group of four sho
 static int sq_grp_mem;                                  /* the SEQ page's group when it was left */
 static uint32_t shown = 99;                             /* the page drawn last */
 #define DN_NPG 5                                        /* the drone's pages: SOUND, STRINGS, FILTER, SPACE, MORPH */
+/* the GLO pages in the order they are turned to: global, live FX, settings, settings 2, resources, about; GG is the page's own number (the group ids below were made before the order changed) */
+static const uint8_t GLO_ID[6] = {0, 4, 1, 5, 2, 3};
+#define GG (GLO_ID[grp < 6 ? grp : 0])
 static int page_ngrp(void);
 static int fact_clicks;                                         /* about page: restore, turns right in a row */
 static int grp_lit(void);
@@ -2175,7 +2178,7 @@ static char name_at(const char *s, int i) { for (int j = 0; j <= i; j++) if (!s[
 static uint8_t eq3_dummy;                              /* the EQ page of lanes B, C and D has no type to pick */
 static int eq3_ix(void) { return arow == 3 ? 0 : arow == 1 ? 1 : 2; }
 static int eq_dirty;                                   /* an EQ was turned: kept once the page is left */
-static int page_ngrp(void) { return page == PG_SONG ? 2 : page == PG_BASS ? (grp < 3 ? 3 : 1) : page == PG_DRN ? DN_NPG : page == PG_FM ? 10 : page == PG_OSC ? 1 : page == PG_ENV ? 2 : page == PG_LFO ? 2 : page == PG_DRM ? NDRUM : page == PG_SEQ ? 4 : page == PG_ARP ? 3 : page == PG_GLO ? 5 : page == PG_REV ? 2 : page == PG_CHO || page == PG_DIS || page == PG_EQ ? (arow ? 1 : 2) : 1; }
+static int page_ngrp(void) { return page == PG_SONG ? 2 : page == PG_BASS ? (grp < 3 ? 3 : 1) : page == PG_DRN ? DN_NPG : page == PG_FM ? 10 : page == PG_OSC ? 1 : page == PG_ENV ? 2 : page == PG_LFO ? 2 : page == PG_DRM ? NDRUM : page == PG_SEQ ? 4 : page == PG_ARP ? 3 : page == PG_GLO ? 6 : page == PG_REV ? 2 : page == PG_CHO || page == PG_DIS || page == PG_EQ ? (arow ? 1 : 2) : 1; }
 static int page_ntype(void) { return page == PG_FM ? 8 : page == PG_ARP ? ARP_N : page == PG_REV ? 3 : page == PG_DLY ? 4 : page == PG_CHO ? 2 : page == PG_DIS ? 5 : page == PG_EQ ? (arow ? 1 : 2) : page == PG_FILT ? FT_N : page == PG_DRM ? NKIT : 1; }
 /* the send the REV and DLY pages edit: the lane being edited's own (the synth, the FM, the drums) */
 static uint8_t *rev_send(void) { return IS_DR ? &dn_p[DN_RV] : arow == 2 ? &drm.lvl[1] : IS_FM ? &fmp.rv : IS_BASS ? &bp.rv : &rowset[srow].rv[4]; }
@@ -3574,7 +3577,7 @@ static void draw_page(void)
         cells_end();
         break;
     case PG_GLO:
-        if (grp == 1) {                                 /* settings: Bluetooth first */
+        if (GG == 1) {                                 /* settings: Bluetooth first */
             const int on = FM1B_BLE && !acfg.ble_off, n = on ? btdev_count() : 0, pk = btdev_pick();
             strip("SETTINGS"); gfx_set(); cells_begin();
             switch_cell(0, "BLUETOOTH", on, on ? "ON" : "OFF");
@@ -3587,7 +3590,16 @@ static void draw_page(void)
             cells_end();
             break;
         }
-        if (grp == 4) {                                 /* the fifth page: which effect each black key plays while HOME is held */
+        if (GG == 5) {                                 /* the second settings page: the screensaver */
+            strip("SETTINGS"); cv_begin(240, 120, C_BLACK);
+            cv_text(10, 10, &FONT_XS, "THE SUN PLAYS AFTER 30 SECONDS UNTOUCHED", C_GRAY);
+            cv_text(10, 26, &FONT_XS, "TURN IT OFF TO KEEP THE SCREEN AS IT IS", C_GRAY);
+            cv_blit(0, 26); cells_begin();
+            switch_cell(0, "SCREENSAVER", !acfg.pad[0], acfg.pad[0] ? "OFF" : "ON");
+            cells_end();
+            break;
+        }
+        if (GG == 4) {                                 /* the fifth page: which effect each black key plays while HOME is held */
             char kn[8], en[20];
             strip("LIVE FX"); cv_begin(240, 120, C_BLACK);
             for (int sl = 0; sl < NPFX; sl++) {            /* the black keys in a row; the one being set is lit */
@@ -3615,7 +3627,7 @@ static void draw_page(void)
             cells_end();
             break;
         }
-        if (grp == 3) {                                 /* the fourth page: about */
+        if (GG == 3) {                                 /* the fourth page: about */
             const int bar = plat_battery();
             strip("ABOUT"); cv_begin(240, 120, C_BLACK);
             cv_text(10, 8, &FONT_B, "AFTAB", C_HI);
@@ -3637,7 +3649,7 @@ static void draw_page(void)
             cells_end();
             break;
         }
-        if (grp == 2) {                                 /* the third page: what the engine is costing */
+        if (GG == 2) {                                 /* the third page: what the engine is costing */
             uint32_t now = plat_cpu_pct(), pool = pool_bytes();
             strip("RESOURCES"); gfx_res(); cells_begin();
             num((int)now, t[0]); cat(t[0], "%"); num((int)cpu_pk, t[1]); cat(t[1], "%");
@@ -4022,7 +4034,7 @@ static void turn(int k, int d)
         else if (k == 3) { uint8_t t = (uint8_t)CVO; pick(&t, d, 2); set.chord = (uint8_t)((set.chord & 15) | t << 4); }
         break;
     case PG_GLO:
-        if (grp == 1) {                                 /* settings: Bluetooth */
+        if (GG == 1) {                                 /* settings: Bluetooth */
             const int on = FM1B_BLE && !acfg.ble_off;
             if (k == 0) { if (FM1B_BLE && (d > 0) == (acfg.ble_off != 0)) ble_set(d > 0); }
             else if (k == 1 && on) btdev_choose(btdev_pick() + (d > 0 ? 1 : -1));
@@ -4035,7 +4047,11 @@ static void turn(int k, int d)
             }
             break;
         }
-        if (grp == 4) {                                 /* live FX: the key, its effect, the factory places back (four turns right) */
+        if (GG == 5) {                                 /* settings 2: the sun that plays when nothing has been touched for 30 seconds */
+            if (k == 0) { const uint8_t off = d > 0 ? 0 : 1; if (acfg.pad[0] != off) { acfg.pad[0] = off; cfg_dirty = 1; idle_t = plat_ms(); } }
+            break;
+        }
+        if (GG == 4) {                                 /* live FX: the key, its effect, the factory places back (four turns right) */
             if (k == 0) { const int n = hm_sel + (d > 0 ? 1 : -1); hm_sel = (uint8_t)(n < 0 ? 0 : n >= NPFX ? NPFX - 1 : n); hm_cand = hmap[hm_sel]; hm_clicks = 0; }
             else if (k == 1) hm_cand = (uint8_t)((hm_cand + (d > 0 ? 1 : NFX)) % (NFX + 1));      /* the effects, then NONE: looking only */
             else if (k == 2) {
@@ -4050,7 +4066,7 @@ static void turn(int k, int d)
             }
             break;
         }
-        if (grp == 3) {                                 /* about: the factory sounds back, four turns right */
+        if (GG == 3) {                                 /* about: the factory sounds back, four turns right */
             if (k == 0) {
                 if (d < 0) fact_clicks = 0;
                 else if (++fact_clicks >= 4) {
@@ -4062,7 +4078,7 @@ static void turn(int k, int d)
             }
             break;
         }
-        if (grp == 2) { cpu_pk = 0; xr0 = plat_xruns(); break; }      /* any dial: start the peak and the xruns again */
+        if (GG == 2) { cpu_pk = 0; xr0 = plat_xruns(); break; }      /* any dial: start the peak and the xruns again */
         if (k == 0 && IS_BASS) { }                      /* the bass is always mono */
         else if (k == 0) {
             uint8_t was = V_POLY;
@@ -4446,7 +4462,7 @@ static void frame_inner(void)
 {
     static int moving;
     input();
-    if (!saver_on && !intro_on && page != PG_SUN && plat_ms() - idle_t >= SAVER_MS) {     /* nobody has touched it: the sun */
+    if (!saver_on && !intro_on && !acfg.pad[0] && page != PG_SUN && plat_ms() - idle_t >= SAVER_MS) {     /* nobody has touched it: the sun */
         saver_on = 1; saver_pg = page; saver_grp = grp; page = PG_SUN; redraw = 1;
     }
     dn_poll();
@@ -4454,11 +4470,11 @@ static void frame_inner(void)
         if (drum_last != hdrum && sq_run) { hdrum = drum_last; if (page == PG_HOME) redraw = 1; }
         drum_last = -1;
     }
-    if (cfg_dirty && !(page == PG_GLO && grp == 1)) { cfg_save(); cfg_dirty = 0; }
+    if (cfg_dirty && !(page == PG_GLO && GG == 1)) { cfg_save(); cfg_dirty = 0; }
     if (eq_dirty && page != PG_EQ) { cfg_save(); eq_dirty = 0; }
     {   /* Bluetooth MIDI devices: the scan runs while the Settings page is up; what happened is said on the screen */
         int ev;
-        btdev_page(FM1B_BLE_CENTRAL && !acfg.ble_off && page == PG_GLO && grp == 1);
+        btdev_page(FM1B_BLE_CENTRAL && !acfg.ble_off && page == PG_GLO && GG == 1);
         while ((ev = btdev_event()) != BTDEV_NONE) { message = btdev_word(ev); redraw = 1; }
     }
     if (intro_on) {
@@ -4483,7 +4499,7 @@ static void frame_inner(void)
             for (int i = 0; i < 115; i++) cpuh[i] = cpuh[i + 1];
             cpuh[115] = (uint8_t)(c > 255 ? 255 : c);
             if (c > cpu_pk) cpu_pk = c;
-            if (page == PG_GLO && grp >= 1) redraw = 1;           /* the CPU history; Bluetooth's list and state */
+            if (page == PG_GLO && GG >= 1) redraw = 1;           /* the CPU history; Bluetooth's list and state */
         }
     }
     if (page == PG_ARP && arp_set(AR_R)[0]) {        /* the playhead moves */

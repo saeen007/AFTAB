@@ -4,6 +4,7 @@ Versions follow `MAJOR.MINOR.PATCH`. Each release is a git tag and a GitHub Rele
 Work in progress is listed under **Unreleased** until a version is cut.
 
 ## Unreleased
+- GLO pages are now in the order: first page, LIVE FX, SETTINGS, SETTINGS 2, RESOURCES, ABOUT. SETTINGS 2 has a SCREENSAVER switch (ON or OFF, saved) for the sun that plays after 30 seconds untouched.
 - Two more live effects, not on a key until you put them there on the LIVE FX page: FREEZE (holds the last moment of the mix as a smooth pad) and SCRATCH (drags the last moment back and forth like a record, in time).
 
 ## 1.8.4 - 2026-12-28
