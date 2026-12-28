@@ -933,9 +933,26 @@ static int song_ok(const SongF *f, int old)
     return 1;
 }
 
+/* ---- automation: the HOME knobs of lanes A, C and B, recorded against the steps of a section (REC with the sequence playing). Each lane and section
+ * keeps a short list of moves; a move is one 16-bit word: step (7 bits), knob 0..3 (2 bits), value 0..100 (7 bits). Playing, a knob glides from move to move ---- */
+#define AUT_N 48                                        /* moves a lane keeps in a section */
+static uint16_t aut_e[3][SQ_NPAT][AUT_N] PLAT_POOL;     /* by lane (A, C, B), section; sorted by step, then knob */
+static uint8_t aut_n[3][SQ_NPAT];
+static uint32_t aut_touch[3][4];                        /* when each knob was last turned by hand: automation leaves it alone for a moment */
+static int aut_m(int r) { return r == 0 ? 0 : r == 1 ? 1 : r == 3 ? 2 : -1; }
+static void aut_wipe(int p) { for (int m = 0; m < 3; m++) aut_n[m][p] = 0; }
+static void aut_all_clear(void) { for (int m = 0; m < 3; m++) for (int p = 0; p < SQ_NPAT; p++) aut_n[m][p] = 0; }
+
 /* the patterns a song uses, packed: per synth lane (A, B, C) a count, then for each pattern its number, length, the steps it reaches (a step is one
  * byte: the notes in it and whether it has flags, then the notes, then the flags); then the drums the same way, a bit a step. Empty patterns are left out. */
 static const uint8_t SG_R[3] = {0, 1, 3};
+static void ksz(int n, char *o)                         /* a size in bytes as 1.4K */
+{
+    if (n < 0) { o[0] = '-'; o[1] = 0; return; }
+    const int t = (n * 10 + 512) / 1024;
+    int i = 0; if (t >= 100) o[i++] = (char)('0' + t / 100 % 10);
+    o[i++] = (char)('0' + t / 10 % 10); o[i++] = '.'; o[i++] = (char)('0' + t % 10); o[i++] = 'K'; o[i] = 0;
+}
 static int sg_enc(void)                                 /* the length written, or -1 when it will not fit */
 {
     uint8_t *b = sgu.b; int n = (int)sizeof(SongF);
@@ -979,6 +996,16 @@ static int sg_enc(void)                                 /* the length written, o
     }
     NEED(11); b[n++] = 0x42; for (int i = 0; i < 10; i++) b[n++] = arp_c[i];       /* lane C's arpeggiator (songs saved before it have none) */
     NEED(13); b[n++] = 0x43; for (int i = 0; i < 12; i++) b[n++] = eq3_p[i >> 2][i & 3];                  /* the lanes' EQs */
+    {                                                   /* the automation: a mark, how many lists, then for each its lane and section (lane * 8 + section), its length and its moves */
+        int tracks = 0; for (int m = 0; m < 3; m++) for (int p = 0; p < SQ_NPAT; p++) if (aut_n[m][p]) tracks++;
+        if (tracks) {
+            NEED(2); b[n++] = 0x44; b[n++] = (uint8_t)tracks;
+            for (int m = 0; m < 3; m++) for (int p = 0; p < SQ_NPAT; p++) if (aut_n[m][p]) {
+                NEED(2 + 2 * aut_n[m][p]); b[n++] = (uint8_t)(m * 8 + p); b[n++] = aut_n[m][p];
+                for (int i = 0; i < aut_n[m][p]; i++) { b[n++] = (uint8_t)(aut_e[m][p][i] >> 8); b[n++] = (uint8_t)aut_e[m][p][i]; }
+            }
+        }
+    }
 #undef NEED
     return n;
 }
@@ -1036,6 +1063,20 @@ static int sg_dec(int total, int apply)                 /* the packed patterns b
     if (n + 13 <= total && b[n] == 0x43) {              /* the EQs of lanes B, C and D */
         for (int i = 0; i < 12; i++) if (b[n + 1 + i] > 100) return 0;
         if (apply) for (int i = 0; i < 12; i++) eq3_p[i >> 2][i & 3] = b[n + 1 + i];
+        n += 13;
+    }
+    if (apply) aut_all_clear();                         /* songs saved before the automation have none */
+    if (n + 2 <= total && b[n] == 0x44) {
+        const int tracks = b[n + 1]; n += 2;
+        if (tracks > 3 * SQ_NPAT) return 0;
+        for (int t = 0; t < tracks; t++) {
+            NEED(2); const int id = b[n], cnt = b[n + 1], m = id >> 3, p = id & 7; n += 2;
+            if (m > 2 || p >= SQ_NPAT || cnt > AUT_N) return 0;
+            NEED(2 * cnt);
+            for (int i = 0; i < cnt; i++) { const unsigned w = (unsigned)b[n + 2 * i] << 8 | b[n + 2 * i + 1]; if ((w & 127u) > 100u) return 0; }
+            if (apply) { for (int i = 0; i < cnt; i++) aut_e[m][p][i] = (uint16_t)((unsigned)b[n + 2 * i] << 8 | b[n + 2 * i + 1]); aut_n[m][p] = (uint8_t)cnt; }
+            n += 2 * cnt;
+        }
     }
 #undef NEED
     return 1;
@@ -1123,6 +1164,7 @@ static void song_new(void)                              /* a blank groove: every
     seq_stop();
     seq_clean();
     for (int r = 0; r < 4; r++) { sq_mute[r] = 0; pm_pend[r] = 0; }
+    aut_all_clear();
     sq_goto(0);
 }
 static int song_load(void)                              /* the groove back as it was saved: 1 done, 0 an empty slot, -1 a slot that cannot be read */
@@ -1999,6 +2041,69 @@ static void gfx_glo(void)                               /* the four settings, a 
 /* ---- pages ---- */
 static void pct(int v, char *t);
 static uint8_t *home_p(int k) { if (IS_BASS) return k == 0 ? &bp.cut : k == 1 ? &bp.res : k == 2 ? &bp.drv : &bp.sub; if (IS_DR) return &dn_p[k == 0 ? DN_TILT : k == 1 ? DN_ODD : k == 2 ? DN_SPREAD : DN_TONE]; if (arow == 2) return &drm.p[drm.kit][hdrum][k < 2 ? 1 - k : k];      /* TONE first, then DECAY (the drum's own cells keep DECAY first) */ if (IS_FM) return k == 0 ? &UIF->fcut : k == 1 ? &UIF->br : k == 2 ? &fmp.dl : &fmp.rv; return k == 0 ? &set.v[1][0] : k == 1 ? &set.v[2][1] : k == 2 ? &rowset[0].dl[4] : &rowset[0].rv[4]; }       /* FREQ RESO, then the sends to the delay and reverb (lane C: CUTOFF VIBRATO then the same sends) */
+static uint8_t *auto_p(int r, int k)                    /* the HOME knob k of lane r, whichever lane is on the screen */
+{
+    if (r == 3) return k == 0 ? &bp.cut : k == 1 ? &bp.res : k == 2 ? &bp.drv : &bp.sub;
+    if (r == 1 && !lane_c_fm) return &dn_p[k == 0 ? DN_TILT : k == 1 ? DN_ODD : k == 2 ? DN_SPREAD : DN_TONE];
+    if (r == 1) return k == 0 ? &fmi[1].fcut : k == 1 ? &fmi[1].br : k == 2 ? &fmi[1].p.dl : &fmi[1].p.rv;
+    return k == 0 ? &rowset[0].v[1][0] : k == 1 ? &rowset[0].v[2][1] : k == 2 ? &rowset[0].dl[4] : &rowset[0].rv[4];
+}
+static void aut_rec(int r, int k, int value)            /* a HOME knob turned: with REC and the sequence running, the move is kept at the step it is turned on */
+{
+    const int m = aut_m(r);
+    if (m < 0) return;
+    aut_touch[m][k] = plat_ms();
+    if (!(sq_run && sq_rec)) return;
+    const float len = seq_step_len();
+    const uint32_t pos = sq_pos + (sq_acc > len * 0.5f ? 1u : 0u);
+    const int st = (int)((pos - sq_base) % (uint32_t)SQLEN(r)), p = SQCUR(r), n = aut_n[m][p];
+    uint16_t *e = aut_e[m][p];
+    const uint16_t w = (uint16_t)(st << 9 | k << 7 | (value < 0 ? 0 : value > 100 ? 100 : value)), key = (uint16_t)(w & 0xFF80u);
+    int i = 0;
+    while (i < n && (e[i] & 0xFF80u) < key) i++;
+    if (i < n && (e[i] & 0xFF80u) == key) { e[i] = w; return; }
+    if (n >= AUT_N) { message = "AUTOMATION FULL"; return; }
+    for (int j = n; j > i; j--) e[j] = e[j - 1];
+    e[i] = w; aut_n[m][p] = (uint8_t)(n + 1);
+}
+static int aut_play(void)                               /* the recorded moves into the knobs, as the sequence runs; 1 when a knob moved */
+{
+    if (!sq_run) return 0;
+    int moved = 0;
+    for (int r = 0; r < 4; r++) {
+        const int m = aut_m(r);
+        if (m < 0) continue;
+        const int p = SQCUR(r), n = aut_n[m][p];
+        if (!n) continue;
+        const uint16_t *e = aut_e[m][p];
+        const int len = SQLEN(r);
+        float fr = sq_acc / seq_step_len(); fr = fr < 0.0f ? 0.0f : fr > 1.0f ? 1.0f : fr;
+        const float pos = (float)((sq_pos - sq_base) % (uint32_t)len) + fr;
+        for (int k = 0; k < 4; k++) {
+            if (plat_ms() - aut_touch[m][k] < 600u) continue;
+            int cnt = 0, s0 = -1, v0 = 0, s1 = 1 << 20, v1 = 0, fs = 0, fv = 0, ls = 0, lv = 0;
+            for (int i = 0; i < n; i++) {
+                if (((e[i] >> 7) & 3) != k) continue;
+                const int st = e[i] >> 9, v = e[i] & 127;
+                if (!cnt) { fs = st; fv = v; }
+                ls = st; lv = v; cnt++;
+                if ((float)st <= pos) { s0 = st; v0 = v; } else if (st < s1) { s1 = st; v1 = v; }
+            }
+            if (!cnt) continue;
+            float v;
+            if (cnt == 1) v = (float)fv;
+            else {
+                if (s0 < 0) { s0 = ls - len; v0 = lv; }
+                if (s1 == 1 << 20) { s1 = fs + len; v1 = fv; }
+                v = (float)v0 + (float)(v1 - v0) * (pos - (float)s0) / (float)(s1 - s0);
+            }
+            const uint8_t nv = (uint8_t)(v < 0.0f ? 0.0f : v > 100.0f ? 100.0f : v + 0.5f);
+            uint8_t *q = auto_p(r, k);
+            if (*q != nv) { *q = nv; moved = 1; }
+        }
+    }
+    return moved;
+}
 static void draw_dials(void)                            /* HOME: the four dials under the wave */
 {
     static const char *const NAME[4] = {"FREQ", "DECAY", "DLY SEND", "REV SEND"}, *const FNAME[4] = {"CUTOFF", "BRIGHT", "DLY SEND", "REV SEND"}, *const DNAME[4] = {"TONE", "DECAY", "LEVEL", "FX"}, *const RNAME[4] = {"TILT", "ODD/EVEN", "SPREAD", "TONE"}, *const BNAME[4] = {"CUTOFF", "RESO", "DRIVE", "SUB"};
@@ -2794,7 +2899,8 @@ static void seq_cell_val(int s, int *on, int *acc)     /* what step s holds, for
 }
 static void knob(uint8_t *v, int d);
 static void sq_clamp(void) { int l = SQLEN(arow); if (sq_curs >= l) sq_curs = l - 1; if (sq_curs < 0) sq_curs = 0; }
-static uint32_t sq_clr_t;                               /* CLR SECT asked once: it waits for a second turn */
+static uint32_t sq_clr_t, sq_aclr_t;                     /* (CLR AUTO's the same) */
+                              /* CLR SECT asked once: it waits for a second turn */
 static void sq_paste(void)                              /* the section copied, on every lane, into the one lit */
 {
     const int p = SQCUR(arow);
@@ -2803,6 +2909,7 @@ static void sq_paste(void)                              /* the section copied, o
     static const uint8_t lm[3] = {0, 1, 3};
     for (int i = 0; i < 3; i++) *sqm_at(lm[i], p) = *sqm_at(lm[i], sq_clip);
     sqd.p[p] = sqd.p[sq_clip];
+    for (int m = 0; m < 3; m++) { for (int i = 0; i < aut_n[m][sq_clip]; i++) aut_e[m][p][i] = aut_e[m][sq_clip][i]; aut_n[m][p] = aut_n[m][sq_clip]; }
     message = "PASTED";
     sq_clamp();
 }
@@ -2811,6 +2918,7 @@ static void sq_clear_sec(void)                          /* every lane of the sec
     const int p = SQCUR(arow);
     for (int i = 0; i < 3; i++) { SqM *m = sqm_at(i == 2 ? 3 : i, p); for (int st = 0; st < SQ_STEPS; st++) { m->f[st] = 0; for (int j = 0; j < SQ_POLY; j++) m->n[st][j] = 0; } }
     sq_dclear(&sqd.p[p]);
+    aut_wipe(p);
     sq_clamp();
 }
 static int sq_lane_has(int r, int p, int a, int b)      /* does a lane of a section hold anything in steps a .. b-1? */
@@ -3064,7 +3172,7 @@ static void seq_cells(void)
         cell(0, "SWING", SQSW, t[1]);
         cell(1, "LENGTH", (SQLEN(arow) - 1) * 100 / (SQ_STEPS - 1), t[2]);
         if (arow == 2) { button_cell(2, "RANDOM", 1); button_cell(3, "BREAK", 1); }      /* (the metronome: SEQ + PLAY) */
-        else { switch_cell(2, "METRO", sq_metro, sq_metro ? "ON" : "OFF"); button_cell(3, "RANDOM", 1); }
+        else { switch_cell(2, "METRO", sq_metro, sq_metro ? "ON" : "OFF"); button_cell(3, sq_aclr_t && plat_ms() - sq_aclr_t < 3000u ? "SURE?" : "CLR AUTO", 0); }
     }
     cells_end();
 }
@@ -3201,7 +3309,10 @@ static void seq_turn(int k, int d)
             if (k == 2) { pb_k = 2; pb_t = plat_ms(); seq_random(); message = "RANDOM"; }
             else { pb_k = 3; pb_t = plat_ms(); seq_break(); }
         } else if (k == 2) sq_metro = (uint8_t)(d > 0 ? 1 : 0);        /* the metronome: turn right for on, left for off */
-        else { pb_k = 3; pb_t = plat_ms(); seq_random(); message = "RANDOM"; }
+        else if (aut_m(arow) >= 0) {                    /* CLR AUTO: a second turn within three seconds clears this lane's recorded moves in the section */
+            if (sq_aclr_t && plat_ms() - sq_aclr_t < 3000u) { aut_n[aut_m(arow)][SQCUR(arow)] = 0; sq_aclr_t = 0; message = "AUTOMATION CLEARED"; }
+            else { sq_aclr_t = plat_ms(); message = "TURN AGAIN TO CLEAR"; }
+        }
     }
 }
 static float rec_q0[NKEYS];                            /* where each recorded key went down (quarters of a step) */
@@ -3621,7 +3732,12 @@ static void draw_page(void)
         b[0] = (char)('0' + (sg_sel + 1) / 10); b[1] = (char)('0' + (sg_sel + 1) % 10); b[2] = 0;
         cv_text(66, 2, &FONT_B, b, C_HI);
         cv_text(92, 2, &FONT_B, sused || grp == 1 ? sg_nm : "EMPTY", sused ? C_WHITE : C_DIM);
-        if (sused) { num(sg_ix[sg_sel].bpm, b); cv_text(190, 4, &FONT_XS, b, ORG); cv_text(210, 4, &FONT_XS, "BPM", C_GRAY); }
+        if (sused) { num(sg_ix[sg_sel].bpm, b); cv_text(190, 2, &FONT_XS, b, ORG); cv_text(210, 2, &FONT_XS, "BPM", C_GRAY); }
+        if (grp == 0) {                                  /* what saving the groove now would take, of the 3.8K a slot holds */
+            char z[10], u[24]; const int e = sg_enc(); u[0] = 0;
+            cat(u, "NOW "); if (e < 0) cat(u, "FULL"); else { ksz(e, z); cat(u, z); }
+            cv_text(190, 12, &FONT_XS, u, e < 0 || e > 3400 ? ORG : C_GRAY);
+        }
         cv_blit(0, 0);
         cv_begin(240, 120, C_BLACK);
         if (grp == 0) {
@@ -3645,6 +3761,7 @@ static void draw_page(void)
         cells_begin();
         if (grp == 0) {
             num(sg_sel + 1, t[0]);
+            if (sg_ix[sg_sel].used) { char z[8]; ksz(plat_store_size(OBJ_SONG + sg_sel), z); cat(t[0], ": "); cat(t[0], z); }      /* the size the slot holds */
             cell(0, "SLOT", sg_sel * 100 / (SG_N - 1), t[0]); button_cell(1, "LOAD", 1); button_cell(2, sg_del_t && plat_ms() - sg_del_t < 3000u ? "SURE?" : "DELETE", 0); button_cell(3, "UNDO", 2);
         } else {
             t[0][0] = (char)('1' + sg_pos); t[0][1] = 0;
@@ -3792,7 +3909,7 @@ static void turn(int k, int d)
         break;
     case PG_EQ: if (arow) { knob(&eq3_p[eq3_ix()][k], d); eq_dirty = 1; } else knob(&rowset[srow].eq[1 + 4 * grp + k], d); break;
     case PG_ROWS:
-        if (btn_held_home) { home_pend = 2; knob(home_p(k), d); if (IS_FM && k == 0 && !UIF->ft) UIF->ft = 1; if (arow == 2) push_row(2, 1, hdrum); break; }      /* HOME held: the selected lane's HOME knobs (and a release no longer goes to its page) */
+        if (btn_held_home) { home_pend = 2; knob(home_p(k), d); if (IS_FM && k == 0 && !UIF->ft) UIF->ft = 1; if (arow == 2) push_row(2, 1, hdrum); else aut_rec(arow, k, *home_p(k)); break; }      /* HOME held: the selected lane's HOME knobs (and a release no longer goes to its page) */
         if (k == 0) knob(&drm.lvl[0], d); else if (k == 1) knob(&fmst.lvl, d); else if (k == 2) knob(lane_c_fm ? &fmi[1].lvl : &dn_p[DN_LVL], d); else if (k == 3) knob(&drm.lvl[2], d);
         break;
     case PG_DRM:
@@ -3849,7 +3966,7 @@ static void turn(int k, int d)
         else if (k == 2) { int n = (char_idx(sv_name[sv_pos]) + (d > 0 ? 1 : -1) + NCH) % NCH; sv_name[sv_pos] = CHARS[n]; }
         else { int n = sv_tag + (d > 0 ? 1 : -1); sv_tag = n < 0 ? 0 : n >= NTAG ? NTAG - 1 : n; }
         break;
-    case PG_HOME: knob(home_p(k), d); if (IS_FM && k == 0 && !UIF->ft) UIF->ft = 1; if (arow == 2) push_row(2, 1, hdrum); break;
+    case PG_HOME: knob(home_p(k), d); if (IS_FM && k == 0 && !UIF->ft) UIF->ft = 1; if (arow == 2) push_row(2, 1, hdrum); else aut_rec(arow, k, *home_p(k)); break;
     case PG_FILT:
         if (k == 0) knob(&set.v[1][0], d);
         else if (k == 1) knob(&set.v[1][1], d);
@@ -4278,6 +4395,7 @@ static void input(void)
             changed = 1;
         }
     }
+    if (aut_play()) changed = 1;                         /* the recorded moves */
     if (changed) { apply(); fm_apply(&fmi[0]); fm_apply(&fmi[1]); redraw = 1; }
     if (!(keys & ((1u << NKEYS) - 1u)) && !sq_fresh) {   /* every key up: the chord is written, on to the next step */
         sq_fresh = 1;

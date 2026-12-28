@@ -1,0 +1,59 @@
+wait 4500
+tap HOME
+wait 300
+tap HOME
+wait 300
+tap HOME
+wait 300
+tap PLAY
+wait 200
+tap REC
+wait 100
+spin K1 1
+wait 130
+spin K1 1
+wait 130
+spin K1 1
+wait 130
+spin K1 1
+wait 130
+spin K1 1
+wait 130
+spin K1 1
+wait 130
+spin K1 1
+wait 130
+spin K1 1
+wait 130
+spin K1 1
+wait 130
+spin K1 1
+wait 130
+spin K1 1
+wait 130
+spin K1 1
+wait 130
+spin K1 1
+wait 130
+spin K1 1
+wait 130
+spin K1 1
+wait 130
+spin K1 1
+wait 130
+tap REC
+tap PLAY
+wait 300
+tap SEQ
+wait 300
+tap SAVE
+wait 400
+shot sv1.png
+wait 100
+shot sv1.png
+tap SAVE
+wait 600
+shot sv2.png
+wait 100
+shot sv2.png
+flash_dump /tmp/au.bin
