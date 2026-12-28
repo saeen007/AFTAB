@@ -939,6 +939,8 @@ static int song_ok(const SongF *f, int old)
 static uint16_t aut_e[3][SQ_NPAT][AUT_N] PLAT_POOL;     /* by lane (A, C, B), section; sorted by step, then knob */
 static uint8_t aut_n[3][SQ_NPAT];
 static uint32_t aut_touch[3][4];                        /* when each knob was last turned by hand: automation leaves it alone for a moment */
+static int8_t aut_gl[3][4];                             /* the step of the last recorded turn of a knob, in the turn still going on (-1: none) */
+static uint8_t aut_gs[3][4];                            /* and its section */
 static int aut_m(int r) { return r == 0 ? 0 : r == 1 ? 1 : r == 3 ? 2 : -1; }
 static void aut_wipe(int p) { for (int m = 0; m < 3; m++) aut_n[m][p] = 0; }
 static void aut_all_clear(void) { for (int m = 0; m < 3; m++) for (int p = 0; p < SQ_NPAT; p++) aut_n[m][p] = 0; }
@@ -2052,19 +2054,27 @@ static void aut_rec(int r, int k, int value)            /* a HOME knob turned: w
 {
     const int m = aut_m(r);
     if (m < 0) return;
-    aut_touch[m][k] = plat_ms();
-    if (!(sq_run && sq_rec)) return;
+    const uint32_t now = plat_ms(), prev = aut_touch[m][k];
+    aut_touch[m][k] = now;
+    if (!(sq_run && sq_rec)) { aut_gl[m][k] = -1; return; }
     const float len = seq_step_len();
     const uint32_t pos = sq_pos + (sq_acc > len * 0.5f ? 1u : 0u);
     const int st = (int)((pos - sq_base) % (uint32_t)SQLEN(r)), p = SQCUR(r), n = aut_n[m][p];
     uint16_t *e = aut_e[m][p];
+    if (aut_gl[m][k] >= 0 && aut_gs[m][k] == p && now - prev < 600u && st > aut_gl[m][k]) {      /* a turn going on: what it sweeps over replaces the old moves of that knob */
+        int j = 0, nn = n;
+        for (int i = 0; i < n; i++) { const int es = e[i] >> 9; if (((e[i] >> 7) & 3) == k && es > aut_gl[m][k] && es < st) { nn--; continue; } e[j++] = e[i]; }
+        aut_n[m][p] = (uint8_t)nn;
+    }
+    aut_gl[m][k] = (int8_t)st; aut_gs[m][k] = (uint8_t)p;
+    const int n0 = aut_n[m][p];
     const uint16_t w = (uint16_t)(st << 9 | k << 7 | (value < 0 ? 0 : value > 100 ? 100 : value)), key = (uint16_t)(w & 0xFF80u);
     int i = 0;
-    while (i < n && (e[i] & 0xFF80u) < key) i++;
-    if (i < n && (e[i] & 0xFF80u) == key) { e[i] = w; return; }
-    if (n >= AUT_N) { message = "AUTOMATION FULL"; return; }
-    for (int j = n; j > i; j--) e[j] = e[j - 1];
-    e[i] = w; aut_n[m][p] = (uint8_t)(n + 1);
+    while (i < n0 && (e[i] & 0xFF80u) < key) i++;
+    if (i < n0 && (e[i] & 0xFF80u) == key) { e[i] = w; return; }
+    if (n0 >= AUT_N) { message = "AUTOMATION FULL"; return; }
+    for (int j = n0; j > i; j--) e[j] = e[j - 1];
+    e[i] = w; aut_n[m][p] = (uint8_t)(n0 + 1);
 }
 static int aut_play(void)                               /* the recorded moves into the knobs, as the sequence runs; 1 when a knob moved */
 {

@@ -1,0 +1,111 @@
+wait 4500
+tap HOME
+wait 300
+tap HOME
+wait 300
+tap HOME
+wait 300
+tap PLAY
+wait 200
+tap REC
+wait 100
+spin K1 1
+wait 130
+spin K1 1
+wait 130
+spin K1 1
+wait 130
+spin K1 1
+wait 130
+spin K1 1
+wait 130
+spin K1 1
+wait 130
+spin K1 1
+wait 130
+spin K1 1
+wait 130
+spin K1 1
+wait 130
+spin K1 1
+wait 130
+spin K1 1
+wait 130
+spin K1 1
+wait 130
+spin K1 1
+wait 130
+spin K1 1
+wait 130
+spin K1 1
+wait 130
+spin K1 1
+wait 130
+tap REC
+wait 100
+tap REC
+wait 100
+spin K1 -1
+wait 130
+spin K1 -1
+wait 130
+spin K1 -1
+wait 130
+spin K1 -1
+wait 130
+spin K1 -1
+wait 130
+spin K1 -1
+wait 130
+spin K1 -1
+wait 130
+spin K1 -1
+wait 130
+spin K1 -1
+wait 130
+spin K1 -1
+wait 130
+spin K1 -1
+wait 130
+spin K1 -1
+wait 130
+spin K1 -1
+wait 130
+spin K1 -1
+wait 130
+spin K1 -1
+wait 130
+spin K1 -1
+wait 130
+tap REC
+wait 1500
+wait 190
+shot d0.png
+shot d0.png
+wait 190
+shot d1.png
+shot d1.png
+wait 190
+shot d2.png
+shot d2.png
+wait 190
+shot d3.png
+shot d3.png
+wait 190
+shot d4.png
+shot d4.png
+wait 190
+shot d5.png
+shot d5.png
+wait 190
+shot d6.png
+shot d6.png
+wait 190
+shot d7.png
+shot d7.png
+wait 190
+shot d8.png
+shot d8.png
+wait 190
+shot d9.png
+shot d9.png
