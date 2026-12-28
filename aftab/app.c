@@ -71,6 +71,21 @@ typedef struct { Set s; char name[16]; uint8_t tag, pad; } Preset;      /* a sou
 typedef struct { uint32_t magic; uint8_t cur, cur1, kit, lvl[3], pad; uint8_t dp[NKIT_B][NDRUM][4]; Preset p[PER]; } Bank;
 /* the older banks, by the size of a sound's settings: 78 (V1, V2), 86 (V3), 94 (V4) bytes, then name, tag, pad */
 static uint8_t eq3_p[3][4] = {{50, 50, 50, 50}, {50, 50, 50, 50}, {50, 50, 50, 50}};     /* the EQ of lane B, C and D (A has its own, in its sound) */
+static uint8_t duck_p[4];                               /* the kick's duck on lane A and lane C: amount and time of each (0 amount: off); the bass has its own in its sound */
+static struct { float dk; int up; uint32_t seen; } duck_s[2];
+static void duck_run(int ln, float *x, float *y, int n)           /* the lane's level dips at every kick and comes back, as the bass's does */
+{
+    const int amt = duck_p[ln * 2], tm = duck_p[ln * 2 + 1];
+    if (!amt) { duck_s[ln].dk = 0.0f; duck_s[ln].up = 0; duck_s[ln].seen = kick_n; return; }
+    if (duck_s[ln].seen != kick_n) { duck_s[ln].seen = kick_n; duck_s[ln].up = 1; }
+    const float dep = (float)amt / 100.0f * 0.95f, dmul = fm_expf(-3.0f / ((0.06f + (float)tm / 100.0f * 0.40f) * SR)), dstep = 1.0f / (0.002f * SR);
+    float dk = duck_s[ln].dk; int up = duck_s[ln].up;
+    for (int i = 0; i < n; i++) {
+        if (up) { dk += dstep; if (dk >= 1.0f) { dk = 1.0f; up = 0; } } else dk *= dmul;
+        const float g = 1.0f - dep * dk; x[i] *= g; if (y) y[i] *= g;
+    }
+    duck_s[ln].dk = dk; duck_s[ln].up = up;
+}
 static Eq3S eq3_s[5];                                   /* its filters: B, C (a drone's left), D's send, D's dry, a drone's right */
 static Set rowset[NROW];                                    /* the two synth rows' sounds */
 static int srow, arow;                                  /* the synth row the screens edit; the row the keys play (2: drums) */
@@ -411,7 +426,7 @@ static void core2_job(uint32_t arg)
         if (k == 1 && !lane_c_fm) continue;
         const int mr = k ? 1 : 3;                       /* its sequencer row: a mute fades its whole sound, the playing hand's too */
         const float lv = (float)(k ? fe->lvl : fmst.lvl) / 100.0f * row_acc[mr], sd = (float)(k ? fe->p.dl : bp.dl) / 100.0f, sr = (float)(k ? fe->p.rv : bp.rv) / 100.0f;
-        if (k) fm_render(fe, c2s, n); else bass_render(c2s, n);          /* lane B is the bass */
+        if (k) { fm_render(fe, c2s, n); duck_run(1, c2s, 0, n); } else bass_render(c2s, n);          /* lane B is the bass */
         fx_eq3(&eq3_s[k], eq3_p[k], c2s, n);
         for (int i = 0; i < n; i++) {
             const float x = c2s[i] * lv * (jp.mg0[mr] + (jp.mg1[mr] - jp.mg0[mr]) * (float)i / (float)n);
@@ -475,6 +490,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     {                                                   /* engine A: its level, its own distortion, chorus and EQ */
         const float lv = (float)drm.lvl[0] / 100.0f;
         row_render(0, rowb, tmp, (int)n);
+        duck_run(0, rowb, 0, (int)n);
         for (uint32_t i = 0; i < n; i++) { rowb[i] *= lv * row_acc[0] * (jp.mg0[0] + (jp.mg1[0] - jp.mg0[0]) * (float)i / (float)n); buf[i] += rowb[i]; }
         fx_insert(0, rowb, fxl, fxr, (int)n, rowset[0].ch, rowset[0].ds, rowset[0].eq);
         const float sd = rowset[0].dl[4] / 100.0f, sr = rowset[0].rv[4] / 100.0f;      /* its sends to the shared delay and reverb */
@@ -494,6 +510,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         const float lv = (float)dn_p[DN_LVL] / 100.0f, sd = (float)dn_p[DN_DL] / 100.0f, sr = (float)dn_p[DN_RV] / 100.0f;
         static float rowr[APP_BLOCK];
         dn_render(rowb, rowr, (int)n);
+        duck_run(1, rowb, rowr, (int)n);
         fx_eq3(&eq3_s[1], eq3_p[1], rowb, (int)n); fx_eq3(&eq3_s[4], eq3_p[1], rowr, (int)n);
         for (uint32_t i = 0; i < n; i++) {
             const float l = rowb[i] * lv, r = rowr[i] * lv, m = 0.5f * (l + r);
@@ -749,7 +766,7 @@ static void hmap_default(void) { for (int s = 0; s < NPFX; s++) hmap[s] = HNONE;
 static int hslot(int k) { for (int s = 0; s < NPFX; s++) if (HKEY[s] == k) return s; return -1; }
 
 /* ---- Settings (kept in OBJ_CFG; more will join Bluetooth here) ---- */
-typedef struct { uint32_t magic; uint8_t ble_off; int8_t tune; uint8_t pad[2]; uint8_t dr[40]; uint8_t ca[10]; uint8_t e3[12]; uint8_t us; uint8_t pad3[1]; uint8_t kp[NKIT - NKIT_B][NDRUM][4]; uint8_t hm[11]; } Cfg;   /* us: the song slot the last save or delete changed, plus one (0x80: it was empty), for UNDO */      /* tune: master tune in cents */
+typedef struct { uint32_t magic; uint8_t ble_off; int8_t tune; uint8_t pad[2]; uint8_t dr[40]; uint8_t ca[10]; uint8_t e3[12]; uint8_t us; uint8_t pad3[1]; uint8_t kp[NKIT - NKIT_B][NDRUM][4]; uint8_t hm[11]; uint8_t dk[4]; } Cfg;   /* us: the song slot the last save or delete changed, plus one (0x80: it was empty), for UNDO */      /* tune: master tune in cents */
 #define CFG_MAGIC 0x43464731u
 static Cfg acfg;
 int aftab_ble_off(void) { return acfg.ble_off; }
@@ -759,6 +776,8 @@ static void cfg_load(void)
     if (cn < (int)offsetof(Cfg, ca) || acfg.magic != CFG_MAGIC || acfg.ble_off > 1 || acfg.tune < -50 || acfg.tune > 50) { acfg.magic = CFG_MAGIC; acfg.ble_off = 0; acfg.tune = 0; acfg.pad[0] = acfg.pad[1] = 0; for (int i = 0; i < 10; i++) acfg.ca[i] = 0; acfg.us = 0; for (int i = 0; i < 12; i++) acfg.e3[i] = 0; for (int k = 0; k < NKIT - NKIT_B; k++) for (int d = 0; d < NDRUM; d++) for (int i = 0; i < 4; i++) acfg.kp[k][d][i] = 0; for (int i = 0; i < 40; i++) acfg.dr[i] = i < DN_N ? DN_DEF[i] : 0; acfg.dr[DN_X_LVL] = 80; acfg.dr[DN_X_MODE] = 1; }
     hmap_default();                                    /* the live-FX keys: as saved (an effect plus one on each), or the factory places */
     if (cn >= (int)(offsetof(Cfg, hm) + NPFX)) { unsigned seen = 0; int ok = 1; for (int i = 0; i < NPFX; i++) { const int e = acfg.hm[i] == 255 ? NFX : (int)acfg.hm[i] - 1; if (e < 0 || e > NFX || (e < NFX && (seen >> e & 1u))) ok = 0; else if (e < NFX) seen |= 1u << e; } if (ok) for (int i = 0; i < NPFX; i++) hmap[i] = acfg.hm[i] == 255 ? (uint8_t)HNONE : (uint8_t)(acfg.hm[i] - 1); }
+    for (int i = 0; i < 4; i++) duck_p[i] = 0;          /* the ducks of lanes A and C (a config from before them has none) */
+    if (cn >= (int)(offsetof(Cfg, dk) + 4) && acfg.dk[0] <= 100 && acfg.dk[1] <= 100 && acfg.dk[2] <= 100 && acfg.dk[3] <= 100) for (int i = 0; i < 4; i++) duck_p[i] = acfg.dk[i];
     for (int i = 0; i < DN_N; i++) if (acfg.dr[i] > 100) acfg.dr[i] = DN_DEF[i];
     for (int i = 0; i < 32; i++) dn_p[i] = acfg.dr[i];       /* (the first 32 are the drone's) */
     if (dn_p[DN_INT] > 13) dn_p[DN_INT] = 1;
@@ -787,7 +806,7 @@ static void cfg_load(void)
     }
 }
 static int cfg_dirty;                                  /* the tune was turned: kept once the page is left (not at every click: the flash) */
-static void cfg_save(void) { for (int i = 0; i < NPFX; i++) acfg.hm[i] = hmap[i] >= NFX ? 255 : (uint8_t)(hmap[i] + 1); for (int i = 0; i < 32; i++) acfg.dr[i] = dn_p[i]; for (int i = 0; i < 10; i++) acfg.ca[i] = arp_c[i]; for (int i = 0; i < 12; i++) acfg.e3[i] = eq3_p[i >> 2][i & 3]; for (int k = NKIT_B; k < NKIT; k++) for (int d = 0; d < NDRUM; d++) for (int i = 0; i < 4; i++) acfg.kp[k - NKIT_B][d][i] = drm.p[k][d][i]; plat_store_save(OBJ_CFG, &acfg, sizeof acfg); }
+static void cfg_save(void) { for (int i = 0; i < 4; i++) acfg.dk[i] = duck_p[i]; for (int i = 0; i < NPFX; i++) acfg.hm[i] = hmap[i] >= NFX ? 255 : (uint8_t)(hmap[i] + 1); for (int i = 0; i < 32; i++) acfg.dr[i] = dn_p[i]; for (int i = 0; i < 10; i++) acfg.ca[i] = arp_c[i]; for (int i = 0; i < 12; i++) acfg.e3[i] = eq3_p[i >> 2][i & 3]; for (int k = NKIT_B; k < NKIT; k++) for (int d = 0; d < NDRUM; d++) for (int i = 0; i < 4; i++) acfg.kp[k - NKIT_B][d][i] = drm.p[k][d][i]; plat_store_save(OBJ_CFG, &acfg, sizeof acfg); }
 static void song_init(void);
 void app_init(void)
 {
@@ -998,6 +1017,7 @@ static int sg_enc(void)                                 /* the length written, o
     }
     NEED(11); b[n++] = 0x42; for (int i = 0; i < 10; i++) b[n++] = arp_c[i];       /* lane C's arpeggiator (songs saved before it have none) */
     NEED(13); b[n++] = 0x43; for (int i = 0; i < 12; i++) b[n++] = eq3_p[i >> 2][i & 3];                  /* the lanes' EQs */
+    NEED(5); b[n++] = 0x45; for (int i = 0; i < 4; i++) b[n++] = duck_p[i];                              /* the ducks of lanes A and C */
     {                                                   /* the automation: a mark, how many lists, then for each its lane and section (lane * 8 + section), its length and its moves */
         int tracks = 0; for (int m = 0; m < 3; m++) for (int p = 0; p < SQ_NPAT; p++) if (aut_n[m][p]) tracks++;
         if (tracks) {
@@ -1066,6 +1086,11 @@ static int sg_dec(int total, int apply)                 /* the packed patterns b
         for (int i = 0; i < 12; i++) if (b[n + 1 + i] > 100) return 0;
         if (apply) for (int i = 0; i < 12; i++) eq3_p[i >> 2][i & 3] = b[n + 1 + i];
         n += 13;
+    }
+    if (n + 5 <= total && b[n] == 0x45) {               /* the ducks of lanes A and C (songs saved before them leave them as they are) */
+        for (int i = 0; i < 4; i++) if (b[n + 1 + i] > 100) return 0;
+        if (apply) for (int i = 0; i < 4; i++) duck_p[i] = b[n + 1 + i];
+        n += 5;
     }
     if (apply) aut_all_clear();                         /* songs saved before the automation have none */
     if (n + 2 <= total && b[n] == 0x44) {
@@ -1436,6 +1461,8 @@ static uint32_t shown = 99;                             /* the page drawn last *
 /* the GLO pages in the order they are turned to: global, live FX, settings, settings 2, resources, about; GG is the page's own number (the group ids below were made before the order changed) */
 static const uint8_t GLO_ID[6] = {0, 4, 1, 5, 2, 3};
 #define GG (GLO_ID[grp < 6 ? grp : 0])
+#define DUCKG (arow == 0 ? 2 : 1)                       /* the EQ page's last group on lanes A and C: the kick's duck */
+static int duck_pg(void) { return page == PG_EQ && (arow == 0 || arow == 1) && grp == DUCKG; }
 static int page_ngrp(void);
 static int fact_clicks;                                         /* about page: restore, turns right in a row */
 static int grp_lit(void);
@@ -2178,8 +2205,8 @@ static char name_at(const char *s, int i) { for (int j = 0; j <= i; j++) if (!s[
 static uint8_t eq3_dummy;                              /* the EQ page of lanes B, C and D has no type to pick */
 static int eq3_ix(void) { return arow == 3 ? 0 : arow == 1 ? 1 : 2; }
 static int eq_dirty;                                   /* an EQ was turned: kept once the page is left */
-static int page_ngrp(void) { return page == PG_SONG ? 2 : page == PG_BASS ? (grp < 3 ? 3 : 1) : page == PG_DRN ? DN_NPG : page == PG_FM ? 10 : page == PG_OSC ? 1 : page == PG_ENV ? 2 : page == PG_LFO ? 2 : page == PG_DRM ? NDRUM : page == PG_SEQ ? 4 : page == PG_ARP ? 3 : page == PG_GLO ? 6 : page == PG_REV ? 2 : page == PG_CHO || page == PG_DIS || page == PG_EQ ? (arow ? 1 : 2) : 1; }
-static int page_ntype(void) { return page == PG_FM ? 8 : page == PG_ARP ? ARP_N : page == PG_REV ? 3 : page == PG_DLY ? 4 : page == PG_CHO ? 2 : page == PG_DIS ? 5 : page == PG_EQ ? (arow ? 1 : 2) : page == PG_FILT ? FT_N : page == PG_DRM ? NKIT : 1; }
+static int page_ngrp(void) { return page == PG_SONG ? 2 : page == PG_BASS ? (grp < 3 ? 3 : 1) : page == PG_DRN ? DN_NPG : page == PG_FM ? 10 : page == PG_OSC ? 1 : page == PG_ENV ? 2 : page == PG_LFO ? 2 : page == PG_DRM ? NDRUM : page == PG_SEQ ? 4 : page == PG_ARP ? 3 : page == PG_GLO ? 6 : page == PG_REV ? 2 : page == PG_CHO || page == PG_DIS ? (arow ? 1 : 2) : page == PG_EQ ? (arow == 0 ? 3 : arow == 1 ? 2 : 1) : 1; }
+static int page_ntype(void) { return page == PG_FM ? 8 : page == PG_ARP ? ARP_N : page == PG_REV ? 3 : page == PG_DLY ? 4 : page == PG_CHO ? 2 : page == PG_DIS ? 5 : page == PG_EQ ? (duck_pg() ? 1 : arow ? 1 : 2) : page == PG_FILT ? FT_N : page == PG_DRM ? NKIT : 1; }
 /* the send the REV and DLY pages edit: the lane being edited's own (the synth, the FM, the drums) */
 static uint8_t *rev_send(void) { return IS_DR ? &dn_p[DN_RV] : arow == 2 ? &drm.lvl[1] : IS_FM ? &fmp.rv : IS_BASS ? &bp.rv : &rowset[srow].rv[4]; }
 static uint8_t *dly_send(void) { return IS_DR ? &dn_p[DN_DL] : arow == 2 ? &drm.ds : IS_FM ? &fmp.dl : IS_BASS ? &bp.dl : &rowset[srow].dl[4]; }
@@ -2429,6 +2456,24 @@ static void gfx_dis(void)
     cv_blit(0, 26);
 }
 
+static void gfx_duck(void)                              /* the level dipping at a kick and coming back */
+{
+    const int ln = arow, top = 8, base = 96, x0 = 6;
+    const float tm = 0.06f + (float)duck_p[ln * 2 + 1] / 100.0f * 0.40f, dp = (float)duck_p[ln * 2] / 100.0f * 0.95f;
+    const int wd = (int)(tm * 300.0f);
+    int last = top, lx = x0;
+    cv_begin(240, 120, C_BLACK);
+    for (int x = x0; x < 238; x++) {
+        const float e = x < x0 + 3 ? (float)(x - x0 + 1) / 3.0f : fm_expf(-3.0f * (float)(x - x0 - 3) / (float)(wd > 8 ? wd : 8));
+        const int y = top + (int)((float)(base - top - 20) * dp * e);
+        cv_rect(x, y, 1, base - y, FILL);
+        if (x > x0) thick(lx, last, x, y, ORG);
+        last = y; lx = x;
+    }
+    cv_rect(0, base, 240, 1, C_LINE);
+    cv_text(4, base + 6, &FONT_XS, "THE KICK PUSHES THIS LANE DOWN", C_GRAY);
+    cv_blit(0, 26);
+}
 static void gfx_eq(void)
 {
     const int base = 60;
@@ -3730,6 +3775,14 @@ static void draw_page(void)
     }
     case PG_EQ: {
         static const char *const TY[2] = {"OFF", "ON"};
+        if (duck_pg()) {
+            const int ln = arow;
+            fx_strip("DUCK", duck_p[ln * 2] ? "ON" : "OFF"); gfx_duck(); cells_begin();
+            pct(duck_p[ln * 2], t[0]); fmt_time(0.06f + (float)duck_p[ln * 2 + 1] / 100.0f * 0.40f, t[1]);
+            cell(0, "DUCK", duck_p[ln * 2], t[0]); cell(1, "TIME", duck_p[ln * 2 + 1], t[1]);
+            cells_end();
+            break;
+        }
         fx_strip("EQ", arow ? "3 BAND" : TY[rowset[srow].eq[0]]); gfx_eq(); cells_begin();
         if (arow) {
             const uint8_t *e = eq3_p[eq3_ix()];
@@ -3929,7 +3982,7 @@ static void turn(int k, int d)
         else if (k < 2) knob(&rowset[srow].ds[5 + k], d);
         else if (k == 2) pick(&rowset[srow].ds[7], d, 2);
         break;
-    case PG_EQ: if (arow) { knob(&eq3_p[eq3_ix()][k], d); eq_dirty = 1; } else knob(&rowset[srow].eq[1 + 4 * grp + k], d); break;
+    case PG_EQ: if (duck_pg()) { if (k < 2) { knob(&duck_p[arow * 2 + k], d); eq_dirty = 1; } } else if (arow) { knob(&eq3_p[eq3_ix()][k], d); eq_dirty = 1; } else knob(&rowset[srow].eq[1 + 4 * grp + k], d); break;
     case PG_ROWS:
         if (btn_held_home) { home_pend = 2; knob(home_p(k), d); if (IS_FM && k == 0 && !UIF->ft) UIF->ft = 1; if (arow == 2) push_row(2, 1, hdrum); else aut_rec(arow, k, *home_p(k)); break; }      /* HOME held: the selected lane's HOME knobs (and a release no longer goes to its page) */
         if (k == 0) knob(&drm.lvl[0], d); else if (k == 1) knob(&fmst.lvl, d); else if (k == 2) knob(lane_c_fm ? &fmi[1].lvl : &dn_p[DN_LVL], d); else if (k == 3) knob(&drm.lvl[2], d);
@@ -4384,7 +4437,7 @@ static void input(void)
         else if (ds && (page == PG_REV || page == PG_DLY || page == PG_CHO || page == PG_DIS || page == PG_EQ)) {   /* FX: SELECT walks every effect's pages in turn */
             static const uint8_t FXP[5] = {PG_REV, PG_DLY, PG_CHO, PG_DIS, PG_EQ};
             int i = 0, pos = 0, tot = 0, n[5];
-            for (int e = 0; e < 5; e++) { n[e] = FXP[e] == PG_DLY ? 1 : FXP[e] == PG_REV ? 2 : arow ? ((FXP[e] == PG_CHO || FXP[e] == PG_DIS) ? 0 : 1) : 2; if (FXP[e] == page) { i = e; pos = tot + (grp < n[e] ? grp : 0); } tot += n[e]; }
+            for (int e = 0; e < 5; e++) { n[e] = FXP[e] == PG_DLY ? 1 : FXP[e] == PG_REV ? 2 : arow ? ((FXP[e] == PG_CHO || FXP[e] == PG_DIS) ? 0 : FXP[e] == PG_EQ && arow == 1 ? 2 : 1) : FXP[e] == PG_EQ ? 3 : 2; if (FXP[e] == page) { i = e; pos = tot + (grp < n[e] ? grp : 0); } tot += n[e]; }
             pos += ds > 0 ? 1 : -1; pos = pos < 0 ? 0 : pos >= tot ? tot - 1 : pos;
             for (int e = 0; e < 5; e++) { if (pos < n[e]) { page = FXP[e]; grp = pos; break; } pos -= n[e]; }
             (void)i; shown = page; focus = -1; changed_pre = 1; redraw = 1;

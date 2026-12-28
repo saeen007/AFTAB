@@ -4,6 +4,7 @@ Versions follow `MAJOR.MINOR.PATCH`. Each release is a git tag and a GitHub Rele
 Work in progress is listed under **Unreleased** until a version is cut.
 
 ## Unreleased
+- DUCK on lane A and lane C, like the bass has: the lane dips at every kick and comes back (FX button, last page of the EQ: DUCK and TIME). Off by default; saved with the settings and in songs.
 - GLO pages are now in the order: first page, LIVE FX, SETTINGS, SETTINGS 2, RESOURCES, ABOUT. SETTINGS 2 has a SCREENSAVER switch (ON or OFF, saved) for the sun that plays after 30 seconds untouched.
 - Two more live effects, not on a key until you put them there on the LIVE FX page: FREEZE (holds the last moment of the mix as a smooth pad) and SCRATCH (drags the last moment back and forth like a record, in time).
 
