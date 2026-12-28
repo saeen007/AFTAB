@@ -936,6 +936,13 @@ static int song_ok(const SongF *f, int old)
 /* the patterns a song uses, packed: per synth lane (A, B, C) a count, then for each pattern its number, length, the steps it reaches (a step is one
  * byte: the notes in it and whether it has flags, then the notes, then the flags); then the drums the same way, a bit a step. Empty patterns are left out. */
 static const uint8_t SG_R[3] = {0, 1, 3};
+static void ksz(int n, char *o)                         /* a size in bytes as 1.4K */
+{
+    if (n < 0) { o[0] = '-'; o[1] = 0; return; }
+    const int t = (n * 10 + 512) / 1024;
+    int i = 0; if (t >= 100) o[i++] = (char)('0' + t / 100 % 10);
+    o[i++] = (char)('0' + t / 10 % 10); o[i++] = '.'; o[i++] = (char)('0' + t % 10); o[i++] = 'K'; o[i] = 0;
+}
 static int sg_enc(void)                                 /* the length written, or -1 when it will not fit */
 {
     uint8_t *b = sgu.b; int n = (int)sizeof(SongF);
@@ -3621,7 +3628,12 @@ static void draw_page(void)
         b[0] = (char)('0' + (sg_sel + 1) / 10); b[1] = (char)('0' + (sg_sel + 1) % 10); b[2] = 0;
         cv_text(66, 2, &FONT_B, b, C_HI);
         cv_text(92, 2, &FONT_B, sused || grp == 1 ? sg_nm : "EMPTY", sused ? C_WHITE : C_DIM);
-        if (sused) { num(sg_ix[sg_sel].bpm, b); cv_text(190, 4, &FONT_XS, b, ORG); cv_text(210, 4, &FONT_XS, "BPM", C_GRAY); }
+        if (sused) { num(sg_ix[sg_sel].bpm, b); cv_text(190, 2, &FONT_XS, b, ORG); cv_text(210, 2, &FONT_XS, "BPM", C_GRAY); }
+        if (grp == 0) {                                  /* what saving the groove now would take, of the 3.8K a slot holds */
+            char z[10], u[24]; const int e = sg_enc(); u[0] = 0;
+            cat(u, "NOW "); if (e < 0) cat(u, "FULL"); else { ksz(e, z); cat(u, z); }
+            cv_text(190, 12, &FONT_XS, u, e < 0 || e > 3400 ? ORG : C_GRAY);
+        }
         cv_blit(0, 0);
         cv_begin(240, 120, C_BLACK);
         if (grp == 0) {
@@ -3645,6 +3657,7 @@ static void draw_page(void)
         cells_begin();
         if (grp == 0) {
             num(sg_sel + 1, t[0]);
+            if (sg_ix[sg_sel].used) { char z[8]; ksz(plat_store_size(OBJ_SONG + sg_sel), z); cat(t[0], ": "); cat(t[0], z); }      /* the size the slot holds */
             cell(0, "SLOT", sg_sel * 100 / (SG_N - 1), t[0]); button_cell(1, "LOAD", 1); button_cell(2, sg_del_t && plat_ms() - sg_del_t < 3000u ? "SURE?" : "DELETE", 0); button_cell(3, "UNDO", 2);
         } else {
             t[0][0] = (char)('1' + sg_pos); t[0][1] = 0;
