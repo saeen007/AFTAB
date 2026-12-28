@@ -25,7 +25,7 @@ static int enc_watch(int e) { const int d = (plat_enc)(e); if (d) idle_t = plat_
 #define NPOLY 4                                    /* voices in POLY mode */
 #define UNV(p) ((p)->xs[XS_UN] >= 2 && (p)->xs[XS_UN] <= NVOICE ? (int)(p)->xs[XS_UN] : 4)   /* UNISON voices: 0 (an older sound) means four */
 #define NROW 1                                     /* synth rows (only A: lane B is the FM, lane C the second FM or the drone, lane D the drums) */
-enum { PG_OSC, PG_FILT, PG_ENV, PG_LFO, PG_HOME, PG_PW, PG_KEY, PG_GLO, PG_REV, PG_DLY, PG_CHO, PG_DIS, PG_EQ, PG_SAVE, PG_SUN, PG_ROWS, PG_DRM, PG_SEQ, PG_ARP, PG_FM, PG_DRN, PG_UNI, PG_BASS, PG_SONG };
+enum { PG_OSC, PG_FILT, PG_ENV, PG_LFO, PG_HOME, PG_PW, PG_KEY, PG_GLO, PG_REV, PG_DLY, PG_CHO, PG_DIS, PG_EQ, PG_SAVE, PG_SUN, PG_ROWS, PG_DRM, PG_SEQ, PG_ARP, PG_FM, PG_DRN, PG_UNI, PG_BASS, PG_SONG, PG_DUCK };
 
 #define SET_FIELDS \
     uint8_t v[4][4];                               /* OSC, FILTER, ENV, LFO knob values 0..100 (see DEF) */\
@@ -1461,8 +1461,6 @@ static uint32_t shown = 99;                             /* the page drawn last *
 /* the GLO pages in the order they are turned to: global, live FX, settings, settings 2, resources, about; GG is the page's own number (the group ids below were made before the order changed) */
 static const uint8_t GLO_ID[6] = {0, 4, 1, 5, 2, 3};
 #define GG (GLO_ID[grp < 6 ? grp : 0])
-#define DUCKG (arow == 0 ? 2 : 1)                       /* the EQ page's last group on lanes A and C: the kick's duck */
-static int duck_pg(void) { return page == PG_EQ && (arow == 0 || arow == 1) && grp == DUCKG; }
 static int page_ngrp(void);
 static int fact_clicks;                                         /* about page: restore, turns right in a row */
 static int grp_lit(void);
@@ -2205,8 +2203,8 @@ static char name_at(const char *s, int i) { for (int j = 0; j <= i; j++) if (!s[
 static uint8_t eq3_dummy;                              /* the EQ page of lanes B, C and D has no type to pick */
 static int eq3_ix(void) { return arow == 3 ? 0 : arow == 1 ? 1 : 2; }
 static int eq_dirty;                                   /* an EQ was turned: kept once the page is left */
-static int page_ngrp(void) { return page == PG_SONG ? 2 : page == PG_BASS ? (grp < 3 ? 3 : 1) : page == PG_DRN ? DN_NPG : page == PG_FM ? 10 : page == PG_OSC ? 1 : page == PG_ENV ? 2 : page == PG_LFO ? 2 : page == PG_DRM ? NDRUM : page == PG_SEQ ? 4 : page == PG_ARP ? 3 : page == PG_GLO ? 6 : page == PG_REV ? 2 : page == PG_CHO || page == PG_DIS ? (arow ? 1 : 2) : page == PG_EQ ? (arow == 0 ? 3 : arow == 1 ? 2 : 1) : 1; }
-static int page_ntype(void) { return page == PG_FM ? 8 : page == PG_ARP ? ARP_N : page == PG_REV ? 3 : page == PG_DLY ? 4 : page == PG_CHO ? 2 : page == PG_DIS ? 5 : page == PG_EQ ? (duck_pg() ? 1 : arow ? 1 : 2) : page == PG_FILT ? FT_N : page == PG_DRM ? NKIT : 1; }
+static int page_ngrp(void) { return page == PG_SONG ? 2 : page == PG_BASS ? (grp < 3 ? 3 : 1) : page == PG_DRN ? DN_NPG : page == PG_FM ? 10 : page == PG_OSC ? 1 : page == PG_ENV ? 2 : page == PG_LFO ? 2 : page == PG_DRM ? NDRUM : page == PG_SEQ ? 4 : page == PG_ARP ? 3 : page == PG_GLO ? 6 : page == PG_REV ? 2 : page == PG_CHO || page == PG_DIS ? (arow ? 1 : 2) : page == PG_EQ ? (arow ? 1 : 2) : 1; }
+static int page_ntype(void) { return page == PG_FM ? 8 : page == PG_ARP ? ARP_N : page == PG_REV ? 3 : page == PG_DLY ? 4 : page == PG_CHO ? 2 : page == PG_DIS ? 5 : page == PG_EQ ? (arow ? 1 : 2) : page == PG_FILT ? FT_N : page == PG_DRM ? NKIT : 1; }
 /* the send the REV and DLY pages edit: the lane being edited's own (the synth, the FM, the drums) */
 static uint8_t *rev_send(void) { return IS_DR ? &dn_p[DN_RV] : arow == 2 ? &drm.lvl[1] : IS_FM ? &fmp.rv : IS_BASS ? &bp.rv : &rowset[srow].rv[4]; }
 static uint8_t *dly_send(void) { return IS_DR ? &dn_p[DN_DL] : arow == 2 ? &drm.ds : IS_FM ? &fmp.dl : IS_BASS ? &bp.dl : &rowset[srow].dl[4]; }
@@ -2223,7 +2221,7 @@ static void fx_strip(const char *title, const char *type)
     cv_text(10, 2, &FONT_B, title, C_WHITE);
     cv_text(page == PG_REV ? 98 : page == PG_DLY ? 78 : page == PG_CHO ? 100 : page == PG_DIS ? 108 : page == PG_FILT ? 76 : 46, 2, &FONT_B, type, C_HI);
     if (page == PG_CHO || page == PG_DIS) cv_text(176, 2, &FONT_B, srow ? "B" : "A", C_WHITE);
-    if (page == PG_EQ) cv_text(176, 2, &FONT_B, arow == 0 ? "A" : arow == 3 ? "B" : arow == 1 ? "C" : "D", C_WHITE);
+    if (page == PG_EQ || page == PG_DUCK) cv_text(176, 2, &FONT_B, arow == 0 ? "A" : arow == 3 ? "B" : arow == 1 ? "C" : "D", C_WHITE);
     if (page == PG_ARP) cv_text(176, 2, &FONT_B, AR_R ? "C" : "A", C_WHITE);   /* each engine's own */
     else if (page == PG_REV || page == PG_DLY) cv_text(150, 6, &FONT_XS, "SHARED", C_GRAY);   /* one room and one echo; each engine sends */
     if (page == PG_REV || page == PG_DLY || page == PG_CHO || page == PG_DIS || page == PG_EQ) {   /* FX: a dot each effect, and "1/2" for the page within it */
@@ -2458,7 +2456,7 @@ static void gfx_dis(void)
 
 static void gfx_duck(void)                              /* the level dipping at a kick and coming back */
 {
-    const int ln = arow, top = 8, base = 96, x0 = 6;
+    const int ln = arow == 1 ? 1 : 0, top = 8, base = 96, x0 = 6;
     const float tm = 0.06f + (float)duck_p[ln * 2 + 1] / 100.0f * 0.40f, dp = (float)duck_p[ln * 2] / 100.0f * 0.95f;
     const int wd = (int)(tm * 300.0f);
     int last = top, lx = x0;
@@ -3773,16 +3771,16 @@ static void draw_page(void)
         cells_end();
         break;
     }
+    case PG_DUCK: {                                     /* EDIT's last page on lanes A and C: the kick's duck */
+        const int ln = arow == 1 ? 1 : 0;
+        fx_strip("DUCK", duck_p[ln * 2] ? "ON" : "OFF"); gfx_duck(); cells_begin();
+        pct(duck_p[ln * 2], t[0]); fmt_time(0.06f + (float)duck_p[ln * 2 + 1] / 100.0f * 0.40f, t[1]);
+        cell(0, "DUCK", duck_p[ln * 2], t[0]); cell(1, "TIME", duck_p[ln * 2 + 1], t[1]);
+        cells_end();
+        break;
+    }
     case PG_EQ: {
         static const char *const TY[2] = {"OFF", "ON"};
-        if (duck_pg()) {
-            const int ln = arow;
-            fx_strip("DUCK", duck_p[ln * 2] ? "ON" : "OFF"); gfx_duck(); cells_begin();
-            pct(duck_p[ln * 2], t[0]); fmt_time(0.06f + (float)duck_p[ln * 2 + 1] / 100.0f * 0.40f, t[1]);
-            cell(0, "DUCK", duck_p[ln * 2], t[0]); cell(1, "TIME", duck_p[ln * 2 + 1], t[1]);
-            cells_end();
-            break;
-        }
         fx_strip("EQ", arow ? "3 BAND" : TY[rowset[srow].eq[0]]); gfx_eq(); cells_begin();
         if (arow) {
             const uint8_t *e = eq3_p[eq3_ix()];
@@ -3982,7 +3980,8 @@ static void turn(int k, int d)
         else if (k < 2) knob(&rowset[srow].ds[5 + k], d);
         else if (k == 2) pick(&rowset[srow].ds[7], d, 2);
         break;
-    case PG_EQ: if (duck_pg()) { if (k < 2) { knob(&duck_p[arow * 2 + k], d); eq_dirty = 1; } } else if (arow) { knob(&eq3_p[eq3_ix()][k], d); eq_dirty = 1; } else knob(&rowset[srow].eq[1 + 4 * grp + k], d); break;
+    case PG_DUCK: if (k < 2) { knob(&duck_p[(arow == 1 ? 2 : 0) + k], d); eq_dirty = 1; } break;
+    case PG_EQ: if (arow) { knob(&eq3_p[eq3_ix()][k], d); eq_dirty = 1; } else knob(&rowset[srow].eq[1 + 4 * grp + k], d); break;
     case PG_ROWS:
         if (btn_held_home) { home_pend = 2; knob(home_p(k), d); if (IS_FM && k == 0 && !UIF->ft) UIF->ft = 1; if (arow == 2) push_row(2, 1, hdrum); else aut_rec(arow, k, *home_p(k)); break; }      /* HOME held: the selected lane's HOME knobs (and a release no longer goes to its page) */
         if (k == 0) knob(&drm.lvl[0], d); else if (k == 1) knob(&fmst.lvl, d); else if (k == 2) knob(lane_c_fm ? &fmi[1].lvl : &dn_p[DN_LVL], d); else if (k == 3) knob(&drm.lvl[2], d);
@@ -4291,14 +4290,16 @@ static void input(void)
         static const uint8_t TG[6] = {0, 1, 3, 5, 7, 9};
         int nx = 0;
         if (page == PG_FM) for (int i = 0; i < 6; i++) if (TG[i] == grp) nx = i + 1;
-        grp = TG[nx % 6]; page = PG_FM; focus = -1; lcd_fill(0, 0, 240, 240, C_BLACK);
+        if (page == PG_FM && nx == 6) { page = PG_DUCK; grp = 0; }                    /* ...and last the kick's duck */
+        else { if (page == PG_DUCK) nx = 0; grp = TG[nx % 6]; page = PG_FM; }
+        focus = -1; lcd_fill(0, 0, 240, 240, C_BLACK);
     } else if ((down & (1u << B_ENV)) && IS_FM) {   /* ENV: each operator's envelope */
         int nx = page == PG_FM && grp >= 2 && grp <= 8 && (grp & 1) == 0 ? grp + 2 : 2;
         grp = nx > 8 ? 2 : nx; page = PG_FM; focus = -1; lcd_fill(0, 0, 240, 240, C_BLACK);
     } else if ((down & (1u << B_LFO)) && IS_FM) {   /* LFO: the vibrato, on the global page */
         grp = 0; page = PG_FM; focus = -1; lcd_fill(0, 0, 240, 240, C_BLACK);
     }
-    else if (down & (1u << B_EDIT)) page = arow == 2 ? PG_DRM : IS_FM ? PG_FM : IS_DR ? PG_DRN : page == PG_OSC ? PG_FILT : page == PG_FILT ? PG_PW : page == PG_PW ? PG_UNI : PG_OSC;   /* EDIT: OSC, FILTER, PWM and round; the drum row edits drums */
+    else if (down & (1u << B_EDIT)) page = arow == 2 ? PG_DRM : IS_FM ? PG_FM : IS_DR ? (page == PG_DRN ? PG_DUCK : PG_DRN) : page == PG_OSC ? PG_FILT : page == PG_FILT ? PG_PW : page == PG_PW ? PG_UNI : page == PG_UNI ? PG_DUCK : PG_OSC;   /* EDIT: OSC, FILTER, PWM and round; the drum row edits drums */
     if ((arow == 2 || IS_DR) && (down & ((1u << B_ENV) | (1u << B_LFO)))) { message = (down & (1u << B_ENV)) ? (arow == 2 ? "NO ENVELOPE ON DRUMS" : "NO ENVELOPE ON DRONE") : (arow == 2 ? "NO LFO ON DRUMS" : "NO LFO ON DRONE"); down &= ~((1u << B_ENV) | (1u << B_LFO)); }   /* those pages are the synth's, not the drums' */
     if (IS_DR && (down & ((1u << B_ENV) | (1u << B_LFO) | (1u << B_ARP)))) set_arow(0);      /* these belong to the synth */
     if ((down & (1u << B_ENV)) && !IS_FM && !IS_BASS) page = PG_ENV;
@@ -4427,17 +4428,17 @@ static void input(void)
         }
         if (da && page == PG_ROWS) { lane_c_switch(da > 0); redraw = 1; changed_pre = 1; }      /* ALGO: lane C's engine only; SELECT moves between the lanes */      /* ALGO moves between the lanes, but on lane C it chooses the engine (FM or drone) */
         if (ds && page == PG_ROWS) { step_row(ds > 0 ? 1 : -1, 0); redraw = 1; changed_pre = 1; }
-        else if (ds && (page == PG_OSC || page == PG_PW || page == PG_FILT || page == PG_UNI)) {   /* EDIT: OSC, FILTER, PWM, UNISON in turn */
-            int pos = page == PG_OSC ? 0 : page == PG_FILT ? 1 : page == PG_PW ? 2 : 3;
-            pos += ds > 0 ? 1 : -1; pos = pos < 0 ? 0 : pos > 3 ? 3 : pos;
-            page = pos == 0 ? PG_OSC : pos == 1 ? PG_FILT : pos == 2 ? PG_PW : PG_UNI; grp = 0; shown = page;
+        else if (ds && (page == PG_OSC || page == PG_PW || page == PG_FILT || page == PG_UNI || (page == PG_DUCK && arow == 0))) {   /* EDIT: OSC, FILTER, PWM, UNISON in turn */
+            int pos = page == PG_OSC ? 0 : page == PG_FILT ? 1 : page == PG_PW ? 2 : page == PG_UNI ? 3 : 4;
+            pos += ds > 0 ? 1 : -1; pos = pos < 0 ? 0 : pos > 4 ? 4 : pos;
+            page = pos == 0 ? PG_OSC : pos == 1 ? PG_FILT : pos == 2 ? PG_PW : pos == 3 ? PG_UNI : PG_DUCK; grp = 0; shown = page;
             focus = -1; changed_pre = 1; redraw = 1;
             if (page != PG_SEQ) lcd_fill(0, 0, 240, 240, C_BLACK);          /* the SEQ page repaints every part of the screen itself: no blank flash between its pages */
         }
         else if (ds && (page == PG_REV || page == PG_DLY || page == PG_CHO || page == PG_DIS || page == PG_EQ)) {   /* FX: SELECT walks every effect's pages in turn */
             static const uint8_t FXP[5] = {PG_REV, PG_DLY, PG_CHO, PG_DIS, PG_EQ};
             int i = 0, pos = 0, tot = 0, n[5];
-            for (int e = 0; e < 5; e++) { n[e] = FXP[e] == PG_DLY ? 1 : FXP[e] == PG_REV ? 2 : arow ? ((FXP[e] == PG_CHO || FXP[e] == PG_DIS) ? 0 : FXP[e] == PG_EQ && arow == 1 ? 2 : 1) : FXP[e] == PG_EQ ? 3 : 2; if (FXP[e] == page) { i = e; pos = tot + (grp < n[e] ? grp : 0); } tot += n[e]; }
+            for (int e = 0; e < 5; e++) { n[e] = FXP[e] == PG_DLY ? 1 : FXP[e] == PG_REV ? 2 : arow ? ((FXP[e] == PG_CHO || FXP[e] == PG_DIS) ? 0 : 1) : 2; if (FXP[e] == page) { i = e; pos = tot + (grp < n[e] ? grp : 0); } tot += n[e]; }
             pos += ds > 0 ? 1 : -1; pos = pos < 0 ? 0 : pos >= tot ? tot - 1 : pos;
             for (int e = 0; e < 5; e++) { if (pos < n[e]) { page = FXP[e]; grp = pos; break; } pos -= n[e]; }
             (void)i; shown = page; focus = -1; changed_pre = 1; redraw = 1;
@@ -4524,7 +4525,7 @@ static void frame_inner(void)
         drum_last = -1;
     }
     if (cfg_dirty && !(page == PG_GLO && GG == 1)) { cfg_save(); cfg_dirty = 0; }
-    if (eq_dirty && page != PG_EQ) { cfg_save(); eq_dirty = 0; }
+    if (eq_dirty && page != PG_EQ && page != PG_DUCK) { cfg_save(); eq_dirty = 0; }
     {   /* Bluetooth MIDI devices: the scan runs while the Settings page is up; what happened is said on the screen */
         int ev;
         btdev_page(FM1B_BLE_CENTRAL && !acfg.ble_off && page == PG_GLO && GG == 1);

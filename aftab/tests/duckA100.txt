@@ -47,33 +47,27 @@ key 0 up
 wait 440
 tap REC
 wait 200
-shot k0.png
-shot k0.png
 spin SELECT -1
 wait 150
 spin SELECT -1
 wait 150
 spin SELECT -1
 wait 150
-tap FX
+tap EDIT
 wait 100
-tap FX
-wait 80
-tap FX
-wait 80
-tap FX
-wait 80
-tap FX
-wait 80
-spin SELECT 1
-wait 80
-spin SELECT 1
+tap EDIT
+wait 100
+tap EDIT
+wait 100
+tap EDIT
+wait 100
+tap EDIT
 wait 100
 spin K1 100
 wait 100
-shot dk100.png
-shot dk100.png
-wav dk100.wav
+shot dd.png
+shot dd.png
+wav dk.wav
 key 12 down
 wait 6000
 key 12 up
