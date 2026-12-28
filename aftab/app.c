@@ -736,11 +736,11 @@ static void bank_defaults(int n)
 
 static float comb_buf[NROW * NVOICE][CB_N] PLAT_POOL;                 /* each voice's comb filter */
 #define NPFX 11                                         /* the black keys */
-#define NFX 15                                          /* the effects: bits of pf_on; the first 11 were the keys' own from the start */
+#define NFX 17                                          /* the effects: bits of pf_on; the first 11 were the keys' own from the start */
 #define HNONE NFX                                       /* a key with no effect */
 static const uint8_t HFX[NPFX] = {1, 3, 5, 8, 10, 17, 20, 25, 13, 15, 22};   /* the black keys F# G# A# C# D# A# C# F#: low-pass, high-pass, reverb throw, delay throw, gater, pump, riser, lo-fi (bit n of pf_on) */
-static const char *const HFXN[NFX + 1] = {"LOW-PASS", "HIGH-PASS", "REVERB THROW", "DELAY THROW", "GATER", "PUMP", "RISER", "LO-FI", "NOTE REPEAT", "STUTTER", "TAPE STOP", "AUTO PAN", "TREMOLO", "PHASER", "FLANGER", "NONE"};
-static const char *const HFXS[NFX + 1] = {"LP", "HP", "RV", "DL", "GT", "PM", "RS", "LF", "RP", "ST", "TP", "AP", "TR", "PH", "FL", "--"};
+static const char *const HFXN[NFX + 1] = {"LOW-PASS", "HIGH-PASS", "REVERB THROW", "DELAY THROW", "GATER", "PUMP", "RISER", "LO-FI", "NOTE REPEAT", "STUTTER", "TAPE STOP", "AUTO PAN", "TREMOLO", "PHASER", "FLANGER", "FREEZE", "SCRATCH", "NONE"};
+static const char *const HFXS[NFX + 1] = {"LP", "HP", "RV", "DL", "GT", "PM", "RS", "LF", "RP", "ST", "TP", "AP", "TR", "PH", "FL", "FZ", "SC", "--"};
 static const uint8_t HKEY[NPFX] = {1, 3, 5, 8, 10, 13, 15, 17, 20, 22, 25};     /* the black keys, low to high: the places an effect can sit */
 static uint8_t hmap[NPFX];                              /* the effect on each of those places (a bit number of pf_on); the GLO page changes it */
 static uint8_t hm_sel, hm_clicks, hm_cand;              /* the GLO page's: the key being set (a place in HKEY), the turns toward RESET, the effect being looked at for it (nothing changes until it is assigned) */

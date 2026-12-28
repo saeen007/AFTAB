@@ -51,6 +51,8 @@ On the GLO page, SELECT's fifth page (LIVE FX) lets you move the effects between
 
 Four more effects are not on a key at first; give them one on the LIVE FX page: **AUTO PAN** (the mix swings left and right once a beat) and **TREMOLO** (the mix's level pulses in sixteenths of the tempo), **PHASER** (four all-pass stages swept slowly through the mix, a soft whoosh) and **FLANGER** (a short sweeping echo with feedback, a sharper jet-like whoosh).
 
+Two more, also not on a key at first: **FREEZE** (the last fifth of a second is held as a smooth, endless pad while you hold the key) and **SCRATCH** (the last fifth of a second is dragged back and forth like a record, one stroke every eighth note, in time with the tempo).
+
 The gater and pump follow the sequencer's tempo (and the tempo knob when it is stopped). The effects work on the whole mix, glide in and out, and the screen names the one that is on. A quick tap of HOME by itself still goes on to the lane's page; holding it without pressing a key does nothing. The other pads, and the pads while HOME is not held, play notes as usual.
 
 ## Synth (lane A)

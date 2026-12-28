@@ -442,6 +442,8 @@ void fx_space(const float *dbus, const float *rbus, float *ol, float *or_, int n
 #define PF_TR 4096u                                     /* tremolo: the mix's level pulses in sixteenths of the tempo */
 #define PF_PH 8192u                                     /* phaser: four all-pass stages swept slowly through the mix, with some feedback */
 #define PF_FL 16384u                                    /* flanger: a short sweeping echo (1 to 4 ms) with feedback */
+#define PF_FZ 32768u                                    /* freeze: the last fifth of a second held as a smooth, endless pad of the mix */
+#define PF_SC 65536u                                    /* scratch: the last fifth of a second dragged back and forth like a record, in time */
 static volatile uint32_t pf_on;                         /* the effects held right now (the screen sets it, the audio reads it) */
 static float pf_lhz = 20000.0f, pf_hhz = 20.0f;         /* the two cutoffs, gliding */
 static float pf_rv, pf_dl;                              /* the two throws, 0..1 */
@@ -582,7 +584,7 @@ static void pf_fx2(float *l, float *r, int n, float ph0, float dph)
  * freezes it and loops the last eighth note, the tape stop keeps recording and reads it back slower and slower. Both play mono while they are on. */
 #define PF_RN 6400
 static int16_t pf_ring[PF_RN] PLAT_SPARE;
-static int pf_rw, pf_rodd, pf_mode;                     /* the write place, which half of a pair, 0 none / 1 stutter / 2 tape stop */
+static int pf_rw, pf_rodd, pf_mode;                     /* the write place, which half of a pair, 0 none / 1 stutter / 2 tape stop / 3 freeze / 4 scratch */
 static float pf_rh, pf_gw, pf_tp, pf_tt, pf_rp;          /* the held sample, the wet amount, the tape's read place and time, the stutter's place in its loop */
 static int pf_ss, pf_sl;                                /* the stutter loop: where it starts, how long (half-rate samples) */
 static float pf_rd(float p)                             /* the ring at the place p (half-rate samples), linear */
@@ -602,11 +604,16 @@ static void pf_tape(float *l, float *r, int n, float dph)
             while (sl > 6000 && sl > 200) sl /= 2;
             pf_sl = sl < 128 ? 128 : sl; pf_ss = (pf_rw - pf_sl + PF_RN) % PF_RN; pf_rp = 0.0f;
         } else if (on & PF_TS) { pf_mode = 2; pf_tp = (float)pf_rw; pf_tt = 0.0f; }
+        else if (on & (PF_FZ | PF_SC)) {
+            const int fz = (on & PF_FZ) != 0;
+            pf_mode = fz ? 3 : 4; pf_sl = fz ? 4800 : 4000; pf_ss = (pf_rw - pf_sl + PF_RN) % PF_RN; pf_rp = 0.0f;
+            pf_tt = 0.0f;                                               /* the scratch's turn of the record */
+        }
     }
-    const int live = pf_mode == 1 ? (on & PF_ST) != 0 : pf_mode == 2 ? (on & PF_TS) != 0 : 0;
+    const int live = pf_mode == 1 ? (on & PF_ST) != 0 : pf_mode == 2 ? (on & PF_TS) != 0 : pf_mode == 3 ? (on & PF_FZ) != 0 : pf_mode == 4 ? (on & PF_SC) != 0 : 0;
     for (int i = 0; i < n; i++) {
         const float m = 0.5f * (l[i] + r[i]);
-        if (pf_mode != 1) {                             /* the ring records, a half-rate sample for every two */
+        if (pf_mode < 1 || pf_mode == 2) {              /* the ring records, a half-rate sample for every two */
             if (!pf_rodd) pf_rh = m;
             else { float v = (pf_rh + m) * 8192.0f; v = v > 32000.0f ? 32000.0f : v < -32000.0f ? -32000.0f : v; pf_ring[pf_rw] = (int16_t)v; if (++pf_rw >= PF_RN) pf_rw = 0; }
             pf_rodd ^= 1;
@@ -617,6 +624,16 @@ static void pf_tape(float *l, float *r, int n, float dph)
             const int a = (int)pf_rp; const float e1 = (float)a * 0.0625f, e2 = (float)(pf_sl - a) * 0.0625f;
             w = pf_rd((float)(pf_ss + a)) * (e1 < 1.0f ? e1 : 1.0f) * (e2 < 1.0f ? e2 : 1.0f);
             pf_rp += 0.5f; if (pf_rp >= (float)pf_sl) pf_rp -= (float)pf_sl;
+        } else if (pf_mode == 3) {                      /* two read places half a loop apart, each faded in and out by a raised cosine: the loop has no seam */
+            const float x = pf_rp / (float)pf_sl, c = fm_cosf(6.2831853f * x);
+            const float ga = 0.5f - 0.5f * c, gb = 0.5f + 0.5f * c;
+            const float pb = pf_rp + 0.5f * (float)pf_sl;
+            w = pf_rd((float)pf_ss + pf_rp) * ga + pf_rd((float)pf_ss + (pb >= (float)pf_sl ? pb - (float)pf_sl : pb)) * gb;
+            pf_rp += 0.5f; if (pf_rp >= (float)pf_sl) pf_rp -= (float)pf_sl;
+        } else if (pf_mode == 4) {                      /* the record dragged to and fro: one stroke each eighth note, starting from the newest sound */
+            const float x = 0.5f + 0.5f * fm_cosf(pf_tt);
+            w = pf_rd((float)pf_ss + x * (float)(pf_sl - 1));
+            pf_tt += 12.5663706f * dph; if (pf_tt > 6.2831853f) pf_tt -= 6.2831853f;
         } else {
             const float s = 1.0f - pf_tt * 2.0f > 0.0f ? 1.0f - pf_tt * 2.0f : 0.0f;       /* half a second to a stop */
             pf_tt += 1.0f / SR;
