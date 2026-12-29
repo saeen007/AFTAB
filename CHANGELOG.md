@@ -4,11 +4,8 @@ Versions follow `MAJOR.MINOR.PATCH`. Each release is a git tag and a GitHub Rele
 Work in progress is listed under **Unreleased** until a version is cut.
 
 ## Unreleased
-<<<<<<< HEAD
 - DUCK on lane A and lane C, like the bass has: the lane dips at every kick and comes back (EDIT button, its last page: DUCK and TIME). Off by default; saved with the settings and in songs.
-=======
 - Fixed: after you saved a lane A sound, it was gone at the next start-up (and shown as INIT in songs). The built-in NEON PAD sound has a delay time the safety check wrongly refused, so the whole bank of sounds was thrown away at every start. The check now accepts every delay time.
->>>>>>> 6f637e7 (Fix: saved lane A sounds were discarded at start-up (delay time check too strict))
 - GLO pages are now in the order: first page, LIVE FX, SETTINGS, SETTINGS 2, RESOURCES, ABOUT. SETTINGS 2 has a SCREENSAVER switch (ON or OFF, saved) for the sun that plays after 30 seconds untouched.
 - Two more live effects, not on a key until you put them there on the LIVE FX page: FREEZE (holds the last moment of the mix as a smooth pad) and SCRATCH (drags the last moment back and forth like a record, in time).
 
