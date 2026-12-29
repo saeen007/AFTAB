@@ -607,7 +607,7 @@ static int set_ok(const Set *p)
 {
     for (int i = 0; i < 4; i++)
         for (int k = 0; k < 4; k++) if (p->v[i][k] > 100) return 0;
-    if (p->rv[0] > 2 || p->dl[0] > 3 || p->dl[1] > 12 || p->dl[2] > 12 || p->ch[0] > 1 || p->ds[0] > 4 || p->eq[0] > 1) return 0;
+    if (p->rv[0] > 2 || p->dl[0] > 3 || p->dl[1] > NDIV - 1 || p->dl[2] > NDIV - 1 || p->ch[0] > 1 || p->ds[0] > 4 || p->eq[0] > 1) return 0;
     if (p->ds[4] > 2 || p->ds[7] > 2 || p->ft >= FT_N) return 0;
     if (p->ar[0] >= 16 || p->ar[1] > 12 || p->ar[2] > 100 || p->ar[3] > 3 || p->ar[4] > 100 || p->ar[5] > 15 || p->ar[6] > 7 || p->ar[7] > 3 || p->ar[8] > 1 || p->ar[9] > 100) return 0;
     for (int i = 1; i < 8; i++) if (p->rv[i] > 100 || p->ch[i] > 100) return 0;
