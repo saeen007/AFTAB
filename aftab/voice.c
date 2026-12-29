@@ -42,7 +42,7 @@ void voice_note_off(Voice *v, int note) {
     for (int i = 0; i < v->nheld; i++) if (v->held[i] != note) v->held[j++] = v->held[i];
     v->nheld = j;
     if (j) v->target = hz(v->held[j - 1]);
-    else if (v->stage) v->stage = 3;
+    else if (v->stage) { v->stage = 3; if (v->st2) v->st2 = 3; }
 }
 
 void voice_note_on(Voice *v, int note) {
@@ -54,7 +54,7 @@ void voice_note_on(Voice *v, int note) {
     v->target = hz(note);
     if (v->freq <= 0.0f || v->p.glide <= 0.0f) v->freq = v->target;   /* otherwise slide from the last pitch */
     if (!overlap || !v->p.legato || v->p.retrig) {
-        v->stage = 1; v->lt = 0.0f; if (v->p.retrig == 2) v->env = 0.0f;
+        v->stage = 1; v->st2 = 1; v->lt = 0.0f; if (v->p.retrig == 2) { v->env = 0.0f; v->e2 = 0.0f; }
         for (int j = 0; j < 3; j++) if (v->p.lfo_mode[j] == 2) v->lfo[j] = 0.0f;        /* RETRIG: each note starts the LFO again */
     }
 }
@@ -66,6 +66,7 @@ static inline float ampfac(float m) { return m < 0.0f ? fm_maxf(0.0f, 1.0f + 2.0
 void voice_render(Voice *v, float *out, int n) {
     const Patch *p = &v->p;
     float ka = rate(p->a / 1.5f), kd = rate(p->d / 4), kr = rate(p->r / 4), kg = rate(p->glide / 4);
+    const float ka2 = rate(p->a2 / 1.5f), kd2 = rate(p->d2 / 4), kr2 = rate(p->r2 / 4);
     const int comb = p->ftype >= FT_COMB0 && v->cb;
     float reso = clampf(p->reso, 0, 1);
     float k = comb ? 0.0f : reso * 4.0f;
@@ -106,6 +107,12 @@ void voice_render(Voice *v, float *out, int n) {
         else if (v->stage == 1) { v->env += (1.3f - v->env) * ka; if (v->env >= 1) { v->env = 1; v->stage = 2; } }
         else if (v->stage == 2) v->env += (p->s - v->env) * kd;
         else if (v->stage == 3) { v->env -= v->env * kr; if (v->env < 1e-4f) { v->env = 0; v->stage = 0; } }
+        if (p->env2_on) {                               /* the second envelope runs beside the first, on the same gate */
+            if (v->st2 == 1 && p->a2 <= 0.0f) { v->e2 = 1; v->st2 = 2; }
+            else if (v->st2 == 1) { v->e2 += (1.3f - v->e2) * ka2; if (v->e2 >= 1) { v->e2 = 1; v->st2 = 2; } }
+            else if (v->st2 == 2) v->e2 += (p->s2 - v->e2) * kd2;
+            else if (v->st2 == 3) { v->e2 -= v->e2 * kr2; if (v->e2 < 1e-4f) { v->e2 = 0; v->st2 = 0; } }
+        }
         v->ag += ((v->stage == 1 || v->stage == 2 ? 1.0f : 0.0f) - v->ag) * 0.01f;
         const float vca = p->amp_gate ? v->ag : v->env;
 
@@ -113,7 +120,7 @@ void voice_render(Voice *v, float *out, int n) {
             if (lany) {                                 /* the LFO: 16 samples further on */
                 int wrap = 0;
                 v->lfo[0] += linc[0] * 16.0f;
-                if (v->lfo[0] >= 1) { v->lfo[0] -= 1; wrap = 1; if (p->retrig == 3 && v->stage) v->stage = 1; }   /* RETRIG LFO: the envelope runs again with each LFO cycle */
+                if (v->lfo[0] >= 1) { v->lfo[0] -= 1; wrap = 1; if (p->retrig == 3 && v->stage) { v->stage = 1; v->st2 = 1; } }   /* RETRIG LFO: the envelope runs again with each LFO cycle */
                 v->lr ^= v->lr << 13; v->lr ^= v->lr >> 17; v->lr ^= v->lr << 5;
                 const float rnd = (int32_t)v->lr * (1.0f / 2147483648.0f), ph = v->lfo[0];
                 if (wrap) v->lfo_s[0] = rnd;                        /* random: a new level each cycle */
@@ -129,7 +136,7 @@ void voice_render(Voice *v, float *out, int n) {
             if (modact) {
                 for (int j = 0; j < 3; j++)
                     if (p->lfo_dep[j] > 0.0f && p->lfo_tgt[j]) md[p->lfo_tgt[j]] += lw[0] * p->lfo_dep[j] * TSC[p->lfo_tgt[j]];
-                if (emod) md[p->env_tgt] += v->env * p->env_dep * 2.0f * TSC[p->env_tgt];
+                if (emod) md[p->env_tgt] += (p->env2_on ? v->e2 : v->env) * p->env_dep * 2.0f * TSC[p->env_tgt];
                 if (v->mw > 0.0f) { md[MT_PITCH] += lw[0] * v->mw; md[MT_FREQ] += lw[0] * v->mw; }
                 const float ts = p->saw_ratio * (md[MT_PITCH] + md[MT_SAWS] + md[MT_SAWF] != 0.0f ? fm_exp2f((md[MT_PITCH] + md[MT_SAWS] + md[MT_SAWF]) * (1.0f / 12.0f)) : 1.0f);
                 const float tq = p->sqr_ratio * (md[MT_PITCH] + md[MT_SQRS] + md[MT_SQRF] != 0.0f ? fm_exp2f((md[MT_PITCH] + md[MT_SQRS] + md[MT_SQRF]) * (1.0f / 12.0f)) : 1.0f);

@@ -54,6 +54,14 @@ typedef struct {
 } Set;
 enum { XS_KT, XS_VA, XS_VF, XS_UN, XS_DT, XS_BR, XS_NC, XS_ST, XS_RT, XS_SO, XS_SS, XS_SF, XS_QO, XS_QS, XS_QF, XS_AG };   /* key tracking, velocity to level, to filter, unison, detune, bend range (semitones), noise type, steal mode, retrigger; saw octave, semitones, cents; square's */
 enum { XO_KT, XO_VA, XO_VF, XO_LP, XO_LD, XO_UN, XO_DT, XO_BR, XO_SQ, XO_SF, XO_NC, XO_ST, XO_RT };          /* the same, as the version before kept them */
+/* the second envelope lives in the LFO slots that nothing else uses (slots 2 and 3's rate and delay), and its switch in the top bit of slot 2's wave byte: an older sound has that bit clear, so it keeps its one envelope */
+#define E2_ON(s) (((s)->lf[1][3] & 0x80) != 0)
+static uint8_t *e2_p(Set *s, int k) { static uint8_t z; uint8_t *const t[4] = {&s->lf[1][0], &s->lf[1][2], &s->lf[2][0], &s->lf[2][2]}; return k >= 0 && k < 4 ? t[k] : &z; }
+static void e2_enable(Set *s, int on)
+{
+    if (on && !E2_ON(s)) for (int k = 0; k < 4; k++) *e2_p(s, k) = s->v[2][k];      /* it starts as a copy of the first, so the sound does not change */
+    s->lf[1][3] = (uint8_t)((s->lf[1][3] & 0x7F) | (on ? 0x80 : 0));
+}
 #define LF_RATE(s, i) ((s)->lf[i][0])
 #define LF_DEP(s, i) ((s)->lf[i][1])
 #define LF_DLY(s, i) ((s)->lf[i][2])
@@ -247,6 +255,8 @@ static void apply_row(int r)
     p->a = u->v[2][0] ? tsec(u->v[2][0], 0.002f) : 0.0f; p->d = u->v[2][1] ? tsec(u->v[2][1], 0.01f) : 0.0f;
     p->s = x[2][2]; p->r = u->v[2][3] ? tsec(u->v[2][3], 0.01f) : 0.0f;
     p->env_tgt = MT_FREQ; p->env_dep = ((float)u->v[3][1] - 50.0f) / 50.0f;
+    p->env2_on = E2_ON(u); p->a2 = u->lf[1][0] ? tsec(u->lf[1][0], 0.002f) : 0.0f; p->d2 = u->lf[1][2] ? tsec(u->lf[1][2], 0.01f) : 0.0f;
+    p->s2 = (float)u->lf[2][0] / 100.0f; p->r2 = u->lf[2][2] ? tsec(u->lf[2][2], 0.01f) : 0.0f;
     p->lfo_hz[0] = lfo_hz_of(u, 0); p->lfo_dly[0] = 0.0f; p->lfo_wave[0] = LF_WAVE(u, 0); p->lfo_mode[0] = LF_MODE(u, 0) == 2 ? 2 : 0;
     p->lfo_tgt[0] = MT_FREQ; p->lfo_tgt[1] = MT_PITCH; p->lfo_tgt[2] = MT_DET;                  /* the filter, the pitch and the unison detune */
     for (int j = 0; j < 3; j++) p->lfo_dep[j] = (float)u->lf[j][1] / 100.0f;
@@ -299,7 +309,7 @@ static void panic_all(void)
     fm_voices_off_all();
     for (int r = 0; r < NROW; r++)
         for (int i = 0; i < NVOICE; i++) {
-            vs[r][i].env = 0; vs[r][i].stage = 0; vs[r][i].nheld = 0; vnote[r][i] = -1;
+            vs[r][i].env = 0; vs[r][i].stage = 0; vs[r][i].e2 = 0; vs[r][i].st2 = 0; vs[r][i].nheld = 0; vnote[r][i] = -1;
             for (int s = 0; s < 4; s++) vs[r][i].z[s] = 0;
         }
     for (int i = 0; i < NDRUM; i++) drvv[i].on = 0;
@@ -626,7 +636,7 @@ static int set_ok(const Set *p)
     if (p->xs[XS_SO] > 4 || p->xs[XS_SS] > 24 || p->xs[XS_SF] > 100 || p->xs[XS_QO] > 4 || p->xs[XS_QS] > 24 || p->xs[XS_QF] > 100) return 0;
     if (p->v[3][0] >= MT_N || p->v[3][1] > 100) return 0;
     for (int j = 0; j < 3; j++)
-        if (LF_RATE(p, j) > 100 || LF_DEP(p, j) > 100 || LF_DLY(p, j) > 100 || LF_WAVE(p, j) > 5 || LF_MODE(p, j) > 2 || LF_TGT(p, j) >= MT_N || (LF_SYNC(p, j) && LF_RATE(p, j) >= NDIV)) return 0;
+        if (LF_RATE(p, j) > 100 || LF_DEP(p, j) > 100 || LF_DLY(p, j) > 100 || LF_WAVE(p, j) > 5 || ((p->lf[j][3] & 0x7F) >> 3) > 2 || LF_TGT(p, j) >= MT_N || (LF_SYNC(p, j) && LF_RATE(p, j) >= NDIV)) return 0;
     return p->sub <= 2 && p->src <= 4 && p->root <= 11 && p->scale < NSCALE
         && p->bpm >= 40 && p->bpm <= 240 && (p->chord & 15) < NCHORD && (p->chord >> 4) < 3
         && p->poly <= 2 && p->legato <= 1 && p->glide <= 100 && p->octave >= -3 && p->octave <= 2;
@@ -1722,11 +1732,11 @@ static void gfx_filter(void)                            /* the filter's curve, t
     cv_blit(0, 26);
 }
 
-static void gfx_env(void)
+static void gfx_env(const uint8_t *e)                  /* e: attack, decay, sustain, release */
 {
     static const char *const ST[4] = {"A", "D", "S", "R"};
-    int wt[4] = {set.v[2][0] ? 10 + set.v[2][0] : 0, set.v[2][1] ? 10 + set.v[2][1] : 0, 60, set.v[2][3] ? 10 + set.v[2][3] : 0}, w[4], tot = wt[0] + wt[1] + wt[2] + wt[3];
-    int top = 8, base = 96, sl = base - (base - top) * set.v[2][2] / 100;
+    int wt[4] = {e[0] ? 10 + e[0] : 0, e[1] ? 10 + e[1] : 0, 60, e[3] ? 10 + e[3] : 0}, w[4], tot = wt[0] + wt[1] + wt[2] + wt[3];
+    int top = 8, base = 96, sl = base - (base - top) * e[2] / 100;
     w[0] = 236 * wt[0] / tot; w[1] = 236 * wt[1] / tot; w[2] = 236 * wt[2] / tot; w[3] = 236 - w[0] - w[1] - w[2];
     int xs[5] = {2, 2 + w[0], 2 + w[0] + w[1], 2 + w[0] + w[1] + w[2], 238};   /* always the full width */
     int ys[5] = {base, top, sl, sl, base};
@@ -2210,7 +2220,7 @@ static char name_at(const char *s, int i) { for (int j = 0; j <= i; j++) if (!s[
 static uint8_t eq3_dummy;                              /* the EQ page of lanes B, C and D has no type to pick */
 static int eq3_ix(void) { return arow == 3 ? 0 : arow == 1 ? 1 : 2; }
 static int eq_dirty;                                   /* an EQ was turned: kept once the page is left */
-static int page_ngrp(void) { return page == PG_SONG ? 2 : page == PG_BASS ? (grp < 3 ? 3 : 1) : page == PG_DRN ? DN_NPG : page == PG_FM ? 10 : page == PG_OSC ? 1 : page == PG_ENV ? 2 : page == PG_LFO ? 2 : page == PG_DRM ? NDRUM : page == PG_SEQ ? 4 : page == PG_ARP ? 3 : page == PG_GLO ? 6 : page == PG_REV ? 2 : page == PG_CHO || page == PG_DIS ? (arow ? 1 : 2) : page == PG_EQ ? (arow ? 1 : 2) : 1; }
+static int page_ngrp(void) { return page == PG_SONG ? 2 : page == PG_BASS ? (grp < 3 ? 3 : 1) : page == PG_DRN ? DN_NPG : page == PG_FM ? 10 : page == PG_OSC ? 1 : page == PG_ENV ? 3 : page == PG_LFO ? 2 : page == PG_DRM ? NDRUM : page == PG_SEQ ? 4 : page == PG_ARP ? 3 : page == PG_GLO ? 6 : page == PG_REV ? 2 : page == PG_CHO || page == PG_DIS ? (arow ? 1 : 2) : page == PG_EQ ? (arow ? 1 : 2) : 1; }
 static int page_ntype(void) { return page == PG_FM ? 8 : page == PG_ARP ? ARP_N : page == PG_REV ? 3 : page == PG_DLY ? 4 : page == PG_CHO ? 2 : page == PG_DIS ? 5 : page == PG_EQ ? (arow ? 1 : 2) : page == PG_FILT ? FT_N : page == PG_DRM ? NKIT : 1; }
 /* the send the REV and DLY pages edit: the lane being edited's own (the synth, the FM, the drums) */
 static uint8_t *rev_send(void) { return IS_DR ? &dn_p[DN_RV] : arow == 2 ? &drm.lvl[1] : IS_FM ? &fmp.rv : IS_BASS ? &bp.rv : &rowset[srow].rv[4]; }
@@ -3591,13 +3601,21 @@ static void draw_page(void)
         if (grp == 0) {
             fmt_time(set.v[2][0] ? tsec(set.v[2][0], 0.002f) : 0.0f, t[0]); fmt_time(set.v[2][1] ? tsec(set.v[2][1], 0.01f) : 0.0f, t[1]);
             num(set.v[2][2], t[2]); cat(t[2], "%"); fmt_time((set.v[2][3] ? tsec(set.v[2][3], 0.01f) : 0.0f), t[3]);
-            strip("ENVELOPE"); gfx_env(); cells_begin();
+            strip("ENVELOPE"); gfx_env(set.v[2]); cells_begin();
             for (int k = 0; k < 4; k++) cell(k, N[k], set.v[2][k], t[k]);
+        } else if (grp == 1) {                          /* the second envelope: it moves the filter in place of the first */
+            uint8_t e[4];
+            for (int k = 0; k < 4; k++) e[k] = *e2_p(&set, k);
+            fmt_time(e[0] ? tsec(e[0], 0.002f) : 0.0f, t[0]); fmt_time(e[1] ? tsec(e[1], 0.01f) : 0.0f, t[1]);
+            num(e[2], t[2]); cat(t[2], "%"); fmt_time(e[3] ? tsec(e[3], 0.01f) : 0.0f, t[3]);
+            strip(E2_ON(&set) ? "ENV 2 FILTER" : "ENV 2 OFF"); gfx_env(e); cells_begin();
+            for (int k = 0; k < 4; k++) cell(k, N[k], e[k], t[k]);
         } else {                                        /* how it triggers, and what the level follows */
-            static const char *const TRG[3] = {"GATE", "TRIG", "LFO"}, *const AMPN[2] = {"ENV", "GATE"};
+            static const char *const TRG[3] = {"GATE", "TRIG", "LFO"}, *const AMPN[2] = {"ENV", "GATE"}, *const FEN[2] = {"ENV 1", "ENV 2"};
             const int tr = set.xs[XS_RT] == 3 ? 2 : set.xs[XS_RT] ? 1 : 0;
-            strip("ENV TRIG"); gfx_env(); cells_begin();
+            strip("ENV TRIG"); gfx_env(set.v[2]); cells_begin();
             pick_cell(0, "ENV TRG", tr, 2, TRG[tr]); pick_cell(1, "AMP", set.xs[XS_AG], 1, AMPN[set.xs[XS_AG]]);
+            pick_cell(2, "FILTER ENV", E2_ON(&set), 1, FEN[E2_ON(&set)]);
         }
         cells_end();
         break;
@@ -4059,8 +4077,12 @@ static void turn(int k, int d)
         break;
     case PG_ENV:
         if (grp == 0) { if (k == 2) knob(&set.v[2][k], d); else set.v[2][k] = (uint8_t)fm_clampf((float)(set.v[2][k] + d), 0, 100); }   /* the times move one step a click: finer */
+        else if (grp == 1) {                            /* ENV 2: turning a dial puts it on the filter */
+            if (k < 4) { if (!E2_ON(&set)) e2_enable(&set, 1); uint8_t *q = e2_p(&set, k); if (k == 2) knob(q, d); else *q = (uint8_t)fm_clampf((float)(*q + d), 0, 100); }
+        }
         else if (k == 0) { uint8_t tr = set.xs[XS_RT] == 3 ? 2 : set.xs[XS_RT] ? 1 : 0; pick(&tr, d, 2); set.xs[XS_RT] = tr == 2 ? 3 : tr; }
         else if (k == 1) pick(&set.xs[XS_AG], d, 1);
+        else if (k == 2) { uint8_t on = E2_ON(&set); pick(&on, d, 1); e2_enable(&set, on); }
         break;
     case PG_UNI:
         if (k == 0) { uint8_t was = set.poly; pick(&set.poly, d, 2); if (set.poly != was) push(0x200); }

@@ -21,6 +21,7 @@ typedef struct {
     int lfo_mode[3];                 /* 0 free, 1 its depth follows the envelope, 2 starts again with each note */
     int lfo_tgt[3];                  /* MT_... */
     int env_tgt; float env_dep;      /* the envelope's target and how far it moves it (-1..1) */
+    int env2_on; float a2, d2, s2, r2;   /* a second envelope for that target (the first stays on the level) */
     int legato;                      /* 1: a note played over a held one keeps the envelope running */
     float glide;                     /* seconds, 0 = off */
     int ftype;                       /* filter: see FMIX in voice.c */
@@ -38,6 +39,7 @@ typedef struct {
     float ph, env, freq, target, z[4];
     uint32_t rng;
     int cycle, stage;                /* stage: 0 idle, 1 A, 2 D/S, 3 R */
+    int st2; float e2;               /* the second envelope: its stage (as above) and level */
     uint8_t held[16]; int nheld;     /* last-note priority */
     float vel, bend, mw;             /* the note's velocity 0..1; the pitch bend as a ratio; the mod wheel 0..1 */
     float qph[1], pk[3];             /* the square's own oscillators when it is tuned apart; the pink noise's filters */

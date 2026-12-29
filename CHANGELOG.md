@@ -4,6 +4,7 @@ Versions follow `MAJOR.MINOR.PATCH`. Each release is a git tag and a GitHub Rele
 Work in progress is listed under **Unreleased** until a version is cut.
 
 ## Unreleased
+- A second envelope on lane A: ENV page, group 2 (ENV 2: attack, decay, sustain, release) can move the filter in place of ENV 1, which stays on the level. FILTER ENV on the ENV TRIG page switches between them. Older sounds are unchanged.
 - Fixed: a note on lane A could get stuck for good if you loaded a song or a sound with a different POLY or UNISON setting while a key was held. Changing to a sound that plays differently now lets go of everything still sounding.
 - DUCK on lane A and lane C, like the bass has: the lane dips at every kick and comes back (EDIT button, its last page: DUCK and TIME). Off by default; saved with the settings and in songs.
 - Fixed: after you saved a lane A sound, it was gone at the next start-up (and shown as INIT in songs). The built-in NEON PAD sound has a delay time the safety check wrongly refused, so the whole bank of sounds was thrown away at every start. The check now accepts every delay time.
