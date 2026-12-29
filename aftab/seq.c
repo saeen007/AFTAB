@@ -90,6 +90,7 @@ static int sq_add(int r, int s, int note)                /* put a note in a step
 {
     uint8_t *a = sqm(r)->n[s];
     int free = -1;
+    if (!sq_cnt(r, s)) sqm(r)->f[s] = 0;                 /* the first note of an empty step starts plain: the end mark of a long note left here would tie it, and an old gate would stretch it */
     for (int j = 0; j < SQ_POLY; j++) { if (a[j] == note) return 0; if (!a[j] && free < 0) free = j; }
     if (free < 0) return 0;
     a[free] = (uint8_t)note;

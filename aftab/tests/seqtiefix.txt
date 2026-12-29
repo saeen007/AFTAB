@@ -1,0 +1,66 @@
+wait 4500
+tap SEQ
+wait 200
+tap SEQ
+wait 200
+spin SELECT 1
+wait 100
+spin K2 16
+wait 100
+spin SELECT -1
+wait 100
+spin K2 1
+wait 100
+shot a1.png
+shot a1.png
+spin K4 1
+wait 100
+spin K4 1
+wait 60
+spin K4 1
+wait 60
+spin K4 1
+wait 60
+spin K4 1
+wait 60
+spin K4 1
+wait 60
+spin K4 1
+wait 60
+spin K4 1
+wait 60
+spin K4 1
+wait 60
+spin K4 1
+wait 60
+spin K4 1
+wait 60
+spin K4 1
+wait 60
+spin K4 1
+wait 60
+spin K4 1
+wait 60
+spin K4 1
+wait 60
+spin K4 1
+wait 60
+spin K4 1
+wait 60
+spin K4 1
+wait 60
+spin K4 1
+wait 60
+spin K4 1
+wait 60
+wait 1600
+shot a2.png
+shot a2.png
+spin K1 20
+wait 150
+shot a3.png
+shot a3.png
+spin K2 1
+wait 150
+shot a4.png
+shot a4.png
