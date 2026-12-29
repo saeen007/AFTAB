@@ -227,10 +227,17 @@ static float lfo_hz_of(const Set *u, int j)               /* an LFO's rate in cy
 }
 static float lfo_delay_s(int x) { const float f = (float)x / 100.0f; return x ? 0.05f + f * f * 4.0f : 0.0f; }
 static float cents_ratio(int oct, int semi, int fine) { return fm_exp2f((float)(oct - 2) + ((float)semi - 12.0f) / 12.0f + ((float)fine - 50.0f) / 1200.0f); }
+void app_panic(void);
 static void apply_row(int r)
 {
     Patch *p = &vs[r][0].p;
     const Set *u = &rowset[r];
+    if (r == 0) {                                       /* a sound that plays differently (mono, poly or unison) lets go of what the old one was holding: loading a song or a sound mid-note left a voice stuck */
+        static int mode = -1;
+        const int m = u->poly * 256 + u->xs[XS_UN];
+        if (mode >= 0 && m != mode) app_panic();
+        mode = m;
+    }
     float x[4][4];
     for (int i = 0; i < 4; i++)
         for (int k = 0; k < 4; k++) x[i][k] = (float)u->v[i][k] / 100.0f;
