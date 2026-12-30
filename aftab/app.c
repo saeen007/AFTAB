@@ -1926,7 +1926,7 @@ static uint8_t home_pend;                               /* HOME is down: 1 = a t
 static uint32_t home_t0;                                /* when HOME went down */
 static uint32_t home_t; static int home_map;            /* when HOME went down, and whether it has been held long enough for the key map */
 static int btn_held_home;                               /* HOME is held on the lanes page (the pads mute the lanes) */
-static const uint8_t HSK[SQ_NPAT] = {7, 9, 11, 12, 14, 16};   /* the next six white keys (C D E F G A) pick the sections */
+static const uint8_t HSK[SQ_NPAT] = {9, 11, 12, 14, 16, 18};   /* the six white keys after the lanes (D E F G A B) pick the sections */
 static void sec_key(int c)                             /* a section asked for while the lanes page is held: it begins when this one ends */
 {
     if (!sq_run) { sq_goto(c); sq_next = -1; return; }
@@ -1934,7 +1934,7 @@ static void sec_key(int c)                             /* a section asked for wh
     if (sq_next == c || c == SQCUR(0)) { sq_next = -1; message = "CANCELLED"; }
     else { sq_next = (int8_t)c; message = SQ_SEC[c]; }
 }
-static const uint8_t HWK[5] = {0, 2, 4, 6, 18};          /* the first four white keys: F G A B (lanes A to D); the last lane (E, the drums) is a white key further up (B) */
+static const uint8_t HWK[5] = {0, 2, 4, 6, 7};          /* the first five white keys: F G A B C (lanes A to E) */
 
 /* the name of the chord that chord_notes gives for the pitch class pc: the quality only ("m7", "maj7", "7", "m7b5" ...) */
 static void chord_quality(int pc, char *q)
@@ -4632,7 +4632,7 @@ static void frame_inner(void)
     if (page == PG_ROWS) {                               /* the playheads and the mutes move */
         static uint32_t lsig;
         const uint32_t sg = (uint32_t)(sq_stp[0] & 15) | (uint32_t)(sq_stp[1] & 15) << 4 | (uint32_t)(sq_stp[2] & 15) << 8 | (uint32_t)(sq_stp[3] & 15) << 12
-                          | (uint32_t)perf_mask() << 16 | (uint32_t)(sq_run ? 1 : 0) << 20 | (sq_pos / 4u & 0xfffu) << 21;
+                          | (uint32_t)perf_mask() << 16 | (uint32_t)(sq_run ? 1 : 0) << 21 | (sq_pos / 4u & 0x1ffu) << 22 | (uint32_t)(sq_stp[4] & 3) << 30;
         if (sg != lsig) redraw = 1;
         lsig = sg;
     }
