@@ -4,6 +4,7 @@ Versions follow `MAJOR.MINOR.PATCH`. Each release is a git tag and a GitHub Rele
 Work in progress is listed under **Unreleased** until a version is cut.
 
 ## Unreleased
+- A ninth drum kit, TECHNO. The hats and crash are cleaner (the metal oscillators no longer alias), the closed hats are a little longer and louder, the claps are about 3 dB louder, and the 909, 707 and 606 snares are about 2 dB louder.
 - Destructive actions (delete a song, NEW SONG, CLR SECT, CLR AUTO, delete an arrangement entry, RESTORE factory sounds, LIVE FX key reset) now show a YES / NO box: OCT+ is YES, OCT- (or HOME) is NO. It replaces the "turn again" / "press again" confirmations.
 - Fixed in the step sequencer: a note added on the step where a long note (more than 15 steps) ends came out tied, sounding on and on until the next note. Notes added to an empty step now always start with the normal length.
 - Fixed: a note on lane A could get stuck for good if you loaded a song or a sound with a different POLY or UNISON setting while a key was held. Changing to a sound that plays differently now lets go of everything still sounding.

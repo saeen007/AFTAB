@@ -94,7 +94,7 @@ The drone is not sequenced; REC on it shows "DRONE IS NOT SEQUENCED".
 ## Drums (lane D)
 KICK, SNR, CLP, CH, OH, LT, MT, HT, RIM, COW, CRSH. Knobs: TONE, DECAY, LEVEL, FX on the HOME page (the drum's own page lists DECAY first). The HOME page follows the drum you last played.
 
-Eight kits, chosen with the PRESET dial on the drum lane: 808, 909, 707, **JUNGLE** (short hard kick, cracking snare, ride on the open hat), **606** (light and dry), **TRAP** (long tuned sub kick, tight clap, very short hats), **LO-FI** (dark and crunchy) and **ELECTRO** (pitch-dropping toms, fat clap). Each kit keeps its own DECAY, TONE, LEVEL and FX settings; SAVE on the drum lane stores them.
+Nine kits, chosen with the PRESET dial on the drum lane: 808, 909, 707, **JUNGLE** (short hard kick, cracking snare, ride on the open hat), **606** (light and dry), **TRAP** (long tuned sub kick, tight clap, very short hats), **LO-FI** (dark and crunchy) **ELECTRO** (pitch-dropping toms, fat clap) and **TECHNO** (hard kick with a click and a tail, dry snare, long clap, tight dark hats, washy open hat, short tuned toms). Each kit keeps its own DECAY, TONE, LEVEL and FX settings; SAVE on the drum lane stores them.
 
 **BREAK** (SEQ page, drum lane, last group of cells): each turn writes a two-bar drum pattern and shows its name: AMEN (the classic break rhythm, accented snare; try it on JUNGLE at 165 BPM), DNB 2-STEP, HOUSE, BOOM BAP, TRAP. It replaces the drum steps of the current section.
 

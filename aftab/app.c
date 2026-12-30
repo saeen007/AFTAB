@@ -773,7 +773,9 @@ static void hmap_default(void) { for (int s = 0; s < NPFX; s++) hmap[s] = HNONE;
 static int hslot(int k) { for (int s = 0; s < NPFX; s++) if (HKEY[s] == k) return s; return -1; }
 
 /* ---- Settings (kept in OBJ_CFG; more will join Bluetooth here) ---- */
-typedef struct { uint32_t magic; uint8_t ble_off; int8_t tune; uint8_t pad[2]; uint8_t dr[40]; uint8_t ca[10]; uint8_t e3[12]; uint8_t us; uint8_t pad3[1]; uint8_t kp[NKIT - NKIT_B][NDRUM][4]; uint8_t hm[11]; uint8_t dk[4]; } Cfg;   /* us: the song slot the last save or delete changed, plus one (0x80: it was empty), for UNDO */      /* tune: master tune in cents */
+#define NKIT_C 5                                        /* the kits kept in the config's first list (the ones after it are in kx) */
+#define KCF(k, d, i) (*((k) < NKIT_B + NKIT_C ? &acfg.kp[(k) - NKIT_B][d][i] : &acfg.kx[d][i]))
+typedef struct { uint32_t magic; uint8_t ble_off; int8_t tune; uint8_t pad[2]; uint8_t dr[40]; uint8_t ca[10]; uint8_t e3[12]; uint8_t us; uint8_t pad3[1]; uint8_t kp[NKIT_C][NDRUM][4]; uint8_t hm[11]; uint8_t dk[4]; uint8_t kx[NDRUM][4]; } Cfg;   /* us: the song slot the last save or delete changed, plus one (0x80: it was empty), for UNDO */      /* tune: master tune in cents */
 #define CFG_MAGIC 0x43464731u
 static Cfg acfg;
 int aftab_ble_off(void) { return acfg.ble_off; }
@@ -813,7 +815,7 @@ static void cfg_load(void)
     }
 }
 static int cfg_dirty;                                  /* the tune was turned: kept once the page is left (not at every click: the flash) */
-static void cfg_save(void) { for (int i = 0; i < 4; i++) acfg.dk[i] = duck_p[i]; for (int i = 0; i < NPFX; i++) acfg.hm[i] = hmap[i] >= NFX ? 255 : (uint8_t)(hmap[i] + 1); for (int i = 0; i < 32; i++) acfg.dr[i] = dn_p[i]; for (int i = 0; i < 10; i++) acfg.ca[i] = arp_c[i]; for (int i = 0; i < 12; i++) acfg.e3[i] = eq3_p[i >> 2][i & 3]; for (int k = NKIT_B; k < NKIT; k++) for (int d = 0; d < NDRUM; d++) for (int i = 0; i < 4; i++) acfg.kp[k - NKIT_B][d][i] = drm.p[k][d][i]; plat_store_save(OBJ_CFG, &acfg, sizeof acfg); }
+static void cfg_save(void) { for (int i = 0; i < 4; i++) acfg.dk[i] = duck_p[i]; for (int i = 0; i < NPFX; i++) acfg.hm[i] = hmap[i] >= NFX ? 255 : (uint8_t)(hmap[i] + 1); for (int i = 0; i < 32; i++) acfg.dr[i] = dn_p[i]; for (int i = 0; i < 10; i++) acfg.ca[i] = arp_c[i]; for (int i = 0; i < 12; i++) acfg.e3[i] = eq3_p[i >> 2][i & 3]; for (int k = NKIT_B; k < NKIT; k++) for (int d = 0; d < NDRUM; d++) for (int i = 0; i < 4; i++) KCF(k, d, i) = drm.p[k][d][i]; plat_store_save(OBJ_CFG, &acfg, sizeof acfg); }
 static void song_init(void);
 void app_init(void)
 {
@@ -857,8 +859,8 @@ void app_init(void)
     seq_clean();
     for (int k = NKIT_B; k < NKIT; k++) {                /* the other kits: from the config, or the plain start */
         int ok = 0;
-        for (int d = 0; d < NDRUM; d++) for (int i = 0; i < 4; i++) { if (acfg.kp[k - NKIT_B][d][i]) ok = 1; if (acfg.kp[k - NKIT_B][d][i] > 100) ok = -1; }
-        for (int d = 0; d < NDRUM; d++) for (int i = 0; i < 4; i++) acfg.kp[k - NKIT_B][d][i] = drm.p[k][d][i] = ok > 0 ? acfg.kp[k - NKIT_B][d][i] : (uint8_t)(i == 2 ? 70 : i == 3 ? 25 : 50);
+        for (int d = 0; d < NDRUM; d++) for (int i = 0; i < 4; i++) { if (KCF(k, d, i)) ok = 1; if (KCF(k, d, i) > 100) ok = -1; }
+        for (int d = 0; d < NDRUM; d++) for (int i = 0; i < 4; i++) KCF(k, d, i) = drm.p[k][d][i] = ok > 0 ? KCF(k, d, i) : (uint8_t)(i == 2 ? 70 : i == 3 ? 25 : 50);
     }
     fm_init();
     bass_init();
@@ -2581,7 +2583,7 @@ static void drm_to_bank0(void)
             for (int i = 0; i < 4; i++) banks[0].dp[k][d][i] = drm.p[k][d][i];
     for (int k = NKIT_B; k < NKIT; k++)                  /* the other kits' settings go with the config */
         for (int d = 0; d < NDRUM; d++)
-            for (int i = 0; i < 4; i++) { if (acfg.kp[k - NKIT_B][d][i] != drm.p[k][d][i]) cfg_dirty = 1; acfg.kp[k - NKIT_B][d][i] = drm.p[k][d][i]; }
+            for (int i = 0; i < 4; i++) { if (KCF(k, d, i) != drm.p[k][d][i]) cfg_dirty = 1; KCF(k, d, i) = drm.p[k][d][i]; }
 }
 
 /* keep half h of bank b (0: the header and the first sounds, 1: the rest); a bank made or brought along since it was last kept goes whole, the second half first
