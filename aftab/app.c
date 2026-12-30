@@ -913,6 +913,10 @@ static uint8_t playing[NKEYS][5], nplay[NKEYS], prow[NKEYS];      /* prow: the r
 static const char *message = "";
 static const char *toast; static uint32_t toast_t; static int toast_new;     /* a pop-up message on any page, for a second and a half */
 static void say(const char *s) { message = s; toast = s; toast_t = plat_ms() | 1u; toast_new = 1; redraw = 1; }
+/* a question that must be answered before anything else happens: OCT- says NO, OCT+ says YES (HOME is NO too) */
+enum { CF_SONGDEL = 1, CF_SONGNEW, CF_SECT, CF_AUTO, CF_AREN, CF_FACT, CF_HMRESET };
+static int cf_on, cf_new, cf_act; static char cf_q[28]; static uint32_t cf_mask;      /* cf_mask: the keys pressed while it was asking: ignored until let go */
+static void confirm(int act, const char *q) { cf_on = 1; cf_new = 1; cf_act = act; snprintf(cf_q, sizeof cf_q, "%s", q); redraw = 1; }
 static void lane_c_switch(int fm)                       /* lane C: the second FM or the drone. The one that was playing is let go, and takes no CPU */
 {
     fm = fm ? 1 : 0;
@@ -3205,7 +3209,7 @@ static void seq_cells(void)
         cell(0, "SECTION", SQCUR(arow) * 100 / (SQ_NPAT - 1), SQ_SEC[SQCUR(arow)]);
         button_cell(1, "COPY", 0);
         button_cell(2, "PASTE", 0);
-        button_cell(3, sq_clr_t && plat_ms() - sq_clr_t < 3000u ? "SURE?" : "CLR SECT", 0);
+        button_cell(3, "CLR SECT", 0);
     } else if (grp == 3) {               /* the song */
         if (sq_ar_cur > ar_n) sq_ar_cur = ar_n;
         if (sq_ar_cur < ar_n) { num(sq_ar_cur + 1, t[0]); cat(t[0], "/"); num(ar_n, t[1]); cat(t[0], t[1]); num(ar_e[sq_ar_cur].rep, t[2]); } else { t[0][0] = 'E'; t[0][1] = 'N'; t[0][2] = 'D'; t[0][3] = 0; t[2][0] = '-'; t[2][1] = 0; }
@@ -3235,7 +3239,7 @@ static void seq_cells(void)
         cell(0, "SWING", SQSW, t[1]);
         cell(1, "LENGTH", (SQLEN(arow) - 1) * 100 / (SQ_STEPS - 1), t[2]);
         if (arow == 2) { button_cell(2, "RANDOM", 1); button_cell(3, "BREAK", 1); }      /* (the metronome: SEQ + PLAY) */
-        else { switch_cell(2, "METRO", sq_metro, sq_metro ? "ON" : "OFF"); button_cell(3, sq_aclr_t && plat_ms() - sq_aclr_t < 3000u ? "SURE?" : "CLR AUTO", 0); }
+        else { switch_cell(2, "METRO", sq_metro, sq_metro ? "ON" : "OFF"); button_cell(3, "CLR AUTO", 0); }
     }
     cells_end();
 }
@@ -3303,6 +3307,31 @@ static void audition_end(int force)
 {
     if (aud_r >= 0 && (force || plat_ms() - aud_t > 300u)) { push_row(aud_r, 0, aud_n); aud_r = -1; }
 }
+static void confirm_do(int act)                         /* YES */
+{
+    switch (act) {
+    case CF_SONGDEL: say(song_delete() == 0 ? "SONG DELETED" : "SAVE FAILED"); break;
+    case CF_SONGNEW: song_new(); say("NEW SONG"); break;
+    case CF_SECT: sq_clear_sec(); message = "SECTION CLEARED"; break;
+    case CF_AUTO: if (aut_m(arow) >= 0) aut_n[aut_m(arow)][SQCUR(arow)] = 0; message = "AUTOMATION CLEARED"; break;
+    case CF_AREN:
+        if (sq_ar_cur < ar_n) {
+            for (int i = sq_ar_cur; i + 1 < ar_n; i++) ar_e[i] = ar_e[i + 1];
+            ar_n--; if (ar_i >= ar_n) ar_i = 0;
+            message = "ENTRY DELETED";
+        }
+        break;
+    case CF_FACT: {
+        const int n = factory_restore();
+        if (n) { bank_full |= 1u; say(bank_keep(0, 0) ? "FACTORY SOUNDS BACK" : "SAVE FAILED"); load_slot(ACUR); }
+        else say("NOTHING TO RESTORE");
+        break;
+    }
+    case CF_HMRESET: hmap_default(); hm_cand = hmap[hm_sel]; pf_on = 0; cfg_dirty = 1; say("KEYS BACK"); break;
+    default: break;
+    }
+    redraw = 1;
+}
 static void seq_turn(int k, int d)
 {
     int s = d > 0 ? 1 : -1;
@@ -3313,8 +3342,7 @@ static void seq_turn(int k, int d)
         else if (k == 1) { sq_clip = (int8_t)SQCUR(arow); message = "COPIED"; }          /* COPY: this section is what PASTE will use */
         else if (k == 2) sq_paste();                    /* PASTE: the copied section into this one */
         else {                                          /* CLR SECT: a second turn within three seconds clears every lane of the section */
-            if (sq_clr_t && plat_ms() - sq_clr_t < 3000u) { sq_clear_sec(); sq_clr_t = 0; message = "SECTION CLEARED"; }
-            else { sq_clr_t = plat_ms(); message = "TURN AGAIN TO CLEAR"; }
+            confirm(CF_SECT, "CLEAR THIS SECTION?");
         }
     } else if (grp == 3) {
         if (sq_ar_cur > ar_n) sq_ar_cur = ar_n;
@@ -3328,11 +3356,7 @@ static void seq_turn(int k, int d)
             if (sq_ar_cur < ar_n) {
                 const int v = ar_e[sq_ar_cur].rep + s;
                 if (v < 1) {                                    /* below one: a second turn within three seconds takes the entry out */
-                    if (sq_ar_del_t && plat_ms() - sq_ar_del_t < 3000u) {
-                        for (int i = sq_ar_cur; i + 1 < ar_n; i++) ar_e[i] = ar_e[i + 1];
-                        ar_n--; sq_ar_del_t = 0; message = "ENTRY DELETED";
-                        if (ar_i >= ar_n) ar_i = 0;
-                    } else { sq_ar_del_t = plat_ms(); message = "TURN AGAIN TO DELETE"; }
+                    confirm(CF_AREN, "DELETE THIS ENTRY?");
                 } else { ar_e[sq_ar_cur].rep = (uint8_t)(v > 16 ? 16 : v); sq_ar_del_t = 0; }
             }
         } else { int m = ar_mode + s; ar_mode = (uint8_t)(m < 0 ? 0 : m > 2 ? 2 : m); if (ar_mode && !ar_n) message = "THE SONG IS EMPTY"; }
@@ -3373,8 +3397,7 @@ static void seq_turn(int k, int d)
             else { pb_k = 3; pb_t = plat_ms(); seq_break(); }
         } else if (k == 2) sq_metro = (uint8_t)(d > 0 ? 1 : 0);        /* the metronome: turn right for on, left for off */
         else if (aut_m(arow) >= 0) {                    /* CLR AUTO: a second turn within three seconds clears this lane's recorded moves in the section */
-            if (sq_aclr_t && plat_ms() - sq_aclr_t < 3000u) { aut_n[aut_m(arow)][SQCUR(arow)] = 0; sq_aclr_t = 0; message = "AUTOMATION CLEARED"; }
-            else { sq_aclr_t = plat_ms(); message = "TURN AGAIN TO CLEAR"; }
+            confirm(CF_AUTO, "CLEAR AUTOMATION?");
         }
     }
 }
@@ -3673,7 +3696,7 @@ static void draw_page(void)
             en[0] = 0; cat(en, HFXN[hm_cand]);
             cell(1, "EFFECT", hm_cand * 100 / NFX, en);
             pick_cell(2, "SET", 0, 1, hm_cand == hmap[hm_sel] ? "-" : "TURN >");
-            pick_cell(3, "RESET", hm_clicks, 4, hm_clicks ? "KEEP GOING" : "TURN >");
+            pick_cell(3, "RESET", 0, 1, "TURN >");
             cells_end();
             break;
         }
@@ -3695,7 +3718,7 @@ static void draw_page(void)
             cv_text(10, 105, &FONT_XS, "BACK; SOUNDS YOU SAVED STAY", C_GRAY);
             cv_blit(0, 26);
             cells_begin();
-            pick_cell(0, "RESTORE", fact_clicks, 4, fact_clicks ? "KEEP GOING" : "TURN >");
+            pick_cell(0, "RESTORE", 0, 1, "TURN >");
             cells_end();
             break;
         }
@@ -3842,13 +3865,13 @@ static void draw_page(void)
         if (grp == 0) {
             num(sg_sel + 1, t[0]);
             if (sg_ix[sg_sel].used) { char z[8]; ksz(plat_store_size(OBJ_SONG + sg_sel), z); cat(t[0], ": "); cat(t[0], z); }      /* the size the slot holds */
-            cell(0, "SLOT", sg_sel * 100 / (SG_N - 1), t[0]); button_cell(1, "LOAD", 1); button_cell(2, sg_del_t && plat_ms() - sg_del_t < 3000u ? "SURE?" : "DELETE", 0); button_cell(3, "UNDO", 2);
+            cell(0, "SLOT", sg_sel * 100 / (SG_N - 1), t[0]); button_cell(1, "LOAD", 1); button_cell(2, "DELETE", 0); button_cell(3, "UNDO", 2);
         } else {
             t[0][0] = (char)('1' + sg_pos); t[0][1] = 0;
             cell(0, "POSITION", sg_pos * 100 / 7, t[0]);
             t[1][0] = sg_nm[sg_pos] == ' ' ? 'S' : sg_nm[sg_pos]; t[1][1] = sg_nm[sg_pos] == ' ' ? 'P' : 0; t[1][2] = 0;
             cell(1, "LETTER", char_idx(sg_nm[sg_pos]) * 100 / (NCH - 1), t[1]);
-            button_cell(2, sg_new_t && plat_ms() - sg_new_t < 3000u ? "SURE?" : "NEW SONG", 0);
+            button_cell(2, "NEW SONG", 0);
         }
         cells_end();
         break;
@@ -4031,13 +4054,11 @@ static void turn(int k, int d)
                 pb_k = k; pb_t = plat_ms();
                 if (k == 1) { sg_del_t = 0; const int lr = song_load(); say(lr > 0 ? "SONG LOADED" : lr == 0 ? "EMPTY SLOT" : "CANNOT READ"); }
                 else if (!sg_ix[sg_sel].used) { sg_del_t = 0; message = "EMPTY SLOT"; }
-                else if (sg_del_t && plat_ms() - sg_del_t < 3000u) { sg_del_t = 0; say(song_delete() == 0 ? "SONG DELETED" : "SAVE FAILED"); }
-                else { sg_del_t = plat_ms() | 1u; message = "PRESS DELETE AGAIN"; }              /* the first press only asks */
+                else { char q[28]; snprintf(q, sizeof q, "DELETE SONG %d?", sg_sel + 1); confirm(CF_SONGDEL, q); }
             }
         } else if (k == 2) {
             pb_k = 2; pb_t = plat_ms();
-            if (sg_new_t && plat_ms() - sg_new_t < 3000u) { sg_new_t = 0; song_new(); say("NEW SONG"); }
-            else { sg_new_t = plat_ms() | 1u; say("TURN AGAIN TO CLEAR ALL"); }       /* the first turn only asks */
+            confirm(CF_SONGNEW, "CLEAR EVERYTHING?");
         } else if (k == 0) { int n = sg_pos + (d > 0 ? 1 : -1); sg_pos = (uint8_t)(n < 0 ? 0 : n > 7 ? 7 : n); }
         else if (k == 1) { int n = (char_idx(sg_nm[sg_pos]) + (d > 0 ? 1 : -1) + NCH) % NCH; sg_nm[sg_pos] = CHARS[n]; }
         break;
@@ -4120,20 +4141,13 @@ static void turn(int k, int d)
                     hmap[hm_sel] = hm_cand; pf_on = 0; cfg_dirty = 1; say("KEY SET");
                 }
             } else if (k == 3) {
-                if (d < 0) hm_clicks = 0;
-                else if (++hm_clicks >= 4) { hm_clicks = 0; hmap_default(); hm_cand = hmap[hm_sel]; pf_on = 0; cfg_dirty = 1; say("KEYS BACK"); }
+                if (d > 0) confirm(CF_HMRESET, "PUT THE KEYS BACK?");
             }
             break;
         }
         if (GG == 3) {                                 /* about: the factory sounds back, four turns right */
             if (k == 0) {
-                if (d < 0) fact_clicks = 0;
-                else if (++fact_clicks >= 4) {
-                    fact_clicks = 0;
-                    const int n = factory_restore();
-                    if (n) { bank_full |= 1u; say(bank_keep(0, 0) ? "FACTORY SOUNDS BACK" : "SAVE FAILED"); load_slot(ACUR); }
-                    else say("NOTHING TO RESTORE");
-                }
+                if (d > 0) confirm(CF_FACT, "RESTORE FACTORY SOUNDS?");
             }
             break;
         }
@@ -4222,6 +4236,16 @@ static void input(void)
         old_keys = keys; old_btn = btn;                  /* the press that woke it is not used */
         return;
     }
+    if (cf_on) {                                        /* a question is open: only OCT- (no), OCT+ (yes) and HOME (no) are heard */
+        cf_mask |= keys & ~old_keys;
+        if (down & (1u << B_OCTUP)) { cf_on = 0; confirm_do(cf_act); }
+        else if (down & ((1u << B_OCTDN) | (1u << B_HOME))) { cf_on = 0; redraw = 1; message = "CANCELLED"; }
+        old_btn = btn;
+        for (int e = 0; e < NE; e++) (void)plat_enc(e);
+        idle_t = plat_ms();
+        return;
+    }
+    cf_mask &= keys; keys &= ~cf_mask;
     kheld = keys;
     { const int hv = page == PG_ROWS && home_pend && ((btn >> B_HOME) & 1u); if (hv != btn_held_home) { btn_held_home = hv; home_t = plat_ms(); redraw = 1; } }
     { const int mp = btn_held_home && plat_ms() - home_t >= 350u; if (mp != home_map) { home_map = mp; redraw = 1; } }       /* the key map only on a slight long press, not a quick tap */
@@ -4675,7 +4699,17 @@ void app_frame(void)
     const int stp = step_rec && !armed && !intro_on && page != PG_SUN;
     if (stp) { if (top_painted || !was_step) gfx_step_badge(); } else if (was_step) redraw = 1;
     was_step = stp;
-    if (toast) {
+    if (cf_on) {
+        if (top_painted || cf_new) {
+            const int tw = cv_text(0, 9, &FONT_B, cf_q, C_BLACK), w = (tw > 150 ? tw : 150) + 24, x = (240 - w) / 2;
+            cv_begin(w, 66, C_BLACK);
+            cv_rect(0, 0, w, 66, ORG); cv_rect(2, 2, w - 4, 62, C_BLACK);
+            cv_text((w - tw) / 2, 8, &FONT_B, cf_q, C_WHITE);
+            cv_text(12, 40, &FONT_XS, "OCT-  NO", C_GRAY); cv_text(w - 76, 40, &FONT_XS, "OCT+  YES", C_HI);
+            cv_blit(x, 84);
+            cf_new = 0;
+        }
+    } else if (toast) {
         if (plat_ms() - toast_t > 1500u) { toast = 0; redraw = 1; }                 /* gone: repaint the page under it */
         else if (top_painted || toast_new) {
             cv_begin(240, 34, C_BLACK);

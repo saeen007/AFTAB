@@ -1,0 +1,36 @@
+wait 4500
+tap HOME
+wait 300
+tap HOME
+wait 400
+tap SAVE
+wait 400
+tap SAVE
+wait 800
+spin K3 1
+wait 400
+shot a.png
+wait 100
+shot a.png
+spin K1 1
+key 3 down
+wait 200
+key 3 up
+spin K3 1
+tap PLAY
+wait 300
+shot b.png
+wait 100
+shot b.png
+tap OCT-
+wait 400
+shot c.png
+wait 100
+shot c.png
+spin K3 1
+wait 300
+tap OCT+
+wait 800
+shot d.png
+wait 100
+shot d.png
