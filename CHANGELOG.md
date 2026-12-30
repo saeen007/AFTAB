@@ -4,7 +4,7 @@ Versions follow `MAJOR.MINOR.PATCH`. Each release is a git tag and a GitHub Rele
 Work in progress is listed under **Unreleased** until a version is cut.
 
 ## Unreleased
-- Less CPU: the drums' hat and crash smoothing costs less (and the low cowbell does without it), drum tails end when they are 60 dB down, and a mono lane A does not run its voice while it is silent. The sound is unchanged.
+- Less CPU: the drums' hat and crash smoothing costs less (and the low cowbell does without it), drum tails end when they are 60 dB down, and a mono lane A does not run its voice while it is silent, and the FM envelopes are worked out every fourth sample (about a fifth less FM CPU). The sound is unchanged.
 - Five lanes: the drone is now lane D, separate from lane C (which is FM only), and the drums are lane E. The drone has its own steps (one root note a step), level, mute (HOME + the fourth key; the drums' is the B key two octaves up), EQ, duck and automation, and plays while FM plays. Songs keep the drone's steps. The ALGO switch on the lanes page no longer changes lane C's engine. On the lanes page LEVEL D (the drone) and LEVEL E (the drums) share the fourth knob: the one for the selected lane.
 - Drone: the pad of the note that is sounding is lit, and pressing that same pad again stops the drone.
 - The drone can be recorded: lane C set to DRONE now has steps (SEQ page, or REC and the keys) whose notes set the drone's root, and its HOME knobs record automation. It starts with the sequence if the section has notes and stops with it. Lane C's steps are shared with FM.

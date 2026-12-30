@@ -302,6 +302,13 @@ static void fm_render(FmI *f, float *out, int n)
     const uint8_t car = FM_CAR[fm_algo];
     const float gs = fm_glide_sec(f), gk = gs > 0.0f ? 1.0f - fm_exp2f(-1.4427f * 64.0f * 3.0f / (SR * gs)) : 1.0f;
     const float ug = fm_poly == 2 ? 0.5f : 1.0f;                  /* UNISON: four voices on one note */
+    float ar4[4], dc4[4], rc4[4];                                 /* the envelope rates for a step of four samples */
+    for (int o = 0; o < 4; o++) {
+        const float da = 1.0f - fm_dc[o], dr = 1.0f - fm_rc[o];
+        ar4[o] = fm_ar[o] * 4.0f;
+        dc4[o] = 1.0f - da * da * da * da;
+        rc4[o] = 1.0f - dr * dr * dr * dr;
+    }
     for (int vi = 0; vi < FM_NV; vi++) {
         FmV *v = &fvs[vi];
         if (!fm_voice_on(f, v)) continue;
@@ -313,12 +320,14 @@ static void fm_render(FmI *f, float *out, int n)
             for (int o = 0; o < 4; o++) { inc[o] = v->ghz * fm_rf[o] * vf / SR; if (inc[o] > 0.45f) inc[o] = 0.45f; }
             for (int i = 0; i < m; i++) {
                 float y[4] = {0, 0, 0, 0}, sum = 0.0f;
-                for (int o = 0; o < 4; o++) {                 /* the envelopes */
-                    switch (v->st[o]) {
-                    case 1: v->env[o] += fm_ar[o]; if (v->env[o] >= 1.0f) { v->env[o] = 1.0f; v->st[o] = 2; } break;
-                    case 2: v->env[o] += (fm_sus[o] - v->env[o]) * fm_dc[o]; if (fm_sus[o] < 0.001f && v->env[o] < 1.0e-4f) { v->env[o] = 0.0f; v->st[o] = 0; } break;
-                    case 4: v->env[o] -= v->env[o] * fm_rc[o]; if (v->env[o] < 1.0e-4f) { v->env[o] = 0.0f; v->st[o] = 0; } break;
-                    default: break;
+                if (!(i & 3)) {                               /* the envelopes: every fourth sample, with four samples' worth of step (11 kHz is plenty for an envelope) */
+                    for (int o = 0; o < 4; o++) {
+                        switch (v->st[o]) {
+                        case 1: v->env[o] += ar4[o]; if (v->env[o] >= 1.0f) { v->env[o] = 1.0f; v->st[o] = 2; } break;
+                        case 2: v->env[o] += (fm_sus[o] - v->env[o]) * dc4[o]; if (fm_sus[o] < 0.001f && v->env[o] < 1.0e-4f) { v->env[o] = 0.0f; v->st[o] = 0; } break;
+                        case 4: v->env[o] -= v->env[o] * rc4[o]; if (v->env[o] < 1.0e-4f) { v->env[o] = 0.0f; v->st[o] = 0; } break;
+                        default: break;
+                        }
                     }
                 }
                 for (int o = 3; o >= 0; o--) {
