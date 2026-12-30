@@ -89,7 +89,8 @@ Keys set the root and the drone keeps sounding until you press PLAY/STOP or turn
 - **FILTER:** TONE, RESO, VOWEL (off, A, E, I, O, U), FLT LFO.
 - **SPACE:** WIDTH, GLIDE, FADE, DRONE on/off.
 - **MORPH:** WAVE B and BLEND: the sound crossfades from WAVE (0%) to WAVE B (100%), so turning BLEND slowly morphs one wave into the other while it sounds. With an inharmonic wave in the mix only the lowest eight partials of the other wave are kept.
-The drone is not sequenced; REC on it shows "DRONE IS NOT SEQUENCED".
+**Recording the drone.** The drone is sequenced like the other lanes. Select lane C (set to DRONE) and use the SEQ page, or press REC and play keys: each note on a step sets the drone's root there (a chord sets the lowest note), and a rest leaves the root where it was. GLIDE on the SPACE page makes the changes slide. The drone starts with the sequence if its section has notes, and stops when the sequence stops. A step's gate and accent do nothing here. Turn the HOME knobs (TILT, ODD/EVEN, SPREAD, TONE) with REC on and the sequence running to record those moves (automation) per section, as on the other lanes.
+Lane C's steps and automation are shared by FM and DRONE: switching the lane between them plays the same notes with the other sound.
 
 ## Drums (lane D)
 KICK, SNR, CLP, CH, OH, LT, MT, HT, RIM, COW, CRSH. Knobs: TONE, DECAY, LEVEL, FX on the HOME page (the drum's own page lists DECAY first). The HOME page follows the drum you last played.

@@ -3010,7 +3010,6 @@ static void gfx_cards(void)                             /* the six sections as c
         int longest = 1;
         for (int i = 0; i < 4; i++) {
             const int r = ROW_ORD[i];
-            if (r == 1 && !lane_c_fm) continue;
             const int len = r == 2 ? sqd.p[p].len : sqm_at(r, p)->len, w = (len + 1) / 2, yy = y + 18 + 6 * i;
             if (len > longest) longest = len;
             cv_rect(x + 5, yy, w < 64 ? w : 64, 4, RGB(30, 30, 30));
@@ -4290,11 +4289,11 @@ static void input(void)
             if (kr == 1) redraw = 1;
             notes[0] = base;
             if (!KDR(kr) && CHD && (kr == 3 ? 0 : kr == 1 ? fm_poly == 1 : set.poly)) n = chord_notes(base, notes);
-            if (!KDR(kr) && page == PG_SEQ && grp != 0 && step_rec && !(sq_run && sq_rec) && !ci_on) {   /* the piano writes the step being edited: keys held together make a chord */
+            if (page == PG_SEQ && grp != 0 && step_rec && !(sq_run && sq_rec) && !ci_on) {   /* the piano writes the step being edited: keys held together make a chord */
                 if (sq_fresh) { sq_clear_step(kr, sq_curs); sq_fresh = 0; }
                 for (int j = 0; j < n; j++) if (notes[j] > 0 && notes[j] < 128) { sq_add(kr, sq_curs, notes[j]); sq_last = notes[j]; }
                 redraw = 1;
-            } else if (!KDR(kr) && sq_run && sq_rec) seq_rec_key(k, kr, notes, n);
+            } else if (sq_run && sq_rec) seq_rec_key(k, kr, notes, n);
             nplay[k] = 0;
             for (int j = 0; j < n; j++)
                 if (notes[j] >= 0 && notes[j] < 128) {
@@ -4362,14 +4361,12 @@ static void input(void)
     }
     if (seq_pend && !(btn & (1u << B_SEQ))) {           /* SEQ lets go: a tap by itself goes to the page (or on to its next one) */
         if (seq_pend == 1) {
-            if (IS_DR) set_arow(0);
             if (page == PG_SEQ && grp == 0) grp = 1;      /* on the sections: into the one lit */
-            else if (page == PG_SEQ) { step_row(1, 1); if (IS_DR) step_row(1, 1); }
+            else if (page == PG_SEQ) { step_row(1, 1); }
             page = PG_SEQ; redraw = 1;
         }
         seq_pend = 0;
     }
-    if (IS_DR && (down & (1u << B_REC))) { message = "DRONE IS NOT SEQUENCED"; redraw = 1; }
     else if (!rec_hold && (down & (1u << B_REC))) { rec_t0 = plat_ms(); rec_hold = 1; hold_btn = B_REC; }
     if (!rec_hold && (down & (1u << B_PLAY))) { rec_t0 = plat_ms(); rec_hold = 1; hold_btn = B_PLAY; }
     if (rec_hold && (btn & (1u << hold_btn))) {            /* held: after a moment it counts 3 2 1 and clears the lane */
