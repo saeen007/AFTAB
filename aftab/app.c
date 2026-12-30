@@ -916,7 +916,7 @@ static void say(const char *s) { message = s; toast = s; toast_t = plat_ms() | 1
 /* a question that must be answered before anything else happens: OCT- says NO, OCT+ says YES (HOME is NO too) */
 enum { CF_SONGDEL = 1, CF_SONGNEW, CF_SECT, CF_AUTO, CF_AREN, CF_FACT, CF_HMRESET };
 static int cf_on, cf_new, cf_act; static char cf_q[28]; static uint32_t cf_mask;      /* cf_mask: the keys pressed while it was asking: ignored until let go */
-static void confirm(int act, const char *q) { cf_on = 1; cf_new = 1; cf_act = act; snprintf(cf_q, sizeof cf_q, "%s", q); redraw = 1; }
+static void confirm(int act, const char *q) { cf_on = 1; cf_new = 1; cf_act = act; { int i = 0; for (; q[i] && i < (int)sizeof cf_q - 1; i++) cf_q[i] = q[i]; cf_q[i] = 0; } redraw = 1; }
 static void lane_c_switch(int fm)                       /* lane C: the second FM or the drone. The one that was playing is let go, and takes no CPU */
 {
     fm = fm ? 1 : 0;
@@ -4054,7 +4054,7 @@ static void turn(int k, int d)
                 pb_k = k; pb_t = plat_ms();
                 if (k == 1) { sg_del_t = 0; const int lr = song_load(); say(lr > 0 ? "SONG LOADED" : lr == 0 ? "EMPTY SLOT" : "CANNOT READ"); }
                 else if (!sg_ix[sg_sel].used) { sg_del_t = 0; message = "EMPTY SLOT"; }
-                else { char q[28]; snprintf(q, sizeof q, "DELETE SONG %d?", sg_sel + 1); confirm(CF_SONGDEL, q); }
+                else { char q[] = "DELETE SONG 00?"; q[12] = (char)('0' + (sg_sel + 1) / 10); q[13] = (char)('0' + (sg_sel + 1) % 10); if (q[12] == '0') { q[12] = q[13]; q[13] = '?'; q[14] = 0; } confirm(CF_SONGDEL, q); }
             }
         } else if (k == 2) {
             pb_k = 2; pb_t = plat_ms();
