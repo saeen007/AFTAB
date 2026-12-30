@@ -252,11 +252,18 @@ static void drum_render(float *fxb, float *byp, int n)
                 for (int o = 0; o < no; o++) {
                     d->mph[o] += d->mf[o];
                     if (d->mph[o] >= 1.0f) d->mph[o] -= 1.0f;
-                    {   const float t = d->mph[o], dt = d->mf[o];       /* a square with its edges smoothed (polyBLEP): no folded-back fizz */
-                        float t2 = t + 0.5f; if (t2 >= 1.0f) t2 -= 1.0f;
-                        float v = t < 0.5f ? 1.0f : -1.0f;
-                        if (t < dt) { const float u = t / dt; v += u + u - u * u - 1.0f; } else if (t > 1.0f - dt) { const float u = (t - 1.0f) / dt; v += u * u + u + u + 1.0f; }
-                        if (t2 < dt) { const float u = t2 / dt; v -= u + u - u * u - 1.0f; } else if (t2 > 1.0f - dt) { const float u = (t2 - 1.0f) / dt; v -= u * u + u + u + 1.0f; }
+                    {   const float t = d->mph[o], dt = d->mf[o];       /* a square; the hats and cymbals have its edges smoothed (polyBLEP: no folded-back fizz), the low cowbell does not need it */
+                        float v;
+                        if (p->kind == 3) v = t < 0.5f ? 1.0f : -1.0f;
+                        else if (t < 0.5f) {
+                            v = 1.0f;
+                            if (t < dt) { const float u = t / dt; v += u + u - u * u - 1.0f; }                          /* the rising edge has just gone by */
+                            else if (t > 0.5f - dt) { const float u = (t - 0.5f) / dt; v -= u * u + u + u + 1.0f; }      /* the falling edge is next */
+                        } else {
+                            v = -1.0f;
+                            if (t < 0.5f + dt) { const float u = (t - 0.5f) / dt; v -= u + u - u * u - 1.0f; }
+                            else if (t > 1.0f - dt) { const float u = (t - 1.0f) / dt; v += u * u + u + u + 1.0f; }
+                        }
                         m += v;
                     }
                 }
@@ -273,6 +280,6 @@ static void drum_render(float *fxb, float *byp, int n)
             fxb[i] += x * send; byp[i] += x;
             d->tc++;
         }
-        if (d->e1 < 1e-4f && d->en < 1e-4f && d->em < 1e-4f && d->tc > 1500) d->on = 0;
+        if (d->e1 < 1e-3f && d->en < 1e-3f && d->em < 1e-3f && d->tc > 1500) d->on = 0;      /* a tail 60 dB down is gone */
     }
 }

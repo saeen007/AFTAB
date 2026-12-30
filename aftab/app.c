@@ -377,7 +377,9 @@ static void row_render(int r, float *out, float *tmp, int n)
             for (int i = 0; i < NVOICE; i++) vs[r][i].p.lfo_hz[j] = h;
         }
     if (!rowset[r].poly) {
-        voice_render(&vs[r][0], out, n);
+        const Voice *v0 = &vs[r][0];
+        if (!v0->stage && v0->env <= 0.0f && v0->ag < 1e-4f) { for (int i = 0; i < n; i++) out[i] = 0.0f; }      /* nothing sounding: no need to run the voice */
+        else voice_render(&vs[r][0], out, n);
     } else if (rowset[r].poly == 2) {
         for (int i = 0; i < n; i++) out[i] = 0.0f;
         for (int v = 0; v < NVOICE; v++) {
