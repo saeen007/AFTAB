@@ -72,10 +72,10 @@ typedef struct { uint32_t magic; uint8_t cur, cur1, kit, lvl[3], pad; uint8_t dp
 /* the older banks, by the size of a sound's settings: 78 (V1, V2), 86 (V3), 94 (V4) bytes, then name, tag, pad */
 static uint8_t eq3_p[3][4] = {{50, 50, 50, 50}, {50, 50, 50, 50}, {50, 50, 50, 50}};     /* the EQ of lane B, C and D (A has its own, in its sound) */
 static uint8_t duck_p[4];                               /* the kick's duck on lane A and lane C: amount and time of each (0 amount: off); the bass has its own in its sound */
-static struct { float dk; int up; uint32_t seen; } duck_s[2];
+static struct { float dk; int up; uint32_t seen; } duck_s[3];
 static void duck_run(int ln, float *x, float *y, int n)           /* the lane's level dips at every kick and comes back, as the bass's does */
 {
-    const int amt = duck_p[ln * 2], tm = duck_p[ln * 2 + 1];
+    const int pl = ln > 1 ? 1 : ln, amt = duck_p[pl * 2], tm = duck_p[pl * 2 + 1];      /* (ln 2: the drone, which takes lane C's settings with a state of its own) */
     if (!amt) { duck_s[ln].dk = 0.0f; duck_s[ln].up = 0; duck_s[ln].seen = kick_n; return; }
     if (duck_s[ln].seen != kick_n) { duck_s[ln].seen = kick_n; duck_s[ln].up = 1; }
     const float dep = (float)amt / 100.0f * 0.95f, dmul = fm_expf(-3.0f / ((0.06f + (float)tm / 100.0f * 0.40f) * SR)), dstep = 1.0f / (0.002f * SR);
@@ -86,7 +86,7 @@ static void duck_run(int ln, float *x, float *y, int n)           /* the lane's 
     }
     duck_s[ln].dk = dk; duck_s[ln].up = up;
 }
-static Eq3S eq3_s[5];                                   /* its filters: B, C (a drone's left), D's send, D's dry, a drone's right */
+static Eq3S eq3_s[6];                                   /* its filters: B, C (a drone's left), D's send, D's dry, a drone's right */
 static Set rowset[NROW];                                    /* the two synth rows' sounds */
 static int srow, arow;                                  /* the synth row the screens edit; the row the keys play (2: drums) */
 #define set (rowset[srow])
@@ -264,6 +264,7 @@ static void apply_row(int r)
 }
 static void apply(void) { apply_row(srow); }            /* the screens edit row srow */
 
+static volatile uint8_t c_both;                         /* DRONE + FM (SETTINGS 2): both engines of lane C sound at once; the drone's root follows lane C's steps */
 static volatile uint8_t lane_c_fm;                       /* lane C plays the second FM (1) or the drone (0) */
 #define IS_FM (arow == 1 && lane_c_fm)                   /* an FM lane: C, when it is set to FM */
 #define IS_BASS (arow == 3)                               /* the bass lane: B */
@@ -431,7 +432,7 @@ static void core2_job(uint32_t arg)
     for (int i = 0; i < n; i++) jb.dl[i] = jb.dr[i] = jb.sd[i] = jb.sr[i] = 0.0f;
     for (int k = 0; k < 2; k++) {                       /* the bass (lane B) and the FM engine of lane C run here: this core has the room */
         FmI *fe = &fmi[k];
-        if (k == 1 && !lane_c_fm) continue;
+        if (k == 1 && !lane_c_fm && !c_both) continue;
         const int mr = k ? 1 : 3;                       /* its sequencer row: a mute fades its whole sound, the playing hand's too */
         const float lv = (float)(k ? fe->lvl : fmst.lvl) / 100.0f * row_acc[mr], sd = (float)(k ? fe->p.dl : bp.dl) / 100.0f, sr = (float)(k ? fe->p.rv : bp.rv) / 100.0f;
         if (k) { fm_render(fe, c2s, n); duck_run(1, c2s, 0, n); } else bass_render(c2s, n);          /* lane B is the bass */
@@ -514,12 +515,12 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     for (uint32_t i = 0; i < n; i++) { const float g = jp.mg0[2] + (jp.mg1[2] - jp.mg0[2]) * (float)i / (float)n; tmp[i] *= g; byp[i] *= g; }
     {   const float dsd = (float)drm.ds / 100.0f, dsr = (float)drm.lvl[1] / 100.0f;             /* the drums' sends: to the delay, to the reverb */
         for (uint32_t i = 0; i < n; i++) { dryl[i] += byp[i]; dryr[i] += byp[i]; dbus[i] += tmp[i] * dsd; rbus[i] += tmp[i] * dsr; } }
-    if (!lane_c_fm && dn_active()) {                    /* the drone: its level and sends */
+    if ((!lane_c_fm || c_both) && dn_active()) {        /* the drone: its level and sends */
         const float lv = (float)dn_p[DN_LVL] / 100.0f, sd = (float)dn_p[DN_DL] / 100.0f, sr = (float)dn_p[DN_RV] / 100.0f;
         static float rowr[APP_BLOCK];
         dn_render(rowb, rowr, (int)n);
-        duck_run(1, rowb, rowr, (int)n);
-        fx_eq3(&eq3_s[1], eq3_p[1], rowb, (int)n); fx_eq3(&eq3_s[4], eq3_p[1], rowr, (int)n);
+        duck_run(2, rowb, rowr, (int)n);
+        fx_eq3(&eq3_s[5], eq3_p[1], rowb, (int)n); fx_eq3(&eq3_s[4], eq3_p[1], rowr, (int)n);
         for (uint32_t i = 0; i < n; i++) {
             const float l = rowb[i] * lv, r = rowr[i] * lv, m = 0.5f * (l + r);
             buf[i] += m; dryl[i] += l; dryr[i] += r; dbus[i] += m * sd; rbus[i] += m * sr;
@@ -784,6 +785,7 @@ static void cfg_load(void)
 {
     const int cn = plat_store_load(OBJ_CFG, &acfg, sizeof acfg);       /* (a config saved before lane C had an arpeggiator is shorter: its ca[] stays zero) */
     if (cn < (int)offsetof(Cfg, ca) || acfg.magic != CFG_MAGIC || acfg.ble_off > 1 || acfg.tune < -50 || acfg.tune > 50) { acfg.magic = CFG_MAGIC; acfg.ble_off = 0; acfg.tune = 0; acfg.pad[0] = acfg.pad[1] = 0; for (int i = 0; i < 10; i++) acfg.ca[i] = 0; acfg.us = 0; for (int i = 0; i < 12; i++) acfg.e3[i] = 0; for (int k = 0; k < NKIT - NKIT_B; k++) for (int d = 0; d < NDRUM; d++) for (int i = 0; i < 4; i++) acfg.kp[k][d][i] = 0; for (int i = 0; i < 40; i++) acfg.dr[i] = i < DN_N ? DN_DEF[i] : 0; acfg.dr[DN_X_LVL] = 80; acfg.dr[DN_X_MODE] = 1; }
+    c_both = acfg.pad[1] == 1 ? 1 : 0;
     hmap_default();                                    /* the live-FX keys: as saved (an effect plus one on each), or the factory places */
     if (cn >= (int)(offsetof(Cfg, hm) + NPFX)) { unsigned seen = 0; int ok = 1; for (int i = 0; i < NPFX; i++) { const int e = acfg.hm[i] == 255 ? NFX : (int)acfg.hm[i] - 1; if (e < 0 || e > NFX || (e < NFX && (seen >> e & 1u))) ok = 0; else if (e < NFX) seen |= 1u << e; } if (ok) for (int i = 0; i < NPFX; i++) hmap[i] = acfg.hm[i] == 255 ? (uint8_t)HNONE : (uint8_t)(acfg.hm[i] - 1); }
     for (int i = 0; i < 4; i++) duck_p[i] = 0;          /* the ducks of lanes A and C (a config from before them has none) */
@@ -924,10 +926,7 @@ static void lane_c_switch(int fm)                       /* lane C: the second FM
 {
     fm = fm ? 1 : 0;
     if (fm == lane_c_fm) return;
-    dn_on = 0; dn_g = 0.0f; dn_held = 0;
-    arp_reset(1);
-    fm_voices_off(&fmi[1]);
-    seq_release(1);
+    if (!c_both) { dn_on = 0; dn_g = 0.0f; dn_held = 0; arp_reset(1); fm_voices_off(&fmi[1]); seq_release(1); }
     lane_c_fm = (uint8_t)fm;
     acfg.dr[DN_X_ENG] = (uint8_t)fm;
     cfg_save();
@@ -3670,7 +3669,8 @@ static void draw_page(void)
             cv_text(10, 10, &FONT_XS, "THE SUN PLAYS AFTER 30 SECONDS UNTOUCHED", C_GRAY);
             cv_text(10, 26, &FONT_XS, "TURN IT OFF TO KEEP THE SCREEN AS IT IS", C_GRAY);
             cv_blit(0, 26); cells_begin();
-            switch_cell(0, "SCREENSAVER", !acfg.pad[0], acfg.pad[0] ? "OFF" : "ON");
+            switch_cell(0, "SUN", !acfg.pad[0], acfg.pad[0] ? "OFF" : "ON");
+            switch_cell(1, "DRONE+FM", c_both, c_both ? "ON" : "OFF");
             cells_end();
             break;
         }
@@ -4131,6 +4131,14 @@ static void turn(int k, int d)
         }
         if (GG == 5) {                                 /* settings 2: the sun that plays when nothing has been touched for 30 seconds */
             if (k == 0) { const uint8_t off = d > 0 ? 0 : 1; if (acfg.pad[0] != off) { acfg.pad[0] = off; cfg_dirty = 1; idle_t = plat_ms(); } }
+            else if (k == 1) {                          /* DRONE+FM: both sound at once; off lets the one not on screen go */
+                const uint8_t on = d > 0 ? 1 : 0;
+                if (on != c_both) {
+                    c_both = on; acfg.pad[1] = on; cfg_dirty = 1;
+                    if (!on) { if (lane_c_fm) { dn_on = 0; dn_g = 0.0f; dn_held = 0; } else { arp_reset(1); fm_voices_off(&fmi[1]); seq_release(1); } }
+                    say(on ? "DRONE + FM" : "ONE ENGINE");
+                }
+            }
             break;
         }
         if (GG == 4) {                                 /* live FX: the key, its effect, the factory places back (four turns right) */

@@ -1,0 +1,31 @@
+wait 4500
+tap GLO
+wait 300
+spin SELECT 1
+wait 100
+spin SELECT 1
+wait 100
+spin SELECT 1
+wait 300
+shot g.png
+shot g.png
+spin K2 -1
+wait 300
+tap HOME
+wait 300
+spin SELECT 1
+wait 100
+spin SELECT 1
+wait 200
+tap SEQ
+wait 300
+tap SEQ
+wait 300
+spin K2 1
+wait 200
+spin K2 7
+wait 300
+tap PLAY
+wav both0.wav
+wait 4000
+wavstop

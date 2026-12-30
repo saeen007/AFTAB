@@ -135,7 +135,7 @@ static uint8_t nr_half;                                /* the half-way point of 
 static void seq_repeat(void)                           /* note repeat: the last notes and drums again, half way through the step */
 {
     for (int r = 0; r < 4; r++) {
-        if (r == 2 || sq_mute[r] || (r == 1 && !lane_c_fm)) continue;
+        if (r == 2 || sq_mute[r] || (r == 1 && !lane_c_fm && !c_both)) continue;
         for (int j = 0; j < SQ_POLY; j++) {
             const int nt = nr_n[r][j];
             if (!nt) continue;
@@ -168,14 +168,14 @@ static void seq_fire(void)                             /* a new step begins */
     if (sq_pos % 16u == 0u) for (int r = 0; r < 4; r++) if (pm_pend[r]) perf_flip(r);      /* a bar begins: the mutes waiting for it */
     for (int r = 0; r < 4; r++) {
         if (r == 2) continue;                           /* the drums are below */
-        if (r == 1 && !lane_c_fm) {                     /* the drone: a step with a note sets the root (the lowest note of a chord); a rest leaves it where it was */
+        if (r == 1 && (!lane_c_fm || c_both)) {         /* the drone: a step with a note sets the root (the lowest note of a chord); a rest leaves it where it was */
             const SqM *a = sqm(1);
             const int s = (int)((sq_pos - sq_base) % a->len);
             int lo = 0;
             sq_stp[1] = s;
             for (int j = 0; j < SQ_POLY; j++) { const int nt = a->n[s][j]; if (nt && (!lo || nt < lo)) lo = nt; }
             if (lo) { const int rt = lo - 12; dn_p[DN_ROOT] = (uint8_t)(rt < 24 ? 24 : rt > 96 ? 96 : rt); }
-            continue;
+            if (!lane_c_fm && !c_both) continue;        /* (with DRONE+FM the FM plays the same steps, below) */
         }
         const SqM *a = sqm(r);
         int s = (int)((sq_pos - sq_base) % a->len), cnt = sq_cnt(r, s);
@@ -212,8 +212,8 @@ static float ck_ph, ck_env, ck_w;                      /* the click: a short dec
 static volatile uint8_t sq_metro;                      /* the metronome: a click on every beat while the sequencer runs (the first of a bar higher) */
 static void metro_click(void) { if (sq_metro && (sq_pos & 3) == 0) { ck_off = 0; ck_w = 6.2831853f * ((sq_pos & 15) == 0 ? 1700.0f : 1100.0f) / SR; } }
 static void seq_start(void) { sq_pos = 0; sq_base = 0; sq_next = -1; ar_i = 0; ar_c = 0; if (ar_mode && ar_n) sq_goto(ar_e[0].sec); sq_acc = 0.0f; sq_tick = 0; sq_run = 1; seq_fire(); metro_click();
-    if (!lane_c_fm && !sq_empty(1, sqd.cur[1])) { if (!dn_on) { dn_on = 1; dn_snap = 1; } } }        /* a drone with notes starts with the sequence */
-static void seq_stop(void) { if (!lane_c_fm) dn_on = 0; sq_run = 0; sq_next = -1; sq_rec = 0; seq_release(0); seq_release(1); seq_release(3); }
+    if ((!lane_c_fm || c_both) && !sq_empty(1, sqd.cur[1])) { if (!dn_on) { dn_on = 1; dn_snap = 1; } } }        /* a drone with notes starts with the sequence */
+static void seq_stop(void) { if (!lane_c_fm || c_both) dn_on = 0; sq_run = 0; sq_next = -1; sq_rec = 0; seq_release(0); seq_release(1); seq_release(3); }
 /* the count-in: REC clicks four beats, then recording starts (the sequencer too, if it was stopped) */
 static volatile int ci_on, ci_idx;                     /* counting; the beat it is on (1..4) */
 static float ci_acc;                                   /* samples to the next beat */
