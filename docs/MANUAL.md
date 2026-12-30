@@ -83,7 +83,7 @@ Four operators with algorithms, feedback, vibrato, delay and reverb sends. Lane 
 **FM filter.** One filter shared by the whole FM lane sits after the operators. Press EDIT until the page says FILTER (the sixth: GLOBAL, the four operators, then FILTER), or turn SELECT. TYPE: OFF, LOWPASS, HIGHPASS or BANDPASS. CUTOFF, RESO and DRIVE (a soft saturation ahead of the filter). The curve on the screen shows the response. It is off by default, so no sound changes until you switch it on. It belongs to the lane, not to the sound: SAVE keeps it, but changing the FM sound does not change it, and a song does not store it yet.
 
 ## Drone (lane C)
-Keys set the root and the drone keeps sounding until you press PLAY/STOP or turn the DRONE switch off. Five pages (EDIT, then SELECT):
+Keys set the root and the drone keeps sounding until you press PLAY/STOP or turn the DRONE switch off. The pad of the note that is sounding stays lit; press that same pad again to stop the drone. Five pages (EDIT, then SELECT):
 - **SOUND:** WAVE (20 recipes; BELL+ and BOWL+ are inharmonic: their partials are not whole multiples of the root, like a real bell or singing bowl), TILT, ODD/EVEN, PARTIALS (more partials also open the top end).
 - **STRINGS:** INTERVAL (14), STRING 3, SPREAD, DRIFT (slow pitch and level wander).
 - **FILTER:** TONE, RESO, VOWEL (off, A, E, I, O, U), FLT LFO.

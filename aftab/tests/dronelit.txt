@@ -1,0 +1,38 @@
+wait 4500
+tap HOME
+wait 300
+tap HOME
+wait 300
+spin SELECT 1
+wait 100
+spin SELECT 1
+wait 100
+spin ALGO -1
+wait 300
+key 4 down
+wait 100
+key 4 up
+wait 600
+leds
+wait 900
+wav l1.wav
+wait 800
+wavstop
+key 4 down
+wait 100
+key 4 up
+wait 600
+leds
+wait 600
+wav l2.wav
+wait 800
+wavstop
+key 6 down
+wait 100
+key 6 up
+wait 600
+leds
+wait 600
+wav l3.wav
+wait 800
+wavstop

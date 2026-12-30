@@ -270,6 +270,7 @@ static volatile uint8_t lane_c_fm;                       /* lane C plays the sec
 #define AR_R (arow == 1 && lane_c_fm ? 1 : 0)                /* the arpeggiator on screen: lane C's when that lane is the one being edited (and is an FM), else the synth's */
 #define IS_DR (arow == 1 && !lane_c_fm)                   /* the drone lane */
 #define KDR(k) ((k) == 1 && !lane_c_fm)
+static uint32_t drone_led(void);
 static int hdrum;                                       /* the sound the home screen shows and edits: the last key pressed */
 static int fm_sounding_ui(void);
 static int bass_sounding(void);
@@ -4288,6 +4289,11 @@ static void input(void)
             prow[k] = (uint8_t)kr;
             if (kr == 1) redraw = 1;
             notes[0] = base;
+            if (KDR(kr) && dn_on && dn_p[DN_ROOT] == (uint8_t)(base - 12 < 24 ? 24 : base - 12 > 96 ? 96 : base - 12)
+                && !(page == PG_SEQ && grp != 0 && step_rec) && !(sq_run && sq_rec) && !ci_on) {      /* the note that is sounding, pressed again: the drone stops */
+                dn_on = 0; nplay[k] = 0; redraw = 1;
+                continue;
+            }
             if (!KDR(kr) && CHD && (kr == 3 ? 0 : kr == 1 ? fm_poly == 1 : set.poly)) n = chord_notes(base, notes);
             if (page == PG_SEQ && grp != 0 && step_rec && !(sq_run && sq_rec) && !ci_on) {   /* the piano writes the step being edited: keys held together make a chord */
                 if (sq_fresh) { sq_clear_step(kr, sq_curs); sq_fresh = 0; }
@@ -4529,7 +4535,7 @@ static void input(void)
         plat_lights_mid(oct_led, head & ~on);           /* the step playing, a little brighter than the beat marks */
     } else {
         plat_lights_mid(oct_led, 0);
-        plat_leds(btn | (step_rec ? 1u << B_SEQ : 0u), page == PG_KEY ? (keys | scale_mask()) : btn_held_home ? (keys | perf_led()) : keys);   /* SEL lights the key's notes on the pad */
+        plat_leds(btn | (step_rec ? 1u << B_SEQ : 0u), page == PG_KEY ? (keys | scale_mask()) : btn_held_home ? (keys | perf_led()) : (keys | drone_led()));   /* SEL lights the key's notes on the pad */
     }
 }
 
@@ -4542,6 +4548,12 @@ void app_ui_init(void)
     if (!started) { started = 1; intro_on = 1; intro_t0 = plat_ms(); jg_go = 1; }   /* only the first time: not on every screen restore */
 }
 
+static uint32_t drone_led(void)                          /* the pad of the note the drone is sounding, lit (on the drone lane) */
+{
+    if (!IS_DR || !dn_on) return 0;
+    const int k = (int)dn_p[DN_ROOT] + 12 - 53 - 12 * set.octave;
+    return k >= 0 && k < NKEYS ? 1u << k : 0u;
+}
 static void frame_inner(void)
 {
     static int moving;

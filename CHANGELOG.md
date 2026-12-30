@@ -4,6 +4,7 @@ Versions follow `MAJOR.MINOR.PATCH`. Each release is a git tag and a GitHub Rele
 Work in progress is listed under **Unreleased** until a version is cut.
 
 ## Unreleased
+- Drone: the pad of the note that is sounding is lit, and pressing that same pad again stops the drone.
 - The drone can be recorded: lane C set to DRONE now has steps (SEQ page, or REC and the keys) whose notes set the drone's root, and its HOME knobs record automation. It starts with the sequence if the section has notes and stops with it. Lane C's steps are shared with FM.
 - A ninth drum kit, TECHNO. The hats and crash are cleaner (the metal oscillators no longer alias), the closed hats are a little longer and louder, the claps are about 3 dB louder, and the 909, 707 and 606 snares are about 2 dB louder.
 - Destructive actions (delete a song, NEW SONG, CLR SECT, CLR AUTO, delete an arrangement entry, RESTORE factory sounds, LIVE FX key reset) now show a YES / NO box: OCT+ is YES, OCT- (or HOME) is NO. It replaces the "turn again" / "press again" confirmations.
