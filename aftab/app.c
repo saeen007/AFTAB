@@ -1932,7 +1932,7 @@ static void sec_key(int c)                             /* a section asked for wh
     if (sq_next == c || c == SQCUR(0)) { sq_next = -1; message = "CANCELLED"; }
     else { sq_next = (int8_t)c; message = SQ_SEC[c]; }
 }
-static const uint8_t HWK[5] = {0, 2, 4, 6, 18};          /* the first four white keys: F G A B (lanes A to D); lane E, the drone, is a white key further up (B) */
+static const uint8_t HWK[5] = {0, 2, 4, 6, 18};          /* the first four white keys: F G A B (lanes A to D); the last lane (E, the drums) is a white key further up (B) */
 
 /* the name of the chord that chord_notes gives for the pitch class pc: the quality only ("m7", "maj7", "7", "m7b5" ...) */
 static void chord_quality(int pc, char *q)
@@ -2234,7 +2234,7 @@ static int page_ntype(void) { return page == PG_FM ? 8 : page == PG_ARP ? ARP_N 
 /* the send the REV and DLY pages edit: the lane being edited's own (the synth, the FM, the drums) */
 static uint8_t *rev_send(void) { return IS_DR ? &dn_p[DN_RV] : arow == 2 ? &drm.lvl[1] : IS_FM ? &fmp.rv : IS_BASS ? &bp.rv : &rowset[srow].rv[4]; }
 static uint8_t *dly_send(void) { return IS_DR ? &dn_p[DN_DL] : arow == 2 ? &drm.ds : IS_FM ? &fmp.dl : IS_BASS ? &bp.dl : &rowset[srow].dl[4]; }
-static const char *send_name(void) { return arow == 4 ? "SEND E" : arow == 1 ? "SEND C" : arow == 2 ? "SEND D" : IS_BASS ? "SEND B" : "SEND A"; }
+static const char *send_name(void) { return arow == 4 ? "SEND D" : arow == 1 ? "SEND C" : arow == 2 ? "SEND E" : IS_BASS ? "SEND B" : "SEND A"; }
 static uint8_t *page_type(void)
 {
     return page == PG_FM ? &fmp.algo : page == PG_ARP ? &arp_set(AR_R)[0] : page == PG_REV ? &rowset[0].rv[0] : page == PG_DLY ? &rowset[0].dl[0] : page == PG_CHO ? &rowset[srow].ch[0] : page == PG_DIS ? &rowset[srow].ds[0]
@@ -2247,7 +2247,7 @@ static void fx_strip(const char *title, const char *type)
     cv_text(10, 2, &FONT_B, title, C_WHITE);
     cv_text(page == PG_REV ? 98 : page == PG_DLY ? 78 : page == PG_CHO ? 100 : page == PG_DIS ? 108 : page == PG_FILT ? 76 : 46, 2, &FONT_B, type, C_HI);
     if (page == PG_CHO || page == PG_DIS) cv_text(176, 2, &FONT_B, srow ? "B" : "A", C_WHITE);
-    if (page == PG_EQ || page == PG_DUCK) cv_text(176, 2, &FONT_B, arow == 0 ? "A" : arow == 3 ? "B" : arow == 1 ? "C" : arow == 4 ? "E" : "D", C_WHITE);
+    if (page == PG_EQ || page == PG_DUCK) cv_text(176, 2, &FONT_B, arow == 0 ? "A" : arow == 3 ? "B" : arow == 1 ? "C" : arow == 4 ? "D" : "E", C_WHITE);
     if (page == PG_ARP) cv_text(176, 2, &FONT_B, AR_R ? "C" : "A", C_WHITE);   /* each engine's own */
     else if (page == PG_REV || page == PG_DLY) cv_text(150, 6, &FONT_XS, "SHARED", C_GRAY);   /* one room and one echo; each engine sends */
     if (page == PG_REV || page == PG_DLY || page == PG_CHO || page == PG_DIS || page == PG_EQ) {   /* FX: a dot each effect, and "1/2" for the page within it */
@@ -2737,8 +2737,8 @@ static void gfx_fm(void)
 
 /* ---- rows: A, B, the drums and the FM engine ---- */
 static void set_arow(int a);
-static const int8_t ROW_ORD[5] = {0, 3, 1, 2, 4}, SEQ_ORD[3] = {0, 3, 2};             /* the order on screen: A (the synth), B (FM), C (drums); inside the drums stay row 2, FM row 3, and row 1 is no longer used */
-static char row_letter(int r) { return r == 4 ? 'E' : r == 2 ? 'D' : r == 1 ? 'C' : r == 3 ? 'B' : 'A'; }
+static const int8_t ROW_ORD[5] = {0, 3, 1, 4, 2}, SEQ_ORD[3] = {0, 3, 2};             /* the order on screen: A (the synth), B (FM), C (drums); inside the drums stay row 2, FM row 3, and row 1 is no longer used */
+static char row_letter(int r) { return r == 4 ? 'D' : r == 2 ? 'E' : r == 1 ? 'C' : r == 3 ? 'B' : 'A'; }
 static void note_name(int n, char *t);
 static void step_row(int d, int wrap)
 {
@@ -3900,7 +3900,7 @@ static void draw_page(void)
         gfx_rows();
         cells_begin();
         num(drm.lvl[0], t[0]); num(arow == 4 ? dn_p[DN_LVL] : drm.lvl[2], t[2]); num(fmst.lvl, t[3]); num(fmi[1].lvl, t[1]);
-        cell(0, "LEVEL A", drm.lvl[0], t[0]); cell(1, "LEVEL B", fmst.lvl, t[3]); cell(2, "LEVEL C", fmi[1].lvl, t[1]); cell(3, arow == 4 ? "LEVEL E" : "LEVEL D", arow == 4 ? dn_p[DN_LVL] : drm.lvl[2], t[2]);
+        cell(0, "LEVEL A", drm.lvl[0], t[0]); cell(1, "LEVEL B", fmst.lvl, t[3]); cell(2, "LEVEL C", fmi[1].lvl, t[1]); cell(3, arow == 4 ? "LEVEL D" : "LEVEL E", arow == 4 ? dn_p[DN_LVL] : drm.lvl[2], t[2]);
         cells_end();
         break;
     }
@@ -4656,8 +4656,8 @@ static void frame_inner(void)
                 info[2] = (char)('0' + (ACUR + 1) / 100); info[3] = (char)('0' + (ACUR + 1) / 10 % 10); info[4] = (char)('0' + (ACUR + 1) % 10);
                 info[5] = ' '; info[6] = 0;
                 cat(info, TAGS[APRE(ACUR).tag]);
-                if (arow == 2) { info[0] = 'D'; info[1] = ' '; info[2] = 0; cat(info, "DRUMS "); cat(info, DRUMN[hdrum]); }
-                if (IS_DR) { char nn[8]; info[0] = 'E'; info[1] = ' '; info[2] = 0; cat(info, "DRONE "); note_name(dn_p[DN_ROOT], nn); cat(info, nn); cat(info, dn_on ? " ON" : " OFF"); }
+                if (arow == 2) { info[0] = 'E'; info[1] = ' '; info[2] = 0; cat(info, "DRUMS "); cat(info, DRUMN[hdrum]); }
+                if (IS_DR) { char nn[8]; info[0] = 'D'; info[1] = ' '; info[2] = 0; cat(info, "DRONE "); note_name(dn_p[DN_ROOT], nn); cat(info, nn); cat(info, dn_on ? " ON" : " OFF"); }
                 if (IS_BASS) {
                     info[0] = 'B'; info[1] = ' '; info[2] = (char)('0' + (bp_slot + 1) / 10); info[3] = (char)('0' + (bp_slot + 1) % 10); info[4] = ' '; info[5] = 0;
                     cat(info, "BASS "); cat(info, BS_MODN[BSMOD]);
