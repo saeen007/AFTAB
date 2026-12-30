@@ -12,8 +12,9 @@ AFTAB is custom firmware for the M-VAVE FM-1. Try it first in the [browser emula
 |---|---|
 | A | Synth |
 | B | Bass |
-| C | FM or Drone (turn the ALGO encoder on the ROWS page; the FM and DRONE switch on lane C shows which is active) |
+| C | FM |
 | D | Drums |
+| E | Drone (its own lane: its own steps, level, mute, EQ, duck and recorded knob moves) |
 
 The unit starts on the ROWS page (the lanes page). HOME brings you back to it from any other page. SELECT moves between lanes, and the four knobs are the LEVEL of lanes A to D.
 
@@ -34,7 +35,7 @@ The ROWS page is also the performance view. The title bar shows LANES, the tempo
 While HOME is held the four knobs are the selected lane's own HOME knobs (SELECT chooses the lane); letting go returns them to LEVEL. The HOME knobs by lane: A synth FREQ, DECAY, DLY SEND, REV SEND; B bass CUTOFF, RESO, DRIVE, SUB; C FM CUTOFF, BRIGHT, DLY SEND, REV SEND (BRIGHT is the modulators' level, 50% as the sound was made; turning CUTOFF switches an OFF filter to LP); C drone TILT, ODD/EVEN, SPREAD, TONE; D drums TONE, DECAY, LEVEL, FX. Hold HOME and press a key:
 | Key | What it does |
 |---|---|
-| F, G, A, B | Mute or unmute lane A, B, C or D. While playing, the change lands on the next bar. On a drone lane it starts or stops the drone. The lit pads show the lanes that are playing. |
+| F, G, A, B | Mute or unmute lane A, B, C or D (lane E, the drone, is the B key two octaves up). While playing, the change lands on the next bar. On a drone lane it starts or stops the drone. The lit pads show the lanes that are playing. |
 | F# | Low-pass sweep: the whole mix goes dull while you hold the key, and opens again when you let go. |
 | G# | High-pass sweep: the bass thins out, then comes back. |
 | A# | Reverb throw: the whole mix goes into the reverb, even from lanes with no reverb send. |
@@ -82,15 +83,14 @@ Four operators with algorithms, feedback, vibrato, delay and reverb sends. Lane 
 
 **FM filter.** One filter shared by the whole FM lane sits after the operators. Press EDIT until the page says FILTER (the sixth: GLOBAL, the four operators, then FILTER), or turn SELECT. TYPE: OFF, LOWPASS, HIGHPASS or BANDPASS. CUTOFF, RESO and DRIVE (a soft saturation ahead of the filter). The curve on the screen shows the response. It is off by default, so no sound changes until you switch it on. It belongs to the lane, not to the sound: SAVE keeps it, but changing the FM sound does not change it, and a song does not store it yet.
 
-## Drone (lane C)
+## Drone (lane E)
 Keys set the root and the drone keeps sounding until you press PLAY/STOP or turn the DRONE switch off. The pad of the note that is sounding stays lit; press that same pad again to stop the drone. Five pages (EDIT, then SELECT):
 - **SOUND:** WAVE (20 recipes; BELL+ and BOWL+ are inharmonic: their partials are not whole multiples of the root, like a real bell or singing bowl), TILT, ODD/EVEN, PARTIALS (more partials also open the top end).
 - **STRINGS:** INTERVAL (14), STRING 3, SPREAD, DRIFT (slow pitch and level wander).
 - **FILTER:** TONE, RESO, VOWEL (off, A, E, I, O, U), FLT LFO.
 - **SPACE:** WIDTH, GLIDE, FADE, DRONE on/off.
 - **MORPH:** WAVE B and BLEND: the sound crossfades from WAVE (0%) to WAVE B (100%), so turning BLEND slowly morphs one wave into the other while it sounds. With an inharmonic wave in the mix only the lowest eight partials of the other wave are kept.
-**Recording the drone.** The drone is sequenced like the other lanes. Select lane C (set to DRONE) and use the SEQ page, or press REC and play keys: each note on a step sets the drone's root there (a chord sets the lowest note), and a rest leaves the root where it was. GLIDE on the SPACE page makes the changes slide. The drone starts with the sequence if its section has notes, and stops when the sequence stops. A step's gate and accent do nothing here. Turn the HOME knobs (TILT, ODD/EVEN, SPREAD, TONE) with REC on and the sequence running to record those moves (automation) per section, as on the other lanes.
-Lane C's steps and automation are shared by FM and DRONE: switching the lane between them plays the same notes with the other sound.
+**Recording the drone.** The drone is lane E and has its own steps, so it can play its own line while lane C plays FM. Select lane E on the lanes page (SELECT) and use the SEQ page, or press REC and play keys: each note on a step sets the drone's root there, and a rest leaves the root where it was. GLIDE on the SPACE page makes the changes slide. The drone starts with the sequence if its section has notes, and stops when the sequence stops. A step holds one note (the lowest if you enter a chord), and gate and accent do nothing here. Turn the HOME knobs (TILT, ODD/EVEN, SPREAD, TONE) with REC on and the sequence running to record those moves (automation) per section, as on the other lanes. LEVEL E is the fourth knob on the lanes page while lane E is selected; the drone has its own EQ and DUCK (EDIT's last page).
 
 ## Drums (lane D)
 KICK, SNR, CLP, CH, OH, LT, MT, HT, RIM, COW, CRSH. Knobs: TONE, DECAY, LEVEL, FX on the HOME page (the drum's own page lists DECAY first). The HOME page follows the drum you last played.

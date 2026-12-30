@@ -11,14 +11,38 @@ typedef struct {
     uint8_t f[SQ_STEPS];                               /* bit 0 accent, bit 1 tie (held until the next note), bits 2..7 the gate in quarter steps */
 } SqM;
 typedef struct { uint8_t len, pad[3]; uint32_t d[NDRUM][SQ_DW], da[NDRUM][SQ_DW]; } SqD;   /* drums: a bit a step, per sound; the second set marks accents */
-typedef struct { uint8_t cur[4], swing, pad[3]; SqD p[SQ_NPAT]; } SqDC;   /* the drums, and which section each lane plays (always the same one) */
+typedef struct { uint8_t cur[5], swing, pad[2]; SqD p[SQ_NPAT]; } SqDC;   /* the drums, and which section each lane plays (always the same one) */
 static const char *const SQ_SEC[SQ_NPAT] = {"INTRO", "MAIN 1", "MAIN 2", "BUILD", "CHORUS", "BREAK"};
 static SqM sqs[3][SQ_NPAT] PLAT_POOL;                  /* lanes A, B and C (the FM) */
 static SqDC sqd PLAT_POOL;
+/* lane E, the drone: its steps are kept small, one note a step (the root), 129 bytes a section. The sequencer plays them from here (sqe);
+ * the editing screens work on one section at a time, through a full-size copy (sqw) that is written back into sqe once a frame. */
+typedef struct { uint8_t len; uint8_t n[SQ_STEPS]; } SqE;
+static SqE sqe[SQ_NPAT] PLAT_POOL;
+static SqM sqw PLAT_POOL;
+static int8_t sqw_p = -1;                              /* the section sqw holds (-1: none) */
+static void sqw_flush(void)
+{
+    if (sqw_p < 0) return;
+    SqE *e = &sqe[sqw_p];
+    for (int s = 0; s < SQ_STEPS; s++) { int lo = 0; for (int j = 0; j < SQ_POLY; j++) { const int nt = sqw.n[s][j]; if (nt && (!lo || nt < lo)) lo = nt; } e->n[s] = (uint8_t)lo; }
+    e->len = sqw.len;
+}
+static SqM *sqw_view(int p)
+{
+    if (sqw_p != p) {
+        sqw_flush();
+        const SqE *e = &sqe[p];
+        sqw.len = e->len;
+        for (int s = 0; s < SQ_STEPS; s++) { sqw.f[s] = 0; for (int j = 0; j < SQ_POLY; j++) sqw.n[s][j] = 0; sqw.n[s][0] = e->n[s]; }
+        sqw_p = (int8_t)p;
+    }
+    return &sqw;
+}
 #define SQSW (sqd.swing)
 #define SQCUR(r) (sqd.cur[r])
 static int sq_mi(int r) { return r == 3 ? 2 : r; }
-static SqM *sqm_at(int r, int p) { return &sqs[sq_mi(r)][p]; }
+static SqM *sqm_at(int r, int p) { return r == 4 ? sqw_view(p) : &sqs[sq_mi(r)][p]; }
 static SqM *sqm(int r) { return sqm_at(r, sqd.cur[r]); }   /* the section a lane plays now */
 static SqD *sqdp(void) { return &sqd.p[sqd.cur[2]]; }
 static uint8_t *sq_lenp(int r) { return r == 2 ? &sqdp()->len : &sqm(r)->len; }
@@ -33,7 +57,7 @@ static void sq_dput(int l, int s, int on, int ac)
     if (on && ac) *a |= b; else *a &= ~b;
 }
 static void sq_dclear(SqD *q) { for (int i = 0; i < NDRUM; i++) for (int w = 0; w < SQ_DW; w++) q->d[i][w] = q->da[i][w] = 0; }
-static void sq_goto(int p) { if (p < 0) p = 0; if (p >= SQ_NPAT) p = SQ_NPAT - 1; for (int r = 0; r < 4; r++) sqd.cur[r] = (uint8_t)p; }   /* every lane to a section */
+static void sq_goto(int p) { if (p < 0) p = 0; if (p >= SQ_NPAT) p = SQ_NPAT - 1; for (int r = 0; r < 5; r++) sqd.cur[r] = (uint8_t)p; }   /* every lane to a section */
 
 static volatile int sq_run, sq_rec;                    /* playing; record armed */
 static volatile uint32_t sq_pos;                       /* steps since the start */
@@ -47,30 +71,32 @@ static volatile uint8_t ar_c;                          /* the passes of it done 
 static int8_t sq_clip = -1;                            /* the section COPY took (its place is kept, not its notes: PASTE copies it then) */
 static volatile int8_t sq_next = -1;                   /* a section waiting for the end of this one (-1: none) */
 static volatile float sq_acc;                          /* samples into the step */
-static volatile int sq_stp[4];                         /* each lane's step now */
+static volatile int sq_stp[5];                         /* each lane's step now */
 static uint32_t sq_tick;                               /* external clock ticks since the start */
-static uint8_t sq_mute[4];
-static volatile uint8_t pm_pend[4];                    /* a mute change waiting for the next bar (the perform screen), by sequencer row */
+static uint8_t sq_mute[5];
+static volatile uint8_t pm_pend[5];                    /* a mute change waiting for the next bar (the perform screen), by sequencer row */
 static void perf_flip(int r)                           /* a lane's mute; the drone's on and off */
 {
     pm_pend[r] = 0;
-    if (r == 1 && !lane_c_fm) { if (dn_on) dn_on = 0; else { dn_on = 1; dn_snap = 1; } }
+    if (r == 4) { if (dn_on) dn_on = 0; else { dn_on = 1; dn_snap = 1; } }
     else sq_mute[r] ^= 1u;
 }
-static float row_acc[4] = {1.0f, 1.0f, 1.0f, 1.0f};             /* an accented step is louder */
+static float row_acc[5] = {1.0f, 1.0f, 1.0f, 1.0f, 1.0f};             /* an accented step is louder */
 
 static void sq_def_pat(SqM *m) { m->len = 16; for (int s = 0; s < SQ_STEPS; s++) { m->f[s] = 0; for (int j = 0; j < SQ_POLY; j++) m->n[s][j] = 0; } }
 /* the sections are not kept on their own: a song holds them, and the unit starts with them all empty */
 static void seq_clean(void)
 {
     for (int m = 0; m < 3; m++) for (int p = 0; p < SQ_NPAT; p++) sq_def_pat(&sqs[m][p]);
+    sqw_p = -1; for (int p = 0; p < SQ_NPAT; p++) { sqe[p].len = 16; for (int s = 0; s < SQ_STEPS; s++) sqe[p].n[s] = 0; }
     sq_clip = -1; sqd.swing = 0; ar_n = 0; ar_mode = 0; ar_i = 0; ar_c = 0; sq_next = -1;
-    for (int r = 0; r < 4; r++) sqd.cur[r] = 0;
+    for (int r = 0; r < 5; r++) sqd.cur[r] = 0;
     for (int p = 0; p < SQ_NPAT; p++) { sqd.p[p].len = 16; sq_dclear(&sqd.p[p]); }
 }
 static int sq_empty(int r, int p)                      /* does a lane's section hold nothing? */
 {
     if (r == 2) { const SqD *d = &sqd.p[p]; for (int i = 0; i < NDRUM; i++) for (int w = 0; w < SQ_DW; w++) if (d->d[i][w]) return 0; return 1; }
+    if (r == 4) { for (int s = 0; s < SQ_STEPS; s++) if (sqe[p].n[s]) return 0; return 1; }
     const SqM *m = sqm_at(r, p);
     for (int s = 0; s < SQ_STEPS; s++) if (m->n[s][0] || m->n[s][1] || m->n[s][2] || m->n[s][3]) return 0;
     return 1;
@@ -78,10 +104,10 @@ static int sq_empty(int r, int p)                      /* does a lane's section 
 static int sq_seclen(void)                             /* steps in the section now: its longest lane */
 {
     int m = 1;
-    for (int r = 0; r < 4; r++) { const int l = r == 2 ? sqd.p[sqd.cur[2]].len : sqm(r)->len; if (l > m) m = l; }
+    for (int r = 0; r < 5; r++) { const int l = r == 2 ? sqd.p[sqd.cur[2]].len : r == 4 ? sqe[sqd.cur[4]].len : sqm(r)->len; if (l > m) m = l; }
     return m;
 }
-static int sq_sec_empty(int p) { for (int r = 0; r < 4; r++) if (!sq_empty(r, p)) return 0; return 1; }
+static int sq_sec_empty(int p) { for (int r = 0; r < 5; r++) if (!sq_empty(r, p)) return 0; return 1; }
 
 static int sq_cnt(int r, int s) { int c = 0; for (int j = 0; j < SQ_POLY; j++) if (sqm(r)->n[s][j]) c++; return c; }
 static int sq_top(int r, int s) { int t = 0; for (int j = 0; j < SQ_POLY; j++) if (sqm(r)->n[s][j] > t) t = sqm(r)->n[s][j]; return t; }
@@ -135,7 +161,7 @@ static uint8_t nr_half;                                /* the half-way point of 
 static void seq_repeat(void)                           /* note repeat: the last notes and drums again, half way through the step */
 {
     for (int r = 0; r < 4; r++) {
-        if (r == 2 || sq_mute[r] || (r == 1 && !lane_c_fm)) continue;
+        if (r == 2 || sq_mute[r]) continue;
         for (int j = 0; j < SQ_POLY; j++) {
             const int nt = nr_n[r][j];
             if (!nt) continue;
@@ -165,18 +191,9 @@ static void seq_fire(void)                             /* a new step begins */
             }
         }
     }
-    if (sq_pos % 16u == 0u) for (int r = 0; r < 4; r++) if (pm_pend[r]) perf_flip(r);      /* a bar begins: the mutes waiting for it */
+    if (sq_pos % 16u == 0u) for (int r = 0; r < 5; r++) if (pm_pend[r]) perf_flip(r);      /* a bar begins: the mutes waiting for it */
     for (int r = 0; r < 4; r++) {
         if (r == 2) continue;                           /* the drums are below */
-        if (r == 1 && !lane_c_fm) {                     /* the drone: a step with a note sets the root (the lowest note of a chord); a rest leaves it where it was */
-            const SqM *a = sqm(1);
-            const int s = (int)((sq_pos - sq_base) % a->len);
-            int lo = 0;
-            sq_stp[1] = s;
-            for (int j = 0; j < SQ_POLY; j++) { const int nt = a->n[s][j]; if (nt && (!lo || nt < lo)) lo = nt; }
-            if (lo) { const int rt = lo - 12; dn_p[DN_ROOT] = (uint8_t)(rt < 24 ? 24 : rt > 96 ? 96 : rt); }
-            continue;
-        }
         const SqM *a = sqm(r);
         int s = (int)((sq_pos - sq_base) % a->len), cnt = sq_cnt(r, s);
         sq_stp[r] = s;
@@ -193,6 +210,12 @@ static void seq_fire(void)                             /* a new step begins */
             for (int j = 0; j < SQ_HELD; j++)
                 if (sq_hn[r][j] && sq_hr[r][j] > 1000.0f) { seq_off(r, sq_hn[r][j]); sq_hn[r][j] = 0; }
         }                                               /* a rest lets the notes already held finish */
+    }
+    {                                                   /* the drone (lane E): a step with a note sets the root; a rest leaves it where it was */
+        const SqE *e = &sqe[sqd.cur[4]];
+        const int s = (int)((sq_pos - sq_base) % (uint32_t)(e->len ? e->len : 1));
+        sq_stp[4] = s;
+        if (e->n[s]) { const int rt = (int)e->n[s] - 12; dn_p[DN_ROOT] = (uint8_t)(rt < 24 ? 24 : rt > 96 ? 96 : rt); }
     }
     {
         const SqD *dd = sqdp();
@@ -212,8 +235,8 @@ static float ck_ph, ck_env, ck_w;                      /* the click: a short dec
 static volatile uint8_t sq_metro;                      /* the metronome: a click on every beat while the sequencer runs (the first of a bar higher) */
 static void metro_click(void) { if (sq_metro && (sq_pos & 3) == 0) { ck_off = 0; ck_w = 6.2831853f * ((sq_pos & 15) == 0 ? 1700.0f : 1100.0f) / SR; } }
 static void seq_start(void) { sq_pos = 0; sq_base = 0; sq_next = -1; ar_i = 0; ar_c = 0; if (ar_mode && ar_n) sq_goto(ar_e[0].sec); sq_acc = 0.0f; sq_tick = 0; sq_run = 1; seq_fire(); metro_click();
-    if (!lane_c_fm && !sq_empty(1, sqd.cur[1])) { if (!dn_on) { dn_on = 1; dn_snap = 1; } } }        /* a drone with notes starts with the sequence */
-static void seq_stop(void) { if (!lane_c_fm) dn_on = 0; sq_run = 0; sq_next = -1; sq_rec = 0; seq_release(0); seq_release(1); seq_release(3); }
+    if (!sq_empty(4, sqd.cur[4])) { if (!dn_on) { dn_on = 1; dn_snap = 1; } } }        /* a drone with notes starts with the sequence */
+static void seq_stop(void) { dn_on = 0; sq_run = 0; sq_next = -1; sq_rec = 0; seq_release(0); seq_release(1); seq_release(3); }
 /* the count-in: REC clicks four beats, then recording starts (the sequencer too, if it was stopped) */
 static volatile int ci_on, ci_idx;                     /* counting; the beat it is on (1..4) */
 static float ci_acc;                                   /* samples to the next beat */

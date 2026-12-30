@@ -119,8 +119,8 @@ static void arp_note(int r, int note, int on)
 static void note_in(int r, int note, int on)
 {
     if (r == ROW_FM) { bass_note(note, on); return; }
-    if (r == 1) {
-        if (!lane_c_fm) { dn_note(note, on); return; }                                                         /* the drone: a key sets its root */
+    if (r == 4) { dn_note(note, on); return; }                                                                   /* the drone (lane E): a key sets its root */
+    if (r == 1) {                                                         /* the drone: a key sets its root */
         if (arp_c[0]) arp_note(1, note, on);
         if (on) { if (!arp_c[0]) fm_note(&fmi[1], note, 1); } else fm_note(&fmi[1], note, 0);             /* a key let go also ends a note held before the arpeggiator went on */
         return;
@@ -167,7 +167,6 @@ static void arp_block(int n)
     for (int r = 0; r < 2; r++) {
         ArpS *a = &arps[r];
         const uint8_t *ar = arp_set(r);
-        if (r == 1 && !lane_c_fm) { if (a->nh || a->non) arp_reset(r); continue; }
         if (!ar[0]) { if (a->nh || a->non) arp_reset(r); continue; }     /* turned off: let go */
         if (!ar[8]) for (int i = a->nh - 1; i >= 0; i--)                  /* latch went off: what is not held goes */
             if (!a->dn[i]) { for (int j = i + 1; j < a->nh; j++) { a->h[j - 1] = a->h[j]; a->dn[j - 1] = a->dn[j]; } a->nh--; }

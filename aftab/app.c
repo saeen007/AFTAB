@@ -70,12 +70,12 @@ typedef struct { Set s; char name[16]; uint8_t tag, pad; } Preset;      /* a sou
 /* one store object. Bank 0 also keeps what is in use: the slot of row A (cur) and row B (cur1), the drum kit, the row levels, and the drums' settings */
 typedef struct { uint32_t magic; uint8_t cur, cur1, kit, lvl[3], pad; uint8_t dp[NKIT_B][NDRUM][4]; Preset p[PER]; } Bank;
 /* the older banks, by the size of a sound's settings: 78 (V1, V2), 86 (V3), 94 (V4) bytes, then name, tag, pad */
-static uint8_t eq3_p[3][4] = {{50, 50, 50, 50}, {50, 50, 50, 50}, {50, 50, 50, 50}};     /* the EQ of lane B, C and D (A has its own, in its sound) */
-static uint8_t duck_p[4];                               /* the kick's duck on lane A and lane C: amount and time of each (0 amount: off); the bass has its own in its sound */
-static struct { float dk; int up; uint32_t seen; } duck_s[2];
+static uint8_t eq3_p[4][4] = {{50, 50, 50, 50}, {50, 50, 50, 50}, {50, 50, 50, 50}, {50, 50, 50, 50}};     /* the EQ of lane B, C and D (A has its own, in its sound) */
+static uint8_t duck_p[6];                               /* the kick's duck on lane A and lane C: amount and time of each (0 amount: off); the bass has its own in its sound */
+static struct { float dk; int up; uint32_t seen; } duck_s[3];
 static void duck_run(int ln, float *x, float *y, int n)           /* the lane's level dips at every kick and comes back, as the bass's does */
 {
-    const int amt = duck_p[ln * 2], tm = duck_p[ln * 2 + 1];
+    const int amt = duck_p[ln * 2], tm = duck_p[ln * 2 + 1];         /* (ln 0: lane A, 1: lane C, 2: the drone, lane E) */
     if (!amt) { duck_s[ln].dk = 0.0f; duck_s[ln].up = 0; duck_s[ln].seen = kick_n; return; }
     if (duck_s[ln].seen != kick_n) { duck_s[ln].seen = kick_n; duck_s[ln].up = 1; }
     const float dep = (float)amt / 100.0f * 0.95f, dmul = fm_expf(-3.0f / ((0.06f + (float)tm / 100.0f * 0.40f) * SR)), dstep = 1.0f / (0.002f * SR);
@@ -86,7 +86,7 @@ static void duck_run(int ln, float *x, float *y, int n)           /* the lane's 
     }
     duck_s[ln].dk = dk; duck_s[ln].up = up;
 }
-static Eq3S eq3_s[5];                                   /* its filters: B, C (a drone's left), D's send, D's dry, a drone's right */
+static Eq3S eq3_s[6];                                   /* its filters: B, C (a drone's left), D's send, D's dry, a drone's right */
 static Set rowset[NROW];                                    /* the two synth rows' sounds */
 static int srow, arow;                                  /* the synth row the screens edit; the row the keys play (2: drums) */
 #define set (rowset[srow])
@@ -264,12 +264,12 @@ static void apply_row(int r)
 }
 static void apply(void) { apply_row(srow); }            /* the screens edit row srow */
 
-static volatile uint8_t lane_c_fm;                       /* lane C plays the second FM (1) or the drone (0) */
-#define IS_FM (arow == 1 && lane_c_fm)                   /* an FM lane: C, when it is set to FM */
+#define lane_c_fm 1                                       /* lane C is the second FM; the drone is lane E (row 4) */
+#define IS_FM (arow == 1)                                 /* the FM lane: C */
 #define IS_BASS (arow == 3)                               /* the bass lane: B */
-#define AR_R (arow == 1 && lane_c_fm ? 1 : 0)                /* the arpeggiator on screen: lane C's when that lane is the one being edited (and is an FM), else the synth's */
-#define IS_DR (arow == 1 && !lane_c_fm)                   /* the drone lane */
-#define KDR(k) ((k) == 1 && !lane_c_fm)
+#define AR_R (arow == 1 ? 1 : 0)                          /* the arpeggiator on screen: lane C's when that lane is the one being edited, else the synth's */
+#define IS_DR (arow == 4)                                 /* the drone lane: E */
+#define KDR(k) ((k) == 4)
 static uint32_t drone_led(void);
 static int hdrum;                                       /* the sound the home screen shows and edits: the last key pressed */
 static int fm_sounding_ui(void);
@@ -401,7 +401,7 @@ static uint8_t bass_mono_dummy;                         /* the bass is always mo
 #define V_POLY (*(IS_BASS ? &bass_mono_dummy : IS_FM ? &fm_poly : &set.poly))        /* the voice settings of the lane being edited */
 #define V_LEGATO (*(IS_BASS ? &bp.legato : IS_FM ? &fm_legato : &set.legato))
 #define V_GLIDE (*(IS_BASS ? &bp.gl : IS_FM ? &fm_glide : &set.glide))
-static uint8_t ncount[4][128];                             /* keys holding each note: a shared chord note lives until the last lets go */
+static uint8_t ncount[5][128];                             /* keys holding each note: a shared chord note lives until the last lets go */
 #include "fm.c"
 #include "bass.c"
 #include "drone.c"
@@ -431,7 +431,6 @@ static void core2_job(uint32_t arg)
     for (int i = 0; i < n; i++) jb.dl[i] = jb.dr[i] = jb.sd[i] = jb.sr[i] = 0.0f;
     for (int k = 0; k < 2; k++) {                       /* the bass (lane B) and the FM engine of lane C run here: this core has the room */
         FmI *fe = &fmi[k];
-        if (k == 1 && !lane_c_fm) continue;
         const int mr = k ? 1 : 3;                       /* its sequencer row: a mute fades its whole sound, the playing hand's too */
         const float lv = (float)(k ? fe->lvl : fmst.lvl) / 100.0f * row_acc[mr], sd = (float)(k ? fe->p.dl : bp.dl) / 100.0f, sr = (float)(k ? fe->p.rv : bp.rv) / 100.0f;
         if (k) { fm_render(fe, c2s, n); duck_run(1, c2s, 0, n); } else bass_render(c2s, n);          /* lane B is the bass */
@@ -514,12 +513,12 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     for (uint32_t i = 0; i < n; i++) { const float g = jp.mg0[2] + (jp.mg1[2] - jp.mg0[2]) * (float)i / (float)n; tmp[i] *= g; byp[i] *= g; }
     {   const float dsd = (float)drm.ds / 100.0f, dsr = (float)drm.lvl[1] / 100.0f;             /* the drums' sends: to the delay, to the reverb */
         for (uint32_t i = 0; i < n; i++) { dryl[i] += byp[i]; dryr[i] += byp[i]; dbus[i] += tmp[i] * dsd; rbus[i] += tmp[i] * dsr; } }
-    if (!lane_c_fm && dn_active()) {                    /* the drone: its level and sends */
+    if (dn_active()) {                                  /* the drone (lane E): its level and sends */
         const float lv = (float)dn_p[DN_LVL] / 100.0f, sd = (float)dn_p[DN_DL] / 100.0f, sr = (float)dn_p[DN_RV] / 100.0f;
         static float rowr[APP_BLOCK];
         dn_render(rowb, rowr, (int)n);
-        duck_run(1, rowb, rowr, (int)n);
-        fx_eq3(&eq3_s[1], eq3_p[1], rowb, (int)n); fx_eq3(&eq3_s[4], eq3_p[1], rowr, (int)n);
+        duck_run(2, rowb, rowr, (int)n);
+        fx_eq3(&eq3_s[5], eq3_p[3], rowb, (int)n); fx_eq3(&eq3_s[4], eq3_p[3], rowr, (int)n);
         for (uint32_t i = 0; i < n; i++) {
             const float l = rowb[i] * lv, r = rowr[i] * lv, m = 0.5f * (l + r);
             buf[i] += m; dryl[i] += l; dryr[i] += r; dbus[i] += m * sd; rbus[i] += m * sr;
@@ -577,7 +576,7 @@ static int wstep(int k)                                 /* the step a key is: th
     return w < 0 ? -1 : 7 * (k / 12) + w;
 }
 static int step_key(int s) { for (int k = 0; k < NKEYS; k++) if (wstep(k) == s) return k; return -1; }
-void app_panic(void) { push(0x200); for (int r = 0; r < 4; r++) for (int i = 0; i < 128; i++) ncount[r][i] = 0; }
+void app_panic(void) { push(0x200); for (int r = 0; r < 5; r++) for (int i = 0; i < 128; i++) ncount[r][i] = 0; }
 
 static void xs_defaults(uint8_t *x)
 {
@@ -776,7 +775,7 @@ static int hslot(int k) { for (int s = 0; s < NPFX; s++) if (HKEY[s] == k) retur
 /* ---- Settings (kept in OBJ_CFG; more will join Bluetooth here) ---- */
 #define NKIT_C 5                                        /* the kits kept in the config's first list (the ones after it are in kx) */
 #define KCF(k, d, i) (*((k) < NKIT_B + NKIT_C ? &acfg.kp[(k) - NKIT_B][d][i] : &acfg.kx[d][i]))
-typedef struct { uint32_t magic; uint8_t ble_off; int8_t tune; uint8_t pad[2]; uint8_t dr[40]; uint8_t ca[10]; uint8_t e3[12]; uint8_t us; uint8_t pad3[1]; uint8_t kp[NKIT_C][NDRUM][4]; uint8_t hm[11]; uint8_t dk[4]; uint8_t kx[NDRUM][4]; } Cfg;   /* us: the song slot the last save or delete changed, plus one (0x80: it was empty), for UNDO */      /* tune: master tune in cents */
+typedef struct { uint32_t magic; uint8_t ble_off; int8_t tune; uint8_t pad[2]; uint8_t dr[40]; uint8_t ca[10]; uint8_t e3[12]; uint8_t us; uint8_t pad3[1]; uint8_t kp[NKIT_C][NDRUM][4]; uint8_t hm[11]; uint8_t dk[4]; uint8_t kx[NDRUM][4]; uint8_t dk2[2]; uint8_t e4[4]; } Cfg;   /* us: the song slot the last save or delete changed, plus one (0x80: it was empty), for UNDO */      /* tune: master tune in cents */
 #define CFG_MAGIC 0x43464731u
 static Cfg acfg;
 int aftab_ble_off(void) { return acfg.ble_off; }
@@ -786,7 +785,9 @@ static void cfg_load(void)
     if (cn < (int)offsetof(Cfg, ca) || acfg.magic != CFG_MAGIC || acfg.ble_off > 1 || acfg.tune < -50 || acfg.tune > 50) { acfg.magic = CFG_MAGIC; acfg.ble_off = 0; acfg.tune = 0; acfg.pad[0] = acfg.pad[1] = 0; for (int i = 0; i < 10; i++) acfg.ca[i] = 0; acfg.us = 0; for (int i = 0; i < 12; i++) acfg.e3[i] = 0; for (int k = 0; k < NKIT - NKIT_B; k++) for (int d = 0; d < NDRUM; d++) for (int i = 0; i < 4; i++) acfg.kp[k][d][i] = 0; for (int i = 0; i < 40; i++) acfg.dr[i] = i < DN_N ? DN_DEF[i] : 0; acfg.dr[DN_X_LVL] = 80; acfg.dr[DN_X_MODE] = 1; }
     hmap_default();                                    /* the live-FX keys: as saved (an effect plus one on each), or the factory places */
     if (cn >= (int)(offsetof(Cfg, hm) + NPFX)) { unsigned seen = 0; int ok = 1; for (int i = 0; i < NPFX; i++) { const int e = acfg.hm[i] == 255 ? NFX : (int)acfg.hm[i] - 1; if (e < 0 || e > NFX || (e < NFX && (seen >> e & 1u))) ok = 0; else if (e < NFX) seen |= 1u << e; } if (ok) for (int i = 0; i < NPFX; i++) hmap[i] = acfg.hm[i] == 255 ? (uint8_t)HNONE : (uint8_t)(acfg.hm[i] - 1); }
-    for (int i = 0; i < 4; i++) duck_p[i] = 0;          /* the ducks of lanes A and C (a config from before them has none) */
+    for (int i = 0; i < 6; i++) duck_p[i] = 0;          /* the ducks of lanes A, C and E (a config from before them has none) */
+    if (cn >= (int)(offsetof(Cfg, dk2) + 2) && acfg.dk2[0] <= 100 && acfg.dk2[1] <= 100) { duck_p[4] = acfg.dk2[0]; duck_p[5] = acfg.dk2[1]; }
+    if (cn >= (int)(offsetof(Cfg, e4) + 4) && acfg.e4[0] <= 100 && acfg.e4[1] <= 100 && acfg.e4[2] <= 100 && acfg.e4[3] <= 100) for (int i = 0; i < 4; i++) eq3_p[3][i] = acfg.e4[i];
     if (cn >= (int)(offsetof(Cfg, dk) + 4) && acfg.dk[0] <= 100 && acfg.dk[1] <= 100 && acfg.dk[2] <= 100 && acfg.dk[3] <= 100) for (int i = 0; i < 4; i++) duck_p[i] = acfg.dk[i];
     for (int i = 0; i < DN_N; i++) if (acfg.dr[i] > 100) acfg.dr[i] = DN_DEF[i];
     for (int i = 0; i < 32; i++) dn_p[i] = acfg.dr[i];       /* (the first 32 are the drone's) */
@@ -816,7 +817,7 @@ static void cfg_load(void)
     }
 }
 static int cfg_dirty;                                  /* the tune was turned: kept once the page is left (not at every click: the flash) */
-static void cfg_save(void) { for (int i = 0; i < 4; i++) acfg.dk[i] = duck_p[i]; for (int i = 0; i < NPFX; i++) acfg.hm[i] = hmap[i] >= NFX ? 255 : (uint8_t)(hmap[i] + 1); for (int i = 0; i < 32; i++) acfg.dr[i] = dn_p[i]; for (int i = 0; i < 10; i++) acfg.ca[i] = arp_c[i]; for (int i = 0; i < 12; i++) acfg.e3[i] = eq3_p[i >> 2][i & 3]; for (int k = NKIT_B; k < NKIT; k++) for (int d = 0; d < NDRUM; d++) for (int i = 0; i < 4; i++) KCF(k, d, i) = drm.p[k][d][i]; plat_store_save(OBJ_CFG, &acfg, sizeof acfg); }
+static void cfg_save(void) { for (int i = 0; i < 4; i++) acfg.dk[i] = duck_p[i]; acfg.dk2[0] = duck_p[4]; acfg.dk2[1] = duck_p[5]; for (int i = 0; i < 4; i++) acfg.e4[i] = eq3_p[3][i]; for (int i = 0; i < NPFX; i++) acfg.hm[i] = hmap[i] >= NFX ? 255 : (uint8_t)(hmap[i] + 1); for (int i = 0; i < 32; i++) acfg.dr[i] = dn_p[i]; for (int i = 0; i < 10; i++) acfg.ca[i] = arp_c[i]; for (int i = 0; i < 12; i++) acfg.e3[i] = eq3_p[i >> 2][i & 3]; for (int k = NKIT_B; k < NKIT; k++) for (int d = 0; d < NDRUM; d++) for (int i = 0; i < 4; i++) KCF(k, d, i) = drm.p[k][d][i]; plat_store_save(OBJ_CFG, &acfg, sizeof acfg); }
 static void song_init(void);
 void app_init(void)
 {
@@ -887,7 +888,6 @@ void app_init(void)
     }
     fm_voice_unpack(&fmi[0]);
     fm_load_slot(&fmi[0], fmst.cur);
-    lane_c_fm = acfg.dr[DN_X_ENG] ? 1 : 0;                                  /* lane C: its engine, and the second FM's slot, level and voice settings */
     fmi[1].lvl = acfg.dr[DN_X_LVL];
     fmi[1].br = acfg.pad3[0] >= 1 && acfg.pad3[0] <= 101 ? (uint8_t)(acfg.pad3[0] - 1) : 50;
     fmi[1].ft = acfg.dr[37]; fmi[1].fcut = acfg.dr[38]; fmi[1].fres = acfg.dr[39]; fmi[1].fdrv = acfg.dr[31];
@@ -920,19 +920,6 @@ static void say(const char *s) { message = s; toast = s; toast_t = plat_ms() | 1
 enum { CF_SONGDEL = 1, CF_SONGNEW, CF_SECT, CF_AUTO, CF_AREN, CF_FACT, CF_HMRESET };
 static int cf_on, cf_new, cf_act; static char cf_q[28]; static uint32_t cf_mask;      /* cf_mask: the keys pressed while it was asking: ignored until let go */
 static void confirm(int act, const char *q) { cf_on = 1; cf_new = 1; cf_act = act; { int i = 0; for (; q[i] && i < (int)sizeof cf_q - 1; i++) cf_q[i] = q[i]; cf_q[i] = 0; } redraw = 1; }
-static void lane_c_switch(int fm)                       /* lane C: the second FM or the drone. The one that was playing is let go, and takes no CPU */
-{
-    fm = fm ? 1 : 0;
-    if (fm == lane_c_fm) return;
-    dn_on = 0; dn_g = 0.0f; dn_held = 0;
-    arp_reset(1);
-    fm_voices_off(&fmi[1]);
-    seq_release(1);
-    lane_c_fm = (uint8_t)fm;
-    acfg.dr[DN_X_ENG] = (uint8_t)fm;
-    cfg_save();
-    message = fm ? "LANE C: FM" : "LANE C: DRONE";
-}
 /* ---- songs: the whole groove, copied into one of eight slots: the patterns each lane plays, the sound of every lane, the tempo, levels, mutes.
  * A song is a copy, so clearing or changing a pattern or a sound afterwards does not touch it. */
 #define SG_N 16
@@ -969,14 +956,14 @@ static int song_ok(const SongF *f, int old)
 /* ---- automation: the HOME knobs of lanes A, C and B, recorded against the steps of a section (REC with the sequence playing). Each lane and section
  * keeps a short list of moves; a move is one 16-bit word: step (7 bits), knob 0..3 (2 bits), value 0..100 (7 bits). Playing, a knob glides from move to move ---- */
 #define AUT_N 48                                        /* moves a lane keeps in a section */
-static uint16_t aut_e[3][SQ_NPAT][AUT_N] PLAT_POOL;     /* by lane (A, C, B), section; sorted by step, then knob */
-static uint8_t aut_n[3][SQ_NPAT];
-static uint32_t aut_touch[3][4];                        /* when each knob was last turned by hand: automation leaves it alone for a moment */
-static int8_t aut_gl[3][4];                             /* the step of the last recorded turn of a knob, in the turn still going on (-1: none) */
-static uint8_t aut_gs[3][4];                            /* and its section */
-static int aut_m(int r) { return r == 0 ? 0 : r == 1 ? 1 : r == 3 ? 2 : -1; }
-static void aut_wipe(int p) { for (int m = 0; m < 3; m++) aut_n[m][p] = 0; }
-static void aut_all_clear(void) { for (int m = 0; m < 3; m++) for (int p = 0; p < SQ_NPAT; p++) aut_n[m][p] = 0; }
+static uint16_t aut_e[4][SQ_NPAT][AUT_N] PLAT_POOL;     /* by lane (A, C, B), section; sorted by step, then knob */
+static uint8_t aut_n[4][SQ_NPAT];
+static uint32_t aut_touch[4][4];                        /* when each knob was last turned by hand: automation leaves it alone for a moment */
+static int8_t aut_gl[4][4];                             /* the step of the last recorded turn of a knob, in the turn still going on (-1: none) */
+static uint8_t aut_gs[4][4];                            /* and its section */
+static int aut_m(int r) { return r == 0 ? 0 : r == 1 ? 1 : r == 3 ? 2 : r == 4 ? 3 : -1; }
+static void aut_wipe(int p) { for (int m = 0; m < 4; m++) aut_n[m][p] = 0; }
+static void aut_all_clear(void) { for (int m = 0; m < 4; m++) for (int p = 0; p < SQ_NPAT; p++) aut_n[m][p] = 0; }
 
 /* the patterns a song uses, packed: per synth lane (A, B, C) a count, then for each pattern its number, length, the steps it reaches (a step is one
  * byte: the notes in it and whether it has flags, then the notes, then the flags); then the drums the same way, a bit a step. Empty patterns are left out. */
@@ -1032,11 +1019,24 @@ static int sg_enc(void)                                 /* the length written, o
     NEED(11); b[n++] = 0x42; for (int i = 0; i < 10; i++) b[n++] = arp_c[i];       /* lane C's arpeggiator (songs saved before it have none) */
     NEED(13); b[n++] = 0x43; for (int i = 0; i < 12; i++) b[n++] = eq3_p[i >> 2][i & 3];                  /* the lanes' EQs */
     NEED(5); b[n++] = 0x45; for (int i = 0; i < 4; i++) b[n++] = duck_p[i];                              /* the ducks of lanes A and C */
+    {                                                   /* the drone's steps (lane E): a mark, how many sections, then each: its place, its length, how many steps, and a note a step */
+        int cnt = 0; sqw_flush();
+        for (int p = 0; p < SQ_NPAT; p++) if (!sq_empty(4, p)) cnt++;
+        if (cnt) {
+            NEED(2); b[n++] = 0x46; b[n++] = (uint8_t)cnt;
+            for (int p = 0; p < SQ_NPAT; p++) if (!sq_empty(4, p)) {
+                int span = sqe[p].len;
+                for (int s = SQ_STEPS - 1; s >= span; s--) if (sqe[p].n[s]) { span = s + 1; break; }
+                NEED(3 + span); b[n++] = (uint8_t)p; b[n++] = sqe[p].len; b[n++] = (uint8_t)span;
+                for (int s = 0; s < span; s++) b[n++] = sqe[p].n[s];
+            }
+        }
+    }
     {                                                   /* the automation: a mark, how many lists, then for each its lane and section (lane * 8 + section), its length and its moves */
-        int tracks = 0; for (int m = 0; m < 3; m++) for (int p = 0; p < SQ_NPAT; p++) if (aut_n[m][p]) tracks++;
+        int tracks = 0; for (int m = 0; m < 4; m++) for (int p = 0; p < SQ_NPAT; p++) if (aut_n[m][p]) tracks++;
         if (tracks) {
             NEED(2); b[n++] = 0x44; b[n++] = (uint8_t)tracks;
-            for (int m = 0; m < 3; m++) for (int p = 0; p < SQ_NPAT; p++) if (aut_n[m][p]) {
+            for (int m = 0; m < 4; m++) for (int p = 0; p < SQ_NPAT; p++) if (aut_n[m][p]) {
                 NEED(2 + 2 * aut_n[m][p]); b[n++] = (uint8_t)(m * 8 + p); b[n++] = aut_n[m][p];
                 for (int i = 0; i < aut_n[m][p]; i++) { b[n++] = (uint8_t)(aut_e[m][p][i] >> 8); b[n++] = (uint8_t)aut_e[m][p][i]; }
             }
@@ -1106,13 +1106,26 @@ static int sg_dec(int total, int apply)                 /* the packed patterns b
         if (apply) for (int i = 0; i < 4; i++) duck_p[i] = b[n + 1 + i];
         n += 5;
     }
+    if (n + 2 <= total && b[n] == 0x46) {               /* the drone's steps (songs saved before lane E have none) */
+        const int dc = b[n + 1]; n += 2;
+        if (dc > SQ_NPAT) return 0;
+        for (int t = 0; t < dc; t++) {
+            NEED(3); const int p = b[n], len = b[n + 1], span = b[n + 2]; n += 3;
+            if (p >= SQ_NPAT || len < 1 || len > SQ_STEPS || span < len || span > SQ_STEPS) return 0;
+            NEED(span);
+            for (int s = 0; s < span; s++) if (b[n + s] > 127) return 0;
+            if (apply) { sqe[p].len = (uint8_t)len; for (int s = 0; s < SQ_STEPS; s++) sqe[p].n[s] = s < span ? b[n + s] : 0; }
+            n += span;
+        }
+        if (apply) sqw_p = -1;
+    }
     if (apply) aut_all_clear();                         /* songs saved before the automation have none */
     if (n + 2 <= total && b[n] == 0x44) {
         const int tracks = b[n + 1]; n += 2;
-        if (tracks > 3 * SQ_NPAT) return 0;
+        if (tracks > 4 * SQ_NPAT) return 0;
         for (int t = 0; t < tracks; t++) {
             NEED(2); const int id = b[n], cnt = b[n + 1], m = id >> 3, p = id & 7; n += 2;
-            if (m > 2 || p >= SQ_NPAT || cnt > AUT_N) return 0;
+            if (m > 3 || p >= SQ_NPAT || cnt > AUT_N) return 0;
             NEED(2 * cnt);
             for (int i = 0; i < cnt; i++) { const unsigned w = (unsigned)b[n + 2 * i] << 8 | b[n + 2 * i + 1]; if ((w & 127u) > 100u) return 0; }
             if (apply) { for (int i = 0; i < cnt; i++) aut_e[m][p][i] = (uint16_t)((unsigned)b[n + 2 * i] << 8 | b[n + 2 * i + 1]); aut_n[m][p] = (uint8_t)cnt; }
@@ -1155,7 +1168,7 @@ static int song_store(void)                             /* copy the groove as it
     song_keep(sg_sel);
     SongHd *s = &sgf.h;
     s->magic = SG_MAGIC; s->used = 1; s->bpm = rowset[0].bpm; s->swing = SQSW; s->pre = ACUR; s->bslot = bp_slot; s->fslot = fmi[1].slot; s->kit = drm.kit;
-    s->lcm = lane_c_fm; s->dron = dn_on ? 1 : 0;
+    s->lcm = 1; s->dron = dn_on ? 1 : 0;
     for (int r = 0; r < 4; r++) { s->cur[r] = SQCUR(r); s->mute[r] = sq_mute[r] ? 1 : 0; }
     s->lvl[0] = drm.lvl[0]; s->lvl[1] = fmst.lvl; s->lvl[2] = lane_c_fm ? fmi[1].lvl : dn_p[DN_LVL]; s->lvl[3] = drm.lvl[2];
     for (int j = 0; j < 3; j++) s->dlvl[j] = drm.lvl[j];
@@ -1217,7 +1230,6 @@ static int song_load(void)                              /* the groove back as it
     const SongHd *s = &sgf.h;
     seq_clean();
     for (int r = 0; r < 4; r++) if (r != 2) seq_release(r);
-    lane_c_switch(s->lcm);
     ACUR = s->pre; rowset[0] = sgf.snd; apply_row(0);
     rowset[0].bpm = s->bpm;
     sqd.swing = s->swing;
@@ -1236,7 +1248,7 @@ static int song_load(void)                              /* the groove back as it
         sq_goto(1);
     } else { sg_dec(got, 1); sq_goto(s->cur[0] < SQ_NPAT ? s->cur[0] : 0); }
     sqd.swing = s->swing;
-    if (!s->lcm) { dn_on = s->dron; if (dn_on) dn_snap = 1; }
+    dn_on = s->dron; if (dn_on) dn_snap = 1;
     return 1;
 }
 static void ble_set(int on)                            /* Bluetooth on or off, and kept so for the next power-on */
@@ -1920,7 +1932,7 @@ static void sec_key(int c)                             /* a section asked for wh
     if (sq_next == c || c == SQCUR(0)) { sq_next = -1; message = "CANCELLED"; }
     else { sq_next = (int8_t)c; message = SQ_SEC[c]; }
 }
-static const uint8_t HWK[4] = {0, 2, 4, 6};             /* the first four white keys: F G A B */
+static const uint8_t HWK[5] = {0, 2, 4, 6, 18};          /* the first four white keys: F G A B (lanes A to D); lane E, the drone, is a white key further up (B) */
 
 /* the name of the chord that chord_notes gives for the pitch class pc: the quality only ("m7", "maj7", "7", "m7b5" ...) */
 static void chord_quality(int pc, char *q)
@@ -2088,7 +2100,7 @@ static uint8_t *home_p(int k) { if (IS_BASS) return k == 0 ? &bp.cut : k == 1 ? 
 static uint8_t *auto_p(int r, int k)                    /* the HOME knob k of lane r, whichever lane is on the screen */
 {
     if (r == 3) return k == 0 ? &bp.cut : k == 1 ? &bp.res : k == 2 ? &bp.drv : &bp.sub;
-    if (r == 1 && !lane_c_fm) return &dn_p[k == 0 ? DN_TILT : k == 1 ? DN_ODD : k == 2 ? DN_SPREAD : DN_TONE];
+    if (r == 4) return &dn_p[k == 0 ? DN_TILT : k == 1 ? DN_ODD : k == 2 ? DN_SPREAD : DN_TONE];
     if (r == 1) return k == 0 ? &fmi[1].fcut : k == 1 ? &fmi[1].br : k == 2 ? &fmi[1].p.dl : &fmi[1].p.rv;
     return k == 0 ? &rowset[0].v[1][0] : k == 1 ? &rowset[0].v[2][1] : k == 2 ? &rowset[0].dl[4] : &rowset[0].rv[4];
 }
@@ -2122,7 +2134,7 @@ static int aut_play(void)                               /* the recorded moves in
 {
     if (!sq_run) return 0;
     int moved = 0;
-    for (int r = 0; r < 4; r++) {
+    for (int r = 0; r < 5; r++) {
         const int m = aut_m(r);
         if (m < 0) continue;
         const int p = SQCUR(r), n = aut_n[m][p];
@@ -2215,14 +2227,14 @@ static void draw_wave(int playing_now)
 static int grp_lit(void) { return grp; }
 static char name_at(const char *s, int i) { for (int j = 0; j <= i; j++) if (!s[j]) return ' '; return s[i]; }       /* a name's letter i (a short one is read no further than its end) */
 static uint8_t eq3_dummy;                              /* the EQ page of lanes B, C and D has no type to pick */
-static int eq3_ix(void) { return arow == 3 ? 0 : arow == 1 ? 1 : 2; }
+static int eq3_ix(void) { return arow == 3 ? 0 : arow == 1 ? 1 : arow == 4 ? 3 : 2; }
 static int eq_dirty;                                   /* an EQ was turned: kept once the page is left */
 static int page_ngrp(void) { return page == PG_SONG ? 2 : page == PG_BASS ? (grp < 3 ? 3 : 1) : page == PG_DRN ? DN_NPG : page == PG_FM ? 10 : page == PG_OSC ? 1 : page == PG_ENV ? 2 : page == PG_LFO ? 2 : page == PG_DRM ? NDRUM : page == PG_SEQ ? 4 : page == PG_ARP ? 3 : page == PG_GLO ? 6 : page == PG_REV ? 2 : page == PG_CHO || page == PG_DIS ? (arow ? 1 : 2) : page == PG_EQ ? (arow ? 1 : 2) : 1; }
 static int page_ntype(void) { return page == PG_FM ? 8 : page == PG_ARP ? ARP_N : page == PG_REV ? 3 : page == PG_DLY ? 4 : page == PG_CHO ? 2 : page == PG_DIS ? 5 : page == PG_EQ ? (arow ? 1 : 2) : page == PG_FILT ? FT_N : page == PG_DRM ? NKIT : 1; }
 /* the send the REV and DLY pages edit: the lane being edited's own (the synth, the FM, the drums) */
 static uint8_t *rev_send(void) { return IS_DR ? &dn_p[DN_RV] : arow == 2 ? &drm.lvl[1] : IS_FM ? &fmp.rv : IS_BASS ? &bp.rv : &rowset[srow].rv[4]; }
 static uint8_t *dly_send(void) { return IS_DR ? &dn_p[DN_DL] : arow == 2 ? &drm.ds : IS_FM ? &fmp.dl : IS_BASS ? &bp.dl : &rowset[srow].dl[4]; }
-static const char *send_name(void) { return arow == 1 ? "SEND C" : arow == 2 ? "SEND D" : IS_BASS ? "SEND B" : "SEND A"; }
+static const char *send_name(void) { return arow == 4 ? "SEND E" : arow == 1 ? "SEND C" : arow == 2 ? "SEND D" : IS_BASS ? "SEND B" : "SEND A"; }
 static uint8_t *page_type(void)
 {
     return page == PG_FM ? &fmp.algo : page == PG_ARP ? &arp_set(AR_R)[0] : page == PG_REV ? &rowset[0].rv[0] : page == PG_DLY ? &rowset[0].dl[0] : page == PG_CHO ? &rowset[srow].ch[0] : page == PG_DIS ? &rowset[srow].ds[0]
@@ -2235,7 +2247,7 @@ static void fx_strip(const char *title, const char *type)
     cv_text(10, 2, &FONT_B, title, C_WHITE);
     cv_text(page == PG_REV ? 98 : page == PG_DLY ? 78 : page == PG_CHO ? 100 : page == PG_DIS ? 108 : page == PG_FILT ? 76 : 46, 2, &FONT_B, type, C_HI);
     if (page == PG_CHO || page == PG_DIS) cv_text(176, 2, &FONT_B, srow ? "B" : "A", C_WHITE);
-    if (page == PG_EQ || page == PG_DUCK) cv_text(176, 2, &FONT_B, arow == 0 ? "A" : arow == 3 ? "B" : arow == 1 ? "C" : "D", C_WHITE);
+    if (page == PG_EQ || page == PG_DUCK) cv_text(176, 2, &FONT_B, arow == 0 ? "A" : arow == 3 ? "B" : arow == 1 ? "C" : arow == 4 ? "E" : "D", C_WHITE);
     if (page == PG_ARP) cv_text(176, 2, &FONT_B, AR_R ? "C" : "A", C_WHITE);   /* each engine's own */
     else if (page == PG_REV || page == PG_DLY) cv_text(150, 6, &FONT_XS, "SHARED", C_GRAY);   /* one room and one echo; each engine sends */
     if (page == PG_REV || page == PG_DLY || page == PG_CHO || page == PG_DIS || page == PG_EQ) {   /* FX: a dot each effect, and "1/2" for the page within it */
@@ -2470,7 +2482,7 @@ static void gfx_dis(void)
 
 static void gfx_duck(void)                              /* the level dipping at a kick and coming back */
 {
-    const int ln = arow == 1 ? 1 : 0, top = 8, base = 96, x0 = 6;
+    const int ln = arow == 4 ? 2 : arow == 1 ? 1 : 0, top = 8, base = 96, x0 = 6;
     const float tm = 0.06f + (float)duck_p[ln * 2 + 1] / 100.0f * 0.40f, dp = (float)duck_p[ln * 2] / 100.0f * 0.95f;
     const int wd = (int)(tm * 300.0f);
     int last = top, lx = x0;
@@ -2725,18 +2737,18 @@ static void gfx_fm(void)
 
 /* ---- rows: A, B, the drums and the FM engine ---- */
 static void set_arow(int a);
-static const int8_t ROW_ORD[4] = {0, 3, 1, 2}, SEQ_ORD[3] = {0, 3, 2};             /* the order on screen: A (the synth), B (FM), C (drums); inside the drums stay row 2, FM row 3, and row 1 is no longer used */
-static char row_letter(int r) { return r == 2 ? 'D' : r == 1 ? 'C' : r == 3 ? 'B' : 'A'; }
+static const int8_t ROW_ORD[5] = {0, 3, 1, 2, 4}, SEQ_ORD[3] = {0, 3, 2};             /* the order on screen: A (the synth), B (FM), C (drums); inside the drums stay row 2, FM row 3, and row 1 is no longer used */
+static char row_letter(int r) { return r == 4 ? 'E' : r == 2 ? 'D' : r == 1 ? 'C' : r == 3 ? 'B' : 'A'; }
 static void note_name(int n, char *t);
 static void step_row(int d, int wrap)
 {
     int p = 0;
-    for (int i = 0; i < 4; i++) if (ROW_ORD[i] == arow) p = i;
+    for (int i = 0; i < 5; i++) if (ROW_ORD[i] == arow) p = i;
     p += d;
-    p = wrap ? (p + 4) % 4 : p < 0 ? 0 : p > 3 ? 3 : p;
+    p = wrap ? (p + 5) % 5 : p < 0 ? 0 : p > 4 ? 4 : p;
     set_arow(ROW_ORD[p]);
 }
-static void set_arow(int a) { arow = a < 0 ? 0 : a > 3 ? 3 : a; if (arow == 0) srow = 0; }
+static void set_arow(int a) { arow = a < 0 ? 0 : a > 4 ? 4 : a; if (arow == 0) srow = 0; }
 
 static void trim_name(const Preset *p, char *o)
 {
@@ -2747,38 +2759,38 @@ static void trim_name(const Preset *p, char *o)
 }
 
 /* ---- the lanes page is the perform screen: the four lanes, their steps and mutes, and a level knob for each ---- */
-static int perf_muted(int r) { return r == 1 && !lane_c_fm ? !dn_on : sq_mute[r]; }
+static int perf_muted(int r) { return r == 4 ? !dn_on : sq_mute[r]; }
 static void perf_toggle(int p)                          /* hold HOME and press the white keys F G A B: lane A..D in or out, on the next bar while playing */
 {
     const int r = ROW_ORD[p];
     if (sq_run) pm_pend[r] ^= 1u; else perf_flip(r);
 }
-static uint32_t perf_led(void) { uint32_t m = 0; for (int p = 0; p < 4; p++) if (!perf_muted(ROW_ORD[p])) m |= 1u << HWK[p]; m |= 1u << HSK[SQCUR(0)]; if (sq_next >= 0 && (plat_ms() & 256u)) m |= 1u << HSK[sq_next]; return m; }   /* the pads of the lanes that are playing */
+static uint32_t perf_led(void) { uint32_t m = 0; for (int p = 0; p < 5; p++) if (!perf_muted(ROW_ORD[p])) m |= 1u << HWK[p]; m |= 1u << HSK[SQCUR(0)]; if (sq_next >= 0 && (plat_ms() & 256u)) m |= 1u << HSK[sq_next]; return m; }   /* the pads of the lanes that are playing */
 static void gfx_home_map(void)                          /* HOME held: the lanes in short, and under them what every key does, drawn on a keyboard; what is on is lit (the dials stay below) */
 {
     static const uint8_t WK[16] = {0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26};
-    static const char *const SECS[6] = {"IN", "M1", "M2", "BU", "CH", "BR"}, *const LN[4] = {"A", "B", "C", "D"};
+    static const char *const SECS[6] = {"IN", "M1", "M2", "BU", "CH", "BR"}, *const LN[5] = {"A", "B", "C", "D", "E"};
     cv_begin(240, 120, C_BLACK);
-    for (int p = 0; p < 4; p++) {                       /* the lanes, a line each */
-        const int r = ROW_ORD[p], mu = perf_muted(r), sel = r == arow, y = 15 * p;
+    for (int p = 0; p < 5; p++) {                       /* the lanes, a line each */
+        const int r = ROW_ORD[p], mu = perf_muted(r), sel = r == arow, y = 12 * p;
         char t[2] = {row_letter(r), 0}, nm[20];
-        if (sel) cv_rect(0, y, 240, 14, FILL);
-        cv_text(6, y + 2, &FONT_XS, t, mu ? C_DIM : sel ? C_HI : C_GRAY);
+        if (sel) cv_rect(0, y, 240, 11, FILL);
+        cv_text(6, y, &FONT_XS, t, mu ? C_DIM : sel ? C_HI : C_GRAY);
         if (r == 0) trim_name(&APRE(banks[0].cur), nm);
         else if (r == 2) { nm[0] = 0; cat(nm, KITN[drm.kit]); cat(nm, " KIT"); }
-        else if (r == 1 && !lane_c_fm) { nm[0] = 0; cat(nm, "DRONE"); }
+        else if (r == 4) { nm[0] = 0; cat(nm, "DRONE"); }
         else { nm[0] = 0; cat(nm, r == 1 ? fmi[1].p.name : bp_nm()); }
-        cv_text(22, y + 2, &FONT_XS, nm, mu ? C_DIM : C_WHITE);
-        const int lvl = r == 3 ? fmst.lvl : r == 1 ? (lane_c_fm ? fmi[1].lvl : dn_p[DN_LVL]) : drm.lvl[r];
-        cv_rect(170, y + 4, 60, 5, C_LINE);
-        cv_rect(170, y + 4, 60 * lvl / 100, 5, mu ? C_DIM : sel ? C_HI : ORG);
-        if (mu) cv_text(130, y + 2, &FONT_XS, "MUTED", RGB(230, 70, 60));
+        cv_text(22, y, &FONT_XS, nm, mu ? C_DIM : C_WHITE);
+        const int lvl = r == 3 ? fmst.lvl : r == 1 ? fmi[1].lvl : r == 4 ? dn_p[DN_LVL] : drm.lvl[r];
+        cv_rect(170, y + 3, 60, 4, C_LINE);
+        cv_rect(170, y + 3, 60 * lvl / 100, 4, mu ? C_DIM : sel ? C_HI : ORG);
+        if (mu) cv_text(130, y, &FONT_XS, "MUTED", RGB(230, 70, 60));
     }
     const uint32_t blink = (plat_ms() / 250u) & 1u;
     for (int w = 0; w < 16; w++) {
         const int k = WK[w], x = w * 15;
         const char *lab = 0; int on = 0;
-        for (int p = 0; p < 4; p++) if (k == HWK[p]) { lab = LN[p]; on = !perf_muted(ROW_ORD[p]); }
+        for (int p = 0; p < 5; p++) if (k == HWK[p]) { lab = LN[p]; on = !perf_muted(ROW_ORD[p]); }
         for (int s = 0; s < 6; s++) if (k == HSK[s]) { lab = SECS[s]; on = s == SQCUR(0) || (sq_next == s && blink); }
         cv_rect(x, 72, 14, 46, lab ? (on ? RGB(120, 72, 16) : RGB(40, 34, 30)) : RGB(24, 24, 24));
         if (lab) cv_text(x + (lab[1] ? 1 : 4), 106, &FONT_XS, lab, on ? C_WHITE : C_GRAY);
@@ -2793,45 +2805,44 @@ static void gfx_home_map(void)                          /* HOME held: the lanes 
     }
     cv_blit(0, 26);
 }
-static uint32_t perf_mask(void) { uint32_t m = 0; for (int p = 0; p < 4; p++) if (!perf_muted(ROW_ORD[p])) m |= 1u << p; return m; }
+static uint32_t perf_mask(void) { uint32_t m = 0; for (int p = 0; p < 5; p++) if (!perf_muted(ROW_ORD[p])) m |= 1u << p; return m; }
 static void gfx_rows(void)
 {
     cv_begin(240, 120, C_BLACK);
-    for (int p = 0; p < 4; p++) {
+    for (int p = 0; p < 5; p++) {
         const int r = ROW_ORD[p], mu = perf_muted(r), sel = r == arow;
-        const int y = 1 + 30 * p;
+        const int y = 24 * p;
         const uint16_t edge = sel ? C_HI : C_LINE;
-        cv_rect(2, y, 236, 28, sel ? FILL : C_BLACK);
-        cv_rect(2, y, 236, 1, edge); cv_rect(2, y + 27, 236, 1, edge); cv_rect(2, y, 1, 28, edge); cv_rect(237, y, 1, 28, edge);
+        cv_rect(2, y, 236, 23, sel ? FILL : C_BLACK);
+        cv_rect(2, y, 236, 1, edge); cv_rect(2, y + 22, 236, 1, edge); cv_rect(2, y, 1, 23, edge); cv_rect(237, y, 1, 23, edge);
         char t[24], nm[20];
         t[0] = row_letter(r); t[1] = 0;
-        cv_text(10, y + 7, &FONT_B, t, mu ? C_DIM : sel ? C_HI : C_GRAY);
+        cv_text(9, y + 4, &FONT_B, t, mu ? C_DIM : sel ? C_HI : C_GRAY);
         if (r == 0) trim_name(&APRE(banks[0].cur), nm);
         else if (r == 2) { nm[0] = 0; cat(nm, KITN[drm.kit]); cat(nm, " KIT"); }
-        else if (r == 1 && !lane_c_fm) { nm[0] = 0; cat(nm, "DRONE"); }
+        else if (r == 4) { nm[0] = 0; cat(nm, "DRONE"); }
         else { nm[0] = 0; cat(nm, r == 1 ? fmi[1].p.name : bp_nm()); }
-        cv_text(34, y + 2, &FONT_B, nm, mu ? C_DIM : C_WHITE);
-        if (r == 1 && !lane_c_fm) {
-            cv_text(34, y + 14, &FONT_XS, dn_on ? "SOUNDING" : "OFF", dn_on ? C_HI : C_DIM);
+        cv_text(30, y + 1, &FONT_B, nm, mu ? C_DIM : C_WHITE);
+        if (r == 4) {
+            cv_text(112, y + 5, &FONT_XS, dn_on ? "SOUNDING" : "OFF", dn_on ? C_HI : C_DIM);
+            if (!sq_empty(4, SQCUR(4))) for (int i = 0; i < 8; i++) {
+                const int on = sqe[SQCUR(4)].n[i % (sqe[SQCUR(4)].len ? sqe[SQCUR(4)].len : 1)] != 0, head = sq_run && i == sq_stp[4] % 8;
+                cv_rect(30 + i * 10, y + 16, 8, 4, head ? C_WHITE : on ? (mu ? C_DIM : ORG) : C_LINE);
+            }
         } else {
             for (int i = 0; i < 16; i++) {                                   /* the first bar of the pattern, and where it is now */
                 int on = 0;
                 if (r == 2) { const SqD *dd = sqdp(); const int s = i % dd->len; for (int j = 0; j < NDRUM; j++) if (DB(dd->d, j, s)) on = 1; }
                 else on = sq_cnt(r, i % sqm(r)->len) > 0;
                 const int head = sq_run && i == sq_stp[r] % 16;
-                cv_rect(34 + i * 8, y + 18, 6, 6, head ? C_WHITE : on ? (mu ? C_DIM : ORG) : C_LINE);
+                cv_rect(30 + i * 5, y + 16, 4, 4, head ? C_WHITE : on ? (mu ? C_DIM : ORG) : C_LINE);
             }
         }
-        const int lvl = r == 3 ? fmst.lvl : r == 1 ? (lane_c_fm ? fmi[1].lvl : dn_p[DN_LVL]) : drm.lvl[r];
-        cv_rect(168, y + 17, 62, 7, C_LINE);                                 /* the level */
-        cv_rect(168, y + 17, 62 * lvl / 100, 7, mu ? C_DIM : sel ? C_HI : ORG);
+        const int lvl = r == 3 ? fmst.lvl : r == 1 ? fmi[1].lvl : r == 4 ? dn_p[DN_LVL] : drm.lvl[r];
+        cv_rect(168, y + 15, 62, 5, C_LINE);                                 /* the level */
+        cv_rect(168, y + 15, 62 * lvl / 100, 5, mu ? C_DIM : sel ? C_HI : ORG);
         if (pm_pend[r]) cv_text(168, y + 3, &FONT_XS, mu ? "IN NEXT" : "MUTE NEXT", C_HI);
-        else if (r == 1) {                                                   /* ALGO switches this lane's engine: a two-part switch, the one in use filled */
-            cv_rect(150, y + 2, 82, 13, C_LINE);
-            cv_rect(lane_c_fm ? 151 : 177, y + 3, lane_c_fm ? 25 : 54, 11, C_HI);
-            cv_text(157, y + 1, &FONT_XS, "FM", lane_c_fm ? C_BLACK : C_GRAY);
-            cv_text(184, y + 1, &FONT_XS, "DRONE", lane_c_fm ? C_GRAY : C_BLACK);
-        } else if (mu) cv_text(168, y + 3, &FONT_XS, "MUTED", RGB(230, 70, 60));
+        else if (mu && r != 4) cv_text(168, y + 3, &FONT_XS, "MUTED", RGB(230, 70, 60));
     }
     cv_blit(0, 26);
 }
@@ -2979,7 +2990,8 @@ static void sq_paste(void)                              /* the section copied, o
     static const uint8_t lm[3] = {0, 1, 3};
     for (int i = 0; i < 3; i++) *sqm_at(lm[i], p) = *sqm_at(lm[i], sq_clip);
     sqd.p[p] = sqd.p[sq_clip];
-    for (int m = 0; m < 3; m++) { for (int i = 0; i < aut_n[m][sq_clip]; i++) aut_e[m][p][i] = aut_e[m][sq_clip][i]; aut_n[m][p] = aut_n[m][sq_clip]; }
+    sqw_flush(); sqe[p] = sqe[sq_clip]; sqw_p = -1;
+    for (int m = 0; m < 4; m++) { for (int i = 0; i < aut_n[m][sq_clip]; i++) aut_e[m][p][i] = aut_e[m][sq_clip][i]; aut_n[m][p] = aut_n[m][sq_clip]; }
     message = "PASTED";
     sq_clamp();
 }
@@ -2988,12 +3000,15 @@ static void sq_clear_sec(void)                          /* every lane of the sec
     const int p = SQCUR(arow);
     for (int i = 0; i < 3; i++) { SqM *m = sqm_at(i == 2 ? 3 : i, p); for (int st = 0; st < SQ_STEPS; st++) { m->f[st] = 0; for (int j = 0; j < SQ_POLY; j++) m->n[st][j] = 0; } }
     sq_dclear(&sqd.p[p]);
+    for (int st = 0; st < SQ_STEPS; st++) sqe[p].n[st] = 0;
+    if (sqw_p == p) sqw_p = -1;
     aut_wipe(p);
     sq_clamp();
 }
 static int sq_lane_has(int r, int p, int a, int b)      /* does a lane of a section hold anything in steps a .. b-1? */
 {
     if (r == 2) { const SqD *d = &sqd.p[p]; for (int i = 0; i < NDRUM; i++) for (int st = a; st < b; st++) if (DB(d->d, i, st)) return 1; return 0; }
+    if (r == 4) { for (int st = a; st < b; st++) if (sqe[p].n[st]) return 1; return 0; }
     const SqM *m = sqm_at(r, p);
     for (int st = a; st < b; st++) if (m->n[st][0] || m->n[st][1] || m->n[st][2] || m->n[st][3]) return 1;
     return 0;
@@ -3009,16 +3024,16 @@ static void gfx_cards(void)                             /* the six sections as c
         cv_text(x + 6, y + 5, &FONT_XS, SQ_SEC[p], cur ? C_WHITE : emp ? RGB(110, 110, 110) : C_GRAY);
         if (sq_run && cur) cv_rect(x + 62, y + 6, 6, 6, C_WHITE);
         int longest = 1;
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < 5; i++) {
             const int r = ROW_ORD[i];
-            const int len = r == 2 ? sqd.p[p].len : sqm_at(r, p)->len, w = (len + 1) / 2, yy = y + 18 + 6 * i;
+            const int len = r == 2 ? sqd.p[p].len : r == 4 ? sqe[p].len : sqm_at(r, p)->len, w = (len + 1) / 2, yy = y + 16 + 5 * i;
             if (len > longest) longest = len;
             cv_rect(x + 5, yy, w < 64 ? w : 64, 4, RGB(30, 30, 30));
             for (int c = 0; c < w; c++) if (sq_lane_has(r, p, 2 * c, 2 * c + 2 < len ? 2 * c + 2 : len)) cv_rect(x + 5 + c, yy, 1, 4, cur ? C_HI : RGB(150, 100, 30));
         }
-        if (p == sq_clip) cv_text(x + 47, y + 40, &FONT_XS, "COPY", RGB(215, 60, 60));
-        if (emp) cv_text(x + 6, y + 40, &FONT_XS, "EMPTY", RGB(70, 70, 70));
-        else { char b[8]; num(longest, b); cv_text(x + 6, y + 40, &FONT_XS, b, RGB(120, 120, 120)); }
+        if (p == sq_clip) cv_text(x + 47, y + 43, &FONT_XS, "COPY", RGB(215, 60, 60));
+        if (emp) cv_text(x + 6, y + 43, &FONT_XS, "EMPTY", RGB(70, 70, 70));
+        else { char b[8]; num(longest, b); cv_text(x + 6, y + 43, &FONT_XS, b, RGB(120, 120, 120)); }
     }
     cv_blit(0, 26);
 }
@@ -3670,7 +3685,7 @@ static void draw_page(void)
             cv_text(10, 10, &FONT_XS, "THE SUN PLAYS AFTER 30 SECONDS UNTOUCHED", C_GRAY);
             cv_text(10, 26, &FONT_XS, "TURN IT OFF TO KEEP THE SCREEN AS IT IS", C_GRAY);
             cv_blit(0, 26); cells_begin();
-            switch_cell(0, "SCREENSAVER", !acfg.pad[0], acfg.pad[0] ? "OFF" : "ON");
+            switch_cell(0, "SUN", !acfg.pad[0], acfg.pad[0] ? "OFF" : "ON");
             cells_end();
             break;
         }
@@ -3804,7 +3819,7 @@ static void draw_page(void)
         break;
     }
     case PG_DUCK: {                                     /* EDIT's last page on lanes A and C: the kick's duck */
-        const int ln = arow == 1 ? 1 : 0;
+        const int ln = arow == 4 ? 2 : arow == 1 ? 1 : 0;
         fx_strip("DUCK", duck_p[ln * 2] ? "ON" : "OFF"); gfx_duck(); cells_begin();
         pct(duck_p[ln * 2], t[0]); fmt_time(0.06f + (float)duck_p[ln * 2 + 1] / 100.0f * 0.40f, t[1]);
         cell(0, "DUCK", duck_p[ln * 2], t[0]); cell(1, "TIME", duck_p[ln * 2 + 1], t[1]);
@@ -3884,8 +3899,8 @@ static void draw_page(void)
         if (btn_held_home) { gfx_rows(); draw_dials(); break; }      /* HOME held: the key map in place of the lanes, and the four knobs are the selected lane's own (its HOME dials) */
         gfx_rows();
         cells_begin();
-        num(drm.lvl[0], t[0]); num(drm.lvl[2], t[2]); num(fmst.lvl, t[3]); num(lane_c_fm ? fmi[1].lvl : dn_p[DN_LVL], t[1]);
-        cell(0, "LEVEL A", drm.lvl[0], t[0]); cell(1, "LEVEL B", fmst.lvl, t[3]); cell(2, "LEVEL C", lane_c_fm ? fmi[1].lvl : dn_p[DN_LVL], t[1]); cell(3, "LEVEL D", drm.lvl[2], t[2]);
+        num(drm.lvl[0], t[0]); num(arow == 4 ? dn_p[DN_LVL] : drm.lvl[2], t[2]); num(fmst.lvl, t[3]); num(fmi[1].lvl, t[1]);
+        cell(0, "LEVEL A", drm.lvl[0], t[0]); cell(1, "LEVEL B", fmst.lvl, t[3]); cell(2, "LEVEL C", fmi[1].lvl, t[1]); cell(3, arow == 4 ? "LEVEL E" : "LEVEL D", arow == 4 ? dn_p[DN_LVL] : drm.lvl[2], t[2]);
         cells_end();
         break;
     }
@@ -4012,11 +4027,11 @@ static void turn(int k, int d)
         else if (k < 2) knob(&rowset[srow].ds[5 + k], d);
         else if (k == 2) pick(&rowset[srow].ds[7], d, 2);
         break;
-    case PG_DUCK: if (k < 2) { knob(&duck_p[(arow == 1 ? 2 : 0) + k], d); eq_dirty = 1; } break;
+    case PG_DUCK: if (k < 2) { knob(&duck_p[(arow == 4 ? 4 : arow == 1 ? 2 : 0) + k], d); eq_dirty = 1; } break;
     case PG_EQ: if (arow) { knob(&eq3_p[eq3_ix()][k], d); eq_dirty = 1; } else knob(&rowset[srow].eq[1 + 4 * grp + k], d); break;
     case PG_ROWS:
         if (btn_held_home) { home_pend = 2; knob(home_p(k), d); if (IS_FM && k == 0 && !UIF->ft) UIF->ft = 1; if (arow == 2) push_row(2, 1, hdrum); else aut_rec(arow, k, *home_p(k)); break; }      /* HOME held: the selected lane's HOME knobs (and a release no longer goes to its page) */
-        if (k == 0) knob(&drm.lvl[0], d); else if (k == 1) knob(&fmst.lvl, d); else if (k == 2) knob(lane_c_fm ? &fmi[1].lvl : &dn_p[DN_LVL], d); else if (k == 3) knob(&drm.lvl[2], d);
+        if (k == 0) knob(&drm.lvl[0], d); else if (k == 1) knob(&fmst.lvl, d); else if (k == 2) knob(&fmi[1].lvl, d); else if (k == 3) knob(arow == 4 ? &dn_p[DN_LVL] : &drm.lvl[2], d);
         break;
     case PG_DRM:
         knob(&drm.p[drm.kit][grp][k], d);
@@ -4256,7 +4271,7 @@ static void input(void)
         uint32_t bit = 1u << k;
         if ((keys & bit) && !(old_keys & bit)) {
             if (page == PG_ROWS && home_pend && (btn & (1u << B_HOME))) {        /* the lanes page: HOME held, the first four white keys mute the lanes */
-                for (int w = 0; w < 4; w++) if (k == HWK[w]) { perf_toggle(w); redraw = 1; }
+                for (int w = 0; w < 5; w++) if (k == HWK[w]) { perf_toggle(w); redraw = 1; }
                 for (int c = 0; c < SQ_NPAT; c++) if (k == HSK[c]) { sec_key(c); redraw = 1; }
                 { const int sl = hslot(k); if (sl >= 0 && hmap[sl] < NFX) { pf_on |= 1u << hmap[sl]; redraw = 1; } }
                 home_pend = 2;
@@ -4284,7 +4299,7 @@ static void input(void)
                 }
                 continue;
             }
-            const int kr = arow == 3 ? 3 : arow == 1 ? 1 : srow;                       /* the row these keys play */
+            const int kr = arow == 4 ? 4 : arow == 3 ? 3 : arow == 1 ? 1 : srow;                       /* the row these keys play */
             int base = 53 + k + 12 * set.octave, notes[5], n = 1;     /* key 0 is F3 */
             prow[k] = (uint8_t)kr;
             if (kr == 1) redraw = 1;
@@ -4462,7 +4477,7 @@ static void input(void)
             int m = BSMOD + (da > 0 ? 1 : -1); m = m < 0 ? 0 : m >= BS_NMOD ? BS_NMOD - 1 : m;
             bp.wob = (uint8_t)((bp.wob & 7) | (m << 3)); message = BS_MODN[m]; changed_pre = 1; redraw = 1; da = 0;
         }
-        if (da && page == PG_ROWS) { lane_c_switch(da > 0); redraw = 1; changed_pre = 1; }      /* ALGO: lane C's engine only; SELECT moves between the lanes */      /* ALGO moves between the lanes, but on lane C it chooses the engine (FM or drone) */
+        (void)0;      /* ALGO: lane C's engine only; SELECT moves between the lanes */      /* ALGO moves between the lanes, but on lane C it chooses the engine (FM or drone) */
         if (ds && page == PG_ROWS) { step_row(ds > 0 ? 1 : -1, 0); redraw = 1; changed_pre = 1; }
         else if (ds && (page == PG_OSC || page == PG_PW || page == PG_FILT || page == PG_UNI || (page == PG_DUCK && arow == 0))) {   /* EDIT: OSC, FILTER, PWM, UNISON in turn */
             int pos = page == PG_OSC ? 0 : page == PG_FILT ? 1 : page == PG_PW ? 2 : page == PG_UNI ? 3 : 4;
@@ -4558,6 +4573,7 @@ static void frame_inner(void)
 {
     static int moving;
     input();
+    sqw_flush();                                        /* the drone's steps edited this frame go to where the sequencer reads them */
     if (!saver_on && !intro_on && !acfg.pad[0] && page != PG_SUN && plat_ms() - idle_t >= SAVER_MS) {     /* nobody has touched it: the sun */
         saver_on = 1; saver_pg = page; saver_grp = grp; page = PG_SUN; redraw = 1;
     }
@@ -4641,7 +4657,7 @@ static void frame_inner(void)
                 info[5] = ' '; info[6] = 0;
                 cat(info, TAGS[APRE(ACUR).tag]);
                 if (arow == 2) { info[0] = 'D'; info[1] = ' '; info[2] = 0; cat(info, "DRUMS "); cat(info, DRUMN[hdrum]); }
-                if (IS_DR) { char nn[8]; info[0] = 'C'; info[1] = ' '; info[2] = 0; cat(info, "DRONE "); note_name(dn_p[DN_ROOT], nn); cat(info, nn); cat(info, dn_on ? " ON" : " OFF"); }
+                if (IS_DR) { char nn[8]; info[0] = 'E'; info[1] = ' '; info[2] = 0; cat(info, "DRONE "); note_name(dn_p[DN_ROOT], nn); cat(info, nn); cat(info, dn_on ? " ON" : " OFF"); }
                 if (IS_BASS) {
                     info[0] = 'B'; info[1] = ' '; info[2] = (char)('0' + (bp_slot + 1) / 10); info[3] = (char)('0' + (bp_slot + 1) % 10); info[4] = ' '; info[5] = 0;
                     cat(info, "BASS "); cat(info, BS_MODN[BSMOD]);
