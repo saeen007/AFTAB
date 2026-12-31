@@ -1057,7 +1057,7 @@ static int sg_enc(void)                                 /* the length written, o
         int cnt = 0;
         for (int p = 0; p < SQ_NPAT; p++) if (!sq_empty(5, p)) cnt++;
         if (cnt || sq_mute[5] || gr_p[GR_LVL] != 70 || gr_p[GR_TONE] != 50 || gr_p[GR_DEC] != 50 || gr_p[GR_RV] != 20 || gr_p[GR_DL] != 10) {
-            NEED(9); b[n++] = 0x48;
+            NEED(9); b[n++] = 0x49;
             b[n++] = gr_p[GR_LVL]; b[n++] = gr_p[GR_RV]; b[n++] = gr_p[GR_DL]; b[n++] = gr_p[GR_TONE]; b[n++] = gr_p[GR_DEC]; b[n++] = gr_p[GR_GEN]; b[n++] = sq_mute[5] ? 1 : 0;
             b[n++] = (uint8_t)cnt;
             for (int p = 0; p < SQ_NPAT; p++) if (!sq_empty(5, p)) {
@@ -1157,8 +1157,9 @@ static int sg_dec(int total, int apply)                 /* the packed patterns b
         if (apply) sqw_p = -1;
     }
     if (apply) { for (int p = 0; p < SQ_NPAT; p++) { sqg[p].len = 16; sq_gclear(&sqg[p]); } sq_mute[5] = 0; gr_made = 0; }      /* songs saved before the groove have none */
-    if (n + 9 <= total && (b[n] == 0x47 || b[n] == 0x48)) {      /* the groove (lane F; the first version, 0x47, had eight sounds) */
-        const int ns = b[n] == 0x47 ? 8 : NPERC;
+    if (n + 9 <= total && (b[n] == 0x47 || b[n] == 0x48 || b[n] == 0x49)) {      /* the groove (lane F; 0x47 and 0x48 were made with eight and twelve sounds: the six left are kept) */
+        static const int8_t GMAP[12] = {0, -1, -1, 1, 2, 3, 4, -1, -1, -1, 5, -1};
+        const int old = b[n] != 0x49, ns = b[n] == 0x47 ? 8 : b[n] == 0x48 ? 12 : NPERC;
         const uint8_t *c = b + n + 1; const int gc = c[7]; n += 9;
         for (int i = 0; i < 6; i++) if (c[i] > 100) return 0;
         if (c[6] > 1 || gc > SQ_NPAT) return 0;
@@ -1170,8 +1171,11 @@ static int sg_dec(int total, int apply)                 /* the packed patterns b
             if (apply) {
                 SqG *q = &sqg[p]; q->len = (uint8_t)len;
                 for (int i = 0; i < ns; i++) for (int w = 0; w < 2; w++) {
-                    uint32_t *d = w ? q->da[i] : q->d[i]; for (int x = 0; x < SQ_DW; x++) d[x] = 0;
-                    for (int k = 0; k < nb; k++) d[k >> 2] |= (uint32_t)b[n + k] << ((k & 3) * 8);
+                    const int di = old ? GMAP[i] : i;
+                    if (di >= 0) {
+                        uint32_t *d = w ? q->da[di] : q->d[di]; for (int x = 0; x < SQ_DW; x++) d[x] = 0;
+                        for (int k = 0; k < nb; k++) d[k >> 2] |= (uint32_t)b[n + k] << ((k & 3) * 8);
+                    }
                     n += nb;
                 }
             } else n += 2 * ns * nb;
@@ -2255,8 +2259,8 @@ static void groove_icon(int hit)                        /* the groove lane's pic
     if (gr_made) { char b[8]; b[0] = (char)('1' + gr_p[GR_VAR] % GVAR); b[1] = ' '; b[2] = 'O'; b[3] = 'F'; b[4] = ' '; b[5] = (char)('0' + GVAR); b[6] = 0; cv_text(10, 30, &FONT_XS, b, C_HI); }
     for (int i = 0; i < NPERC; i++) {
         const int on = gvv[i].on && gvv[i].tc < (int)(0.12f * SR);
-        cv_rect(6 + 19 * i, 56, 17, 24, on ? RGB(255, 225, 150) : RGB(60, 36, 10));
-        cv_text(6 + 19 * i + (i & 1 ? 0 : 0), 86 + 10 * (i & 1), &FONT_XS, PERCS[i], on ? C_WHITE : C_GRAY);
+        cv_rect(10 + 38 * i, 56, 34, 24, on ? RGB(255, 225, 150) : RGB(60, 36, 10));
+        cv_text(14 + 38 * i, 86, &FONT_XS, PERCS[i], on ? C_WHITE : C_GRAY);
     }
     (void)hit;
     cv_blit(0, 38);
@@ -3199,9 +3203,9 @@ static void gfx_seq(void)
     const int len = SQLEN(arow), base = sq_view_base();      /* sixteen steps are shown: the bar the cursor is in (while the GATE turns, the one where the note ends) */
     cv_begin(240, 120, C_BLACK);
     if (IS_DRM) {                                      /* eleven lanes of sixteen steps (the groove: eight) */
-        const int ph = IS_GR ? 9 : 10;                 /* (twelve rows for the groove: a little closer) */
+        const int ph = 10;
         for (int l = 0; l < NSND; l++) {
-            cv_text(2, IS_GR ? 9 * l - 1 : 1 + 10 * l, &FONT_XS, IS_GR ? PERCS[l] : DRUMS[l], l == sq_lane ? C_HI : C_DIM);
+            cv_text(2, 1 + 10 * l, &FONT_XS, IS_GR ? PERCS[l] : DRUMS[l], l == sq_lane ? C_HI : C_DIM);
             for (int i = 0; i < 16; i++) {
                 int s = base + i, on = sq_don(l, s), ac = sq_dac(l, s);
                 int x = 36 + 12 * i, y = ph * l;
