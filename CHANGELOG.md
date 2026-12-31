@@ -4,6 +4,7 @@ Versions follow `MAJOR.MINOR.PATCH`. Each release is a git tag and a GitHub Rele
 Work in progress is listed under **Unreleased** until a version is cut.
 
 ## Unreleased
+- NEW SONG now sets every lane's reverb and delay sends to 0 (lanes A to F).
 - Drum and groove grid: on the SEQ step pages the black keys now play and pick the sound (low to high), and the white keys are the steps, with no need for step recording to be on. The picked sound's black key is lit.
 - **Groove, a sixth lane (F):** six percussion sounds (shaker, which swells in and varies hit to hit; clave; two congas; agogo; triangle), played by the sequencer (steps, accents, recording, sections, mute, level, sends). A GENRE knob (13 genres) and a GENERATE button write a groove of that genre into the section, four grooves for each; your own can be made on the step grid. HOME and mute keys: lanes A to F are now F, G, A, B, C and D with HOME held, and the section keys move up one (E F G A B C). It is saved with the song.
 - Less CPU: the drums' hat and crash smoothing costs less (and the low cowbell does without it), drum tails end when they are 60 dB down, and a mono lane A does not run its voice while it is silent, and the FM envelopes are worked out every fourth sample (about a fifth less FM CPU). The sound is unchanged.

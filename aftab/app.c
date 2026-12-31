@@ -1275,7 +1275,7 @@ static int song_undo(void)                              /* the slot the last sav
     return 1;
 }
 static uint32_t sg_new_t;                               /* when NEW was first pressed (it asks twice) */
-static void song_new(void)                              /* a blank groove: every section and the song list emptied, the lanes unmuted and stopped; the sounds stay */
+static void song_new(void)                              /* a blank groove: every section and the song list emptied, the lanes unmuted and stopped, every send at nothing; the sounds stay */
 {
     seq_stop();
     seq_clean();
@@ -1283,6 +1283,9 @@ static void song_new(void)                              /* a blank groove: every
     sq_mute[5] = 0; pm_pend[5] = 0;
     aut_all_clear();
     sq_goto(0);
+    for (int r = 0; r < NROW; r++) rowset[r].rv[4] = rowset[r].dl[4] = 0;      /* every lane's sends to the reverb and the delay start at nothing */
+    bp.rv = bp.dl = 0; fmi[1].p.rv = fmi[1].p.dl = 0; fm_apply(&fmi[1]);
+    dn_p[DN_RV] = dn_p[DN_DL] = 0; drm.lvl[1] = drm.ds = 0; gr_p[GR_RV] = gr_p[GR_DL] = 0;
 }
 static int song_load(void)                              /* the groove back as it was saved: 1 done, 0 an empty slot, -1 a slot that cannot be read */
 {
