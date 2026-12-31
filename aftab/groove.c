@@ -29,7 +29,7 @@ static uint8_t gr_p[8] = {70, 20, 10, 50, 50, 0, 0, 0};                  /* LEVE
 #define GR_GEN 5
 #define GR_VAR 6
 static uint8_t gr_made;                                  /* the lane's section holds the groove GENERATE made (a hit put in or taken out by hand clears it) */
-static DV gvv[NPERC];
+static DV gvv[NPERC] PLAT_POOL;                          /* (in the pool: the main RAM is full) */
 static uint8_t gr_u[NPERC][4];
 static int gr_genre(void) { const int g = (int)gr_p[GR_GEN] * NGEN / 101; return g < 0 ? 0 : g >= NGEN ? NGEN - 1 : g; }
 static void gr_trigger(int s)

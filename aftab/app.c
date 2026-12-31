@@ -309,6 +309,7 @@ static void panic_all(void)
             for (int s = 0; s < 4; s++) vs[r][i].z[s] = 0;
         }
     for (int i = 0; i < NDRUM; i++) drvv[i].on = 0;
+    for (int i = 0; i < NPERC; i++) gvv[i].on = 0;
 }
 
 static int alloc_voice(int r, int note)                 /* the same note, a free voice, the oldest releasing, then (STEAL): the oldest, the lowest, the highest or none (-1) */
@@ -839,6 +840,7 @@ static void cfg_save(void) { for (int i = 0; i < 6; i++) acfg.gp[i] = gr_p[i]; f
 static void song_init(void);
 void app_init(void)
 {
+    for (int i = 0; i < NPERC; i++) gvv[i].on = 0;       /* (the pool starts as it was left) */
     cfg_load(); hm_cand = hmap[0];
     for (int b = 0; b < NBANK; b++)
     {
