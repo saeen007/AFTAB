@@ -4390,8 +4390,18 @@ static void input(void)
                 home_pend = 2;
                 continue;
             }
-            if (page == PG_SEQ && grp != 0 && step_rec && IS_DRM && !(sq_run && sq_rec) && !ci_on) {          /* the drum grid: keys 1..16 are the steps of the sound being edited */
-                int st = wstep(k);                      /* white keys only: black keys do nothing here */
+            if (page == PG_SEQ && grp != 0 && IS_DRM && !ci_on) {          /* the drum grid: the black keys are the sounds (low to high), the white keys the 16 steps of the sound being edited */
+                const int bs = hslot(k);
+                if (bs >= 0) {                          /* a black key: hear that sound, and it is the one being edited (and recorded, while REC runs) */
+                    if (bs < NSND) {
+                        sq_lane = bs; push_row(arow, 1, bs);
+                        if (sq_run && sq_rec) seq_rec_hit(arow, bs);
+                        if (arow == 2) hdrum = bs;
+                        redraw = 1;
+                    }
+                    continue;
+                }
+                int st = (sq_run && sq_rec) ? -1 : wstep(k);       /* a white key: a step (not while recording live) */
                 if (st >= 0 && st < 16) {
                     st += sq_curs / 16 * 16;                 /* the keys are the steps of the bar on the screen */
                     if (st < SQLEN(arow)) {
@@ -4662,6 +4672,7 @@ static void input(void)
             if (s % 4 == 0 && st < SQLEN(arow)) beat |= 1u << kk;
             if (sq_run && st == sq_stp[arow]) head |= 1u << kk;
         }
+        if (sq_lane >= 0 && sq_lane < NSND) on |= 1u << HKEY[sq_lane];        /* the black key of the sound being edited */
         plat_lights(btn, on | keys, ~btn, beat, 2);
         plat_lights_mid(oct_led, head & ~on);           /* the step playing, a little brighter than the beat marks */
     } else {
