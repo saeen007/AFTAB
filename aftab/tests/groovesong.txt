@@ -1,0 +1,60 @@
+wait 4500
+tap HOME
+wait 300
+tap HOME
+wait 400
+spin SELECT 1
+wait 100
+spin SELECT 1
+wait 100
+spin SELECT 1
+wait 100
+spin SELECT 1
+wait 100
+spin SELECT 1
+wait 100
+tap HOME
+wait 400
+spin K1 1
+wait 200
+spin K1 1
+wait 200
+spin K1 1
+wait 200
+spin K2 1
+wait 300
+spin K2 1
+wait 300
+shot g_before.png
+shot g_before.png
+tap HOME
+wait 300
+tap SAVE
+wait 500
+tap SAVE
+wait 800
+shot saved.png
+shot saved.png
+reboot
+wait 4500
+tap HOME
+wait 300
+tap HOME
+wait 400
+tap SAVE
+wait 500
+spin K2 1
+wait 400
+spin K2 -1
+wait 400
+shot load.png
+shot load.png
+tap HOME
+wait 400
+tap PLAY
+wav l.wav
+wait 4000
+wavstop
+tap PLAY
+shot after.png
+shot after.png

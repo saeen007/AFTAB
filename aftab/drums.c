@@ -167,14 +167,8 @@ static float dec_k(float sec) { return fm_expf(-6.9078f / (fm_maxf(sec, 0.002f) 
 static volatile uint32_t kick_n;                        /* counts every kick struck: each lane that ducks keeps its own place in it */
 static volatile int bs_kick;                            /* the kick struck: the bass ducks (read on the other core) */
 static volatile int drum_last = -1;                     /* the sound struck last (keys or sequencer): the home screen follows it */
-static void drum_trigger(int s)
+static void dv_trigger(DV *d, const DrumP *p, const uint8_t *u, int s)       /* start a sound: its tables, its settings, its voice */
 {
-    if (s < 0 || s >= NDRUM) return;
-    drum_last = s;
-    if (s == 0) { bs_kick = 1; kick_n++; }
-    const DrumP *p = &DP[drm.kit][s];
-    const uint8_t *u = drm.p[drm.kit][s];
-    DV *d = &drvv[s];
     float dmul = fm_exp2f(((float)u[0] - 50.0f) * 0.04f);       /* decay: x0.25 .. x4 */
     float tmul = fm_exp2f(((float)u[1] - 50.0f) * 0.01f);       /* tone: pitch +-half an octave */
     float tf = fm_exp2f(((float)u[1] - 50.0f) * 0.025f);        /* tone: filters +-1.25 octaves */
@@ -192,6 +186,13 @@ static void drum_trigger(int s)
     static const float M6[6] = {205.3f, 304.4f, 369.6f, 522.7f, 540.0f, 800.0f};
     for (int i = 0; i < 6; i++) { d->mph[i] = 0.0f; d->mf[i] = M6[i] * (p->kind == 4 ? 1.7f : 1.0f) * tmul / SR; }
     if (p->kind == 3) { d->mf[0] = 540.0f * tmul / SR; d->mf[1] = 800.0f * tmul / SR; }
+}
+static void drum_trigger(int s)
+{
+    if (s < 0 || s >= NDRUM) return;
+    drum_last = s;
+    if (s == 0) { bs_kick = 1; kick_n++; }
+    dv_trigger(&drvv[s], &DP[drm.kit][s], drm.p[drm.kit][s], s);
     if (s == D_CH) drvv[D_OH].on = 0;                              /* a closed hat chokes the open one */
 }
 
@@ -216,14 +217,13 @@ static void drum_midi(int note)                                  /* General MIDI
 }
 
 /* adds the drums into fxb (through the master effects, by each sound's send) and byp (round them) */
-static void drum_render(float *fxb, float *byp, int n)
+static void dv_render(DV *vv, const DrumP *P, const uint8_t (*U)[4], int nv, float rl, float *fxb, float *byp, int n)
 {
-    const float rl = (float)drm.lvl[2] / 100.0f;
-    for (int s = 0; s < NDRUM; s++) {
-        DV *d = &drvv[s];
+    for (int s = 0; s < nv; s++) {
+        DV *d = &vv[s];
         if (!d->on) continue;
-        const DrumP *p = &DP[drm.kit][s];
-        const uint8_t *u = drm.p[drm.kit][s];
+        const DrumP *p = &P[s];
+        const uint8_t *u = U[s];
         const float lev = (float)u[2] / 70.0f * rl * d->vel, send = (float)u[3] / 100.0f;
         for (int i = 0; i < n; i++) {
             float x = 0.0f;
@@ -283,3 +283,4 @@ static void drum_render(float *fxb, float *byp, int n)
         if (d->e1 < 1e-3f && d->en < 1e-3f && d->em < 1e-3f && d->tc > 1500) d->on = 0;      /* a tail 60 dB down is gone */
     }
 }
+static void drum_render(float *fxb, float *byp, int n) { dv_render(drvv, DP[drm.kit], drm.p[drm.kit], NDRUM, (float)drm.lvl[2] / 100.0f, fxb, byp, n); }

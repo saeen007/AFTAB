@@ -12,6 +12,7 @@ static int enc_watch(int e) { const int d = (plat_enc)(e); if (d) idle_t = plat_
 #define plat_enc(e) enc_watch(e)
 #include "fx.c"
 #include "drums.c"
+#include "groove.c"
 
 #define MAGIC 0x534C5640u
 #define MAGIC_V4 0x534C563Fu                       /* the version before the new engine pages (sounds of 94 bytes) */
@@ -270,6 +271,9 @@ static void apply(void) { apply_row(srow); }            /* the screens edit row 
 #define AR_R (arow == 1 ? 1 : 0)                          /* the arpeggiator on screen: lane C's when that lane is the one being edited, else the synth's */
 #define IS_DR (arow == 4)                                 /* the drone lane: E */
 #define KDR(k) ((k) == 4)
+#define IS_GR (arow == 5)                                 /* the groove lane: F */
+#define IS_DRM (arow == 2 || arow == 5)                   /* a lane of hits on a grid: the drums or the groove */
+#define NSND (arow == 5 ? NPERC : NDRUM)                  /* its sounds */
 static uint32_t drone_led(void);
 static int hdrum;                                       /* the sound the home screen shows and edits: the last key pressed */
 static int fm_sounding_ui(void);
@@ -280,6 +284,7 @@ static int any_active(void)                             /* a voice of the row be
     if (IS_BASS) return bass_sounding();
     if (IS_FM) return fm_sounding_ui();
     if (IS_DR) return dn_active();
+    if (IS_GR) return gr_active();
     if (arow == 2) return drvv[hdrum].on && (float)drvv[hdrum].tc < 0.12f * SR;
     for (int i = 0; i < NVOICE; i++)
         if (vs[srow][i].stage) return 1;
@@ -423,7 +428,7 @@ static struct { float dl[APP_BLOCK], dr[APP_BLOCK], sd[APP_BLOCK], sr[APP_BLOCK]
 static float wetl[APP_BLOCK], wetr[APP_BLOCK], pdbus[APP_BLOCK], prbus[APP_BLOCK], wring_l[512], wring_r[512];
 static volatile uint32_t wrw, wrr;
 static int jp_pn;
-static struct { uint8_t rv[8], dl[5]; float sl, sr; int n, bon; float mg0[4], mg1[4]; } jp;     /* what the job works from, taken before it starts */
+static struct { uint8_t rv[8], dl[5]; float sl, sr; int n, bon; float mg0[6], mg1[6]; } jp;     /* what the job works from, taken before it starts */
 static int two_cores;
 static void core2_job(uint32_t arg)
 {
@@ -459,6 +464,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         if (e & 0x200) panic_all();
         else if (row == 7) seq_cmd(e & 127);                  /* row 7: the sequencer's commands */
         else if (row == 2) { if (e & 0x100) drum_trigger(e & 127); }
+        else if (row == 5) { if (e & 0x100) gr_trigger(e & 127); }
         else note_in(row, e & 127, (e & 0x100) != 0);
     }
     while (plat_midi_in(&pkt, &port)) {
@@ -486,8 +492,8 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     /* the work is split over the chip's two cores: the second takes the FM engines and the shared delay and
      * reverb (working on the block before this one: the echoes and the room are one block, 6 ms, late, which nobody hears) */
     jp.n = (int)n; jp.bon = 0;
-    {   static float mg_prev[4] = {1.0f, 1.0f, 1.0f, 1.0f};
-        for (int r = 0; r < 4; r++) { jp.mg0[r] = mg_prev[r]; jp.mg1[r] = sq_mute[r] ? 0.0f : 1.0f; mg_prev[r] = jp.mg1[r]; }   /* a muted lane is silent, whatever plays it */
+    {   static float mg_prev[6] = {1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};
+        for (int r = 0; r < 6; r++) { jp.mg0[r] = mg_prev[r]; jp.mg1[r] = sq_mute[r] ? 0.0f : 1.0f; mg_prev[r] = jp.mg1[r]; }   /* a muted lane is silent, whatever plays it */
     }
     for (int i = 0; i < 8; i++) jp.rv[i] = rowset[0].rv[i];
     for (int i = 0; i < 5; i++) jp.dl[i] = rowset[0].dl[i];
@@ -515,6 +521,15 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     for (uint32_t i = 0; i < n; i++) { const float g = jp.mg0[2] + (jp.mg1[2] - jp.mg0[2]) * (float)i / (float)n; tmp[i] *= g; byp[i] *= g; }
     {   const float dsd = (float)drm.ds / 100.0f, dsr = (float)drm.lvl[1] / 100.0f;             /* the drums' sends: to the delay, to the reverb */
         for (uint32_t i = 0; i < n; i++) { dryl[i] += byp[i]; dryr[i] += byp[i]; dbus[i] += tmp[i] * dsd; rbus[i] += tmp[i] * dsr; } }
+    if (gr_active()) {                                  /* the groove (lane F): its level, and its sends to the delay and the reverb */
+        for (uint32_t i = 0; i < n; i++) tmp[i] = byp[i] = 0.0f;
+        gr_render(tmp, byp, (int)n);
+        const float gsd = (float)gr_p[GR_DL] / 100.0f, gsr = (float)gr_p[GR_RV] / 100.0f;
+        for (uint32_t i = 0; i < n; i++) {
+            const float g = jp.mg0[5] + (jp.mg1[5] - jp.mg0[5]) * (float)i / (float)n;
+            dryl[i] += byp[i] * g; dryr[i] += byp[i] * g; dbus[i] += tmp[i] * g * gsd; rbus[i] += tmp[i] * g * gsr;
+        }
+    }
     if (dn_active()) {                                  /* the drone (lane E): its level and sends */
         const float lv = (float)dn_p[DN_LVL] / 100.0f, sd = (float)dn_p[DN_DL] / 100.0f, sr = (float)dn_p[DN_RV] / 100.0f;
         static float rowr[APP_BLOCK];
@@ -777,7 +792,7 @@ static int hslot(int k) { for (int s = 0; s < NPFX; s++) if (HKEY[s] == k) retur
 /* ---- Settings (kept in OBJ_CFG; more will join Bluetooth here) ---- */
 #define NKIT_C 5                                        /* the kits kept in the config's first list (the ones after it are in kx) */
 #define KCF(k, d, i) (*((k) < NKIT_B + NKIT_C ? &acfg.kp[(k) - NKIT_B][d][i] : &acfg.kx[d][i]))
-typedef struct { uint32_t magic; uint8_t ble_off; int8_t tune; uint8_t pad[2]; uint8_t dr[40]; uint8_t ca[10]; uint8_t e3[12]; uint8_t us; uint8_t pad3[1]; uint8_t kp[NKIT_C][NDRUM][4]; uint8_t hm[11]; uint8_t dk[4]; uint8_t kx[NDRUM][4]; uint8_t dk2[2]; uint8_t e4[4]; } Cfg;   /* us: the song slot the last save or delete changed, plus one (0x80: it was empty), for UNDO */      /* tune: master tune in cents */
+typedef struct { uint32_t magic; uint8_t ble_off; int8_t tune; uint8_t pad[2]; uint8_t dr[40]; uint8_t ca[10]; uint8_t e3[12]; uint8_t us; uint8_t pad3[1]; uint8_t kp[NKIT_C][NDRUM][4]; uint8_t hm[11]; uint8_t dk[4]; uint8_t kx[NDRUM][4]; uint8_t dk2[2]; uint8_t e4[4]; uint8_t gp[8]; } Cfg;   /* us: the song slot the last save or delete changed, plus one (0x80: it was empty), for UNDO */      /* tune: master tune in cents */
 #define CFG_MAGIC 0x43464731u
 static Cfg acfg;
 int aftab_ble_off(void) { return acfg.ble_off; }
@@ -789,6 +804,7 @@ static void cfg_load(void)
     if (cn >= (int)(offsetof(Cfg, hm) + NPFX)) { unsigned seen = 0; int ok = 1; for (int i = 0; i < NPFX; i++) { const int e = acfg.hm[i] == 255 ? NFX : (int)acfg.hm[i] - 1; if (e < 0 || e > NFX || (e < NFX && (seen >> e & 1u))) ok = 0; else if (e < NFX) seen |= 1u << e; } if (ok) for (int i = 0; i < NPFX; i++) hmap[i] = acfg.hm[i] == 255 ? (uint8_t)HNONE : (uint8_t)(acfg.hm[i] - 1); }
     for (int i = 0; i < 6; i++) duck_p[i] = 0;          /* the ducks of lanes A, C and E (a config from before them has none) */
     if (cn >= (int)(offsetof(Cfg, dk2) + 2) && acfg.dk2[0] <= 100 && acfg.dk2[1] <= 100) { duck_p[4] = acfg.dk2[0]; duck_p[5] = acfg.dk2[1]; }
+    if (cn >= (int)(offsetof(Cfg, gp) + 8)) { int ok = 1; for (int i = 0; i < 6; i++) if (acfg.gp[i] > 100) ok = 0; if (ok) for (int i = 0; i < 6; i++) gr_p[i] = acfg.gp[i]; }      /* the groove lane's settings */
     if (cn >= (int)(offsetof(Cfg, e4) + 4) && acfg.e4[0] <= 100 && acfg.e4[1] <= 100 && acfg.e4[2] <= 100 && acfg.e4[3] <= 100) for (int i = 0; i < 4; i++) eq3_p[3][i] = acfg.e4[i];
     if (cn >= (int)(offsetof(Cfg, dk) + 4) && acfg.dk[0] <= 100 && acfg.dk[1] <= 100 && acfg.dk[2] <= 100 && acfg.dk[3] <= 100) for (int i = 0; i < 4; i++) duck_p[i] = acfg.dk[i];
     for (int i = 0; i < DN_N; i++) if (acfg.dr[i] > 100) acfg.dr[i] = DN_DEF[i];
@@ -819,7 +835,7 @@ static void cfg_load(void)
     }
 }
 static int cfg_dirty;                                  /* the tune was turned: kept once the page is left (not at every click: the flash) */
-static void cfg_save(void) { for (int i = 0; i < 4; i++) acfg.dk[i] = duck_p[i]; acfg.dk2[0] = duck_p[4]; acfg.dk2[1] = duck_p[5]; for (int i = 0; i < 4; i++) acfg.e4[i] = eq3_p[3][i]; for (int i = 0; i < NPFX; i++) acfg.hm[i] = hmap[i] >= NFX ? 255 : (uint8_t)(hmap[i] + 1); for (int i = 0; i < 32; i++) acfg.dr[i] = dn_p[i]; for (int i = 0; i < 10; i++) acfg.ca[i] = arp_c[i]; for (int i = 0; i < 12; i++) acfg.e3[i] = eq3_p[i >> 2][i & 3]; for (int k = NKIT_B; k < NKIT; k++) for (int d = 0; d < NDRUM; d++) for (int i = 0; i < 4; i++) KCF(k, d, i) = drm.p[k][d][i]; plat_store_save(OBJ_CFG, &acfg, sizeof acfg); }
+static void cfg_save(void) { for (int i = 0; i < 6; i++) acfg.gp[i] = gr_p[i]; for (int i = 0; i < 4; i++) acfg.dk[i] = duck_p[i]; acfg.dk2[0] = duck_p[4]; acfg.dk2[1] = duck_p[5]; for (int i = 0; i < 4; i++) acfg.e4[i] = eq3_p[3][i]; for (int i = 0; i < NPFX; i++) acfg.hm[i] = hmap[i] >= NFX ? 255 : (uint8_t)(hmap[i] + 1); for (int i = 0; i < 32; i++) acfg.dr[i] = dn_p[i]; for (int i = 0; i < 10; i++) acfg.ca[i] = arp_c[i]; for (int i = 0; i < 12; i++) acfg.e3[i] = eq3_p[i >> 2][i & 3]; for (int k = NKIT_B; k < NKIT; k++) for (int d = 0; d < NDRUM; d++) for (int i = 0; i < 4; i++) KCF(k, d, i) = drm.p[k][d][i]; plat_store_save(OBJ_CFG, &acfg, sizeof acfg); }
 static void song_init(void);
 void app_init(void)
 {
@@ -1034,6 +1050,22 @@ static int sg_enc(void)                                 /* the length written, o
             }
         }
     }
+    {                                                   /* the groove (lane F): a mark, its settings and mute, how many sections, then each: its place, its length, how many bytes a row, and the hits and accents of each sound */
+        int cnt = 0;
+        for (int p = 0; p < SQ_NPAT; p++) if (!sq_empty(5, p)) cnt++;
+        if (cnt || sq_mute[5] || gr_p[GR_LVL] != 70 || gr_p[GR_TONE] != 50 || gr_p[GR_DEC] != 50 || gr_p[GR_RV] != 20 || gr_p[GR_DL] != 10) {
+            NEED(9); b[n++] = 0x47;
+            b[n++] = gr_p[GR_LVL]; b[n++] = gr_p[GR_RV]; b[n++] = gr_p[GR_DL]; b[n++] = gr_p[GR_TONE]; b[n++] = gr_p[GR_DEC]; b[n++] = gr_p[GR_GEN]; b[n++] = sq_mute[5] ? 1 : 0;
+            b[n++] = (uint8_t)cnt;
+            for (int p = 0; p < SQ_NPAT; p++) if (!sq_empty(5, p)) {
+                const SqG *q = &sqg[p]; int span = q->len;
+                for (int st = SQ_STEPS - 1; st >= span; st--) { int u = 0; for (int i = 0; i < NPERC; i++) if (DB(q->d, i, st) || DB(q->da, i, st)) u = 1; if (u) { span = st + 1; break; } }
+                const int nb = (span + 7) / 8;
+                NEED(3 + 2 * NPERC * nb); b[n++] = (uint8_t)p; b[n++] = q->len; b[n++] = (uint8_t)nb;
+                for (int i = 0; i < NPERC; i++) for (int w = 0; w < 2; w++) for (int k = 0; k < nb; k++) b[n++] = (uint8_t)((w ? q->da[i][k >> 2] : q->d[i][k >> 2]) >> ((k & 3) * 8));
+            }
+        }
+    }
     {                                                   /* the automation: a mark, how many lists, then for each its lane and section (lane * 8 + section), its length and its moves */
         int tracks = 0; for (int m = 0; m < 4; m++) for (int p = 0; p < SQ_NPAT; p++) if (aut_n[m][p]) tracks++;
         if (tracks) {
@@ -1120,6 +1152,26 @@ static int sg_dec(int total, int apply)                 /* the packed patterns b
             n += span;
         }
         if (apply) sqw_p = -1;
+    }
+    if (apply) { for (int p = 0; p < SQ_NPAT; p++) { sqg[p].len = 16; sq_gclear(&sqg[p]); } sq_mute[5] = 0; gr_made = 0; }      /* songs saved before the groove have none */
+    if (n + 9 <= total && b[n] == 0x47) {               /* the groove (lane F) */
+        const uint8_t *c = b + n + 1; const int gc = c[7]; n += 9;
+        for (int i = 0; i < 6; i++) if (c[i] > 100) return 0;
+        if (c[6] > 1 || gc > SQ_NPAT) return 0;
+        if (apply) { gr_p[GR_LVL] = c[0]; gr_p[GR_RV] = c[1]; gr_p[GR_DL] = c[2]; gr_p[GR_TONE] = c[3]; gr_p[GR_DEC] = c[4]; gr_p[GR_GEN] = c[5]; sq_mute[5] = c[6]; }
+        for (int t = 0; t < gc; t++) {
+            NEED(3); const int p = b[n], len = b[n + 1], nb = b[n + 2]; n += 3;
+            if (p >= SQ_NPAT || len < 1 || len > SQ_STEPS || nb > SQ_STEPS / 8 || nb * 8 < len) return 0;
+            NEED(2 * NPERC * nb);
+            if (apply) {
+                SqG *q = &sqg[p]; q->len = (uint8_t)len;
+                for (int i = 0; i < NPERC; i++) for (int w = 0; w < 2; w++) {
+                    uint32_t *d = w ? q->da[i] : q->d[i]; for (int x = 0; x < SQ_DW; x++) d[x] = 0;
+                    for (int k = 0; k < nb; k++) d[k >> 2] |= (uint32_t)b[n + k] << ((k & 3) * 8);
+                    n += nb;
+                }
+            } else n += 2 * NPERC * nb;
+        }
     }
     if (apply) aut_all_clear();                         /* songs saved before the automation have none */
     if (n + 2 <= total && b[n] == 0x44) {
@@ -1220,6 +1272,7 @@ static void song_new(void)                              /* a blank groove: every
     seq_stop();
     seq_clean();
     for (int r = 0; r < 4; r++) { sq_mute[r] = 0; pm_pend[r] = 0; }
+    sq_mute[5] = 0; pm_pend[5] = 0;
     aut_all_clear();
     sq_goto(0);
 }
@@ -1926,7 +1979,7 @@ static uint8_t home_pend;                               /* HOME is down: 1 = a t
 static uint32_t home_t0;                                /* when HOME went down */
 static uint32_t home_t; static int home_map;            /* when HOME went down, and whether it has been held long enough for the key map */
 static int btn_held_home;                               /* HOME is held on the lanes page (the pads mute the lanes) */
-static const uint8_t HSK[SQ_NPAT] = {9, 11, 12, 14, 16, 18};   /* the six white keys after the lanes (D E F G A B) pick the sections */
+static const uint8_t HSK[SQ_NPAT] = {11, 12, 14, 16, 18, 19};   /* the six white keys after the lanes (E F G A B C) pick the sections */
 static void sec_key(int c)                             /* a section asked for while the lanes page is held: it begins when this one ends */
 {
     if (!sq_run) { sq_goto(c); sq_next = -1; return; }
@@ -1934,7 +1987,7 @@ static void sec_key(int c)                             /* a section asked for wh
     if (sq_next == c || c == SQCUR(0)) { sq_next = -1; message = "CANCELLED"; }
     else { sq_next = (int8_t)c; message = SQ_SEC[c]; }
 }
-static const uint8_t HWK[5] = {0, 2, 4, 6, 7};          /* the first five white keys: F G A B C (lanes A to E) */
+static const uint8_t HWK[6] = {0, 2, 4, 6, 7, 9};          /* the first six white keys: F G A B C D (lanes A to F) */
 
 /* the name of the chord that chord_notes gives for the pitch class pc: the quality only ("m7", "maj7", "7", "m7b5" ...) */
 static void chord_quality(int pc, char *q)
@@ -2098,7 +2151,7 @@ static void gfx_glo(void)                               /* the four settings, a 
 
 /* ---- pages ---- */
 static void pct(int v, char *t);
-static uint8_t *home_p(int k) { if (IS_BASS) return k == 0 ? &bp.cut : k == 1 ? &bp.res : k == 2 ? &bp.drv : &bp.sub; if (IS_DR) return &dn_p[k == 0 ? DN_TILT : k == 1 ? DN_ODD : k == 2 ? DN_SPREAD : DN_TONE]; if (arow == 2) return &drm.p[drm.kit][hdrum][k < 2 ? 1 - k : k];      /* TONE first, then DECAY (the drum's own cells keep DECAY first) */ if (IS_FM) return k == 0 ? &UIF->fcut : k == 1 ? &UIF->br : k == 2 ? &fmp.dl : &fmp.rv; return k == 0 ? &set.v[1][0] : k == 1 ? &set.v[2][1] : k == 2 ? &rowset[0].dl[4] : &rowset[0].rv[4]; }       /* FREQ RESO, then the sends to the delay and reverb (lane C: CUTOFF VIBRATO then the same sends) */
+static uint8_t *home_p(int k) { if (IS_BASS) return k == 0 ? &bp.cut : k == 1 ? &bp.res : k == 2 ? &bp.drv : &bp.sub; if (IS_DR) return &dn_p[k == 0 ? DN_TILT : k == 1 ? DN_ODD : k == 2 ? DN_SPREAD : DN_TONE]; if (IS_GR) return k == 0 ? &gr_p[GR_GEN] : k == 1 ? &gr_p[7] : k == 2 ? &gr_p[GR_TONE] : &gr_p[GR_DEC]; if (arow == 2) return &drm.p[drm.kit][hdrum][k < 2 ? 1 - k : k];      /* TONE first, then DECAY (the drum's own cells keep DECAY first) */ if (IS_FM) return k == 0 ? &UIF->fcut : k == 1 ? &UIF->br : k == 2 ? &fmp.dl : &fmp.rv; return k == 0 ? &set.v[1][0] : k == 1 ? &set.v[2][1] : k == 2 ? &rowset[0].dl[4] : &rowset[0].rv[4]; }       /* FREQ RESO, then the sends to the delay and reverb (lane C: CUTOFF VIBRATO then the same sends) */
 static uint8_t *auto_p(int r, int k)                    /* the HOME knob k of lane r, whichever lane is on the screen */
 {
     if (r == 3) return k == 0 ? &bp.cut : k == 1 ? &bp.res : k == 2 ? &bp.drv : &bp.sub;
@@ -2172,27 +2225,43 @@ static int aut_play(void)                               /* the recorded moves in
 }
 static void draw_dials(void)                            /* HOME: the four dials under the wave */
 {
-    static const char *const NAME[4] = {"FREQ", "DECAY", "DLY SEND", "REV SEND"}, *const FNAME[4] = {"CUTOFF", "BRIGHT", "DLY SEND", "REV SEND"}, *const DNAME[4] = {"TONE", "DECAY", "LEVEL", "FX"}, *const RNAME[4] = {"TILT", "ODD/EVEN", "SPREAD", "TONE"}, *const BNAME[4] = {"CUTOFF", "RESO", "DRIVE", "SUB"};
+    static const char *const NAME[4] = {"FREQ", "DECAY", "DLY SEND", "REV SEND"}, *const FNAME[4] = {"CUTOFF", "BRIGHT", "DLY SEND", "REV SEND"}, *const DNAME[4] = {"TONE", "DECAY", "LEVEL", "FX"}, *const GNAME[4] = {"GENRE", "GENERATE", "TONE", "DECAY"}, *const RNAME[4] = {"TILT", "ODD/EVEN", "SPREAD", "TONE"}, *const BNAME[4] = {"CUTOFF", "RESO", "DRIVE", "SUB"};
     cv_begin(240, 90, C_BLACK);
     for (int k = 0; k < 4; k++) {
         char t[10];
         const int v = *home_p(k);
-        if (IS_BASS && k == 0) hz_txt(bs_cut_hz(v), t);
+        if (IS_GR && k == 0) { t[0] = 0; const char *g = GENN[gr_genre()]; int i = 0; while (g[i] && i < 9) { t[i] = g[i]; i++; } t[i] = 0; }
+        else if (IS_GR && k == 1) { t[0] = 'T'; t[1] = 'U'; t[2] = 'R'; t[3] = 'N'; t[4] = 0; }
+        else if (IS_BASS && k == 0) hz_txt(bs_cut_hz(v), t);
         else if (IS_FM && k == 0) hz_txt(fm_flt_hz(v), t);
         else if (!IS_FM && !IS_BASS && !IS_DR && arow == 0 && k == 1) fmt_time(v ? tsec(v, 0.01f) : 0.0f, t);
-        else if (IS_FM || IS_BASS || arow == 2 || IS_DR || k >= 2) pct(v, t);
+        else if (IS_FM || IS_BASS || arow == 2 || IS_DR || IS_GR || k >= 2) pct(v, t);
         else if (k == 0) hz_txt(30.0f * fm_exp2f((float)v * 0.09f), t); else num(v, t);
         sun(30 + 60 * k, 30, v);
-        cv_text(IS_FM || IS_DR || IS_BASS || k >= 2 ? 12 + 60 * k : 16 + 60 * k, 58, &FONT_XS, IS_BASS ? BNAME[k] : IS_DR ? RNAME[k] : arow == 2 ? DNAME[k] : IS_FM ? FNAME[k] : NAME[k], C_GRAY);
+        cv_text(IS_FM || IS_DR || IS_BASS || IS_GR || k >= 2 ? 12 + 60 * k : 16 + 60 * k, 58, &FONT_XS, IS_GR ? GNAME[k] : IS_BASS ? BNAME[k] : IS_DR ? RNAME[k] : arow == 2 ? DNAME[k] : IS_FM ? FNAME[k] : NAME[k], C_GRAY);
         cv_text(arow >= 1 || k >= 2 ? 22 + 60 * k : k == 0 ? 14 + 60 * k : 22 + 60 * k, 74, &FONT_XS, t, C_WHITE);
     }
     cv_blit(0, 148);
 }
 
+static void groove_icon(int hit)                        /* the groove lane's picture: its genre, the groove, and the eight sounds lit as they sound */
+{
+    cv_begin(240, 108, C_BLACK);
+    cv_text(10, 8, &FONT_B, gr_made ? GPATS[gr_genre()][gr_p[GR_VAR] % GVAR].name : "YOUR GROOVE", C_WHITE);
+    if (gr_made) { char b[8]; b[0] = (char)('1' + gr_p[GR_VAR] % GVAR); b[1] = ' '; b[2] = 'O'; b[3] = 'F'; b[4] = ' '; b[5] = (char)('0' + GVAR); b[6] = 0; cv_text(10, 30, &FONT_XS, b, C_HI); }
+    for (int i = 0; i < NPERC; i++) {
+        const int on = gvv[i].on && gvv[i].tc < (int)(0.12f * SR);
+        cv_rect(10 + 28 * i, 56, 24, 24, on ? RGB(255, 225, 150) : RGB(60, 36, 10));
+        cv_text(12 + 28 * i, 86, &FONT_XS, PERCS[i], on ? C_WHITE : C_GRAY);
+    }
+    (void)hit;
+    cv_blit(0, 38);
+}
 static void drone_pic(int on);
 static void draw_wave(int playing_now)
 {
     if (IS_DR) { drone_pic(playing_now); return; }
+    if (IS_GR) { groove_icon(playing_now); return; }
     if (arow == 2) { drum_icon(hdrum, playing_now); return; }
     float f = set.poly ? last_hz[srow] : vs[srow][0].freq;
     if (IS_BASS) f = bass_hz_ui();
@@ -2234,9 +2303,9 @@ static int eq_dirty;                                   /* an EQ was turned: kept
 static int page_ngrp(void) { return page == PG_SONG ? 2 : page == PG_BASS ? (grp < 3 ? 3 : 1) : page == PG_DRN ? DN_NPG : page == PG_FM ? 10 : page == PG_OSC ? 1 : page == PG_ENV ? 2 : page == PG_LFO ? 2 : page == PG_DRM ? NDRUM : page == PG_SEQ ? 4 : page == PG_ARP ? 3 : page == PG_GLO ? 6 : page == PG_REV ? 2 : page == PG_CHO || page == PG_DIS ? (arow ? 1 : 2) : page == PG_EQ ? (arow ? 1 : 2) : 1; }
 static int page_ntype(void) { return page == PG_FM ? 8 : page == PG_ARP ? ARP_N : page == PG_REV ? 3 : page == PG_DLY ? 4 : page == PG_CHO ? 2 : page == PG_DIS ? 5 : page == PG_EQ ? (arow ? 1 : 2) : page == PG_FILT ? FT_N : page == PG_DRM ? NKIT : 1; }
 /* the send the REV and DLY pages edit: the lane being edited's own (the synth, the FM, the drums) */
-static uint8_t *rev_send(void) { return IS_DR ? &dn_p[DN_RV] : arow == 2 ? &drm.lvl[1] : IS_FM ? &fmp.rv : IS_BASS ? &bp.rv : &rowset[srow].rv[4]; }
-static uint8_t *dly_send(void) { return IS_DR ? &dn_p[DN_DL] : arow == 2 ? &drm.ds : IS_FM ? &fmp.dl : IS_BASS ? &bp.dl : &rowset[srow].dl[4]; }
-static const char *send_name(void) { return arow == 4 ? "SEND D" : arow == 1 ? "SEND C" : arow == 2 ? "SEND E" : IS_BASS ? "SEND B" : "SEND A"; }
+static uint8_t *rev_send(void) { return IS_GR ? &gr_p[GR_RV] : IS_DR ? &dn_p[DN_RV] : arow == 2 ? &drm.lvl[1] : IS_FM ? &fmp.rv : IS_BASS ? &bp.rv : &rowset[srow].rv[4]; }
+static uint8_t *dly_send(void) { return IS_GR ? &gr_p[GR_DL] : IS_DR ? &dn_p[DN_DL] : arow == 2 ? &drm.ds : IS_FM ? &fmp.dl : IS_BASS ? &bp.dl : &rowset[srow].dl[4]; }
+static const char *send_name(void) { return arow == 5 ? "SEND F" : arow == 4 ? "SEND D" : arow == 1 ? "SEND C" : arow == 2 ? "SEND E" : IS_BASS ? "SEND B" : "SEND A"; }
 static uint8_t *page_type(void)
 {
     return page == PG_FM ? &fmp.algo : page == PG_ARP ? &arp_set(AR_R)[0] : page == PG_REV ? &rowset[0].rv[0] : page == PG_DLY ? &rowset[0].dl[0] : page == PG_CHO ? &rowset[srow].ch[0] : page == PG_DIS ? &rowset[srow].ds[0]
@@ -2739,18 +2808,19 @@ static void gfx_fm(void)
 
 /* ---- rows: A, B, the drums and the FM engine ---- */
 static void set_arow(int a);
-static const int8_t ROW_ORD[5] = {0, 3, 1, 4, 2}, SEQ_ORD[3] = {0, 3, 2};             /* the order on screen: A (the synth), B (FM), C (drums); inside the drums stay row 2, FM row 3, and row 1 is no longer used */
-static char row_letter(int r) { return r == 4 ? 'D' : r == 2 ? 'E' : r == 1 ? 'C' : r == 3 ? 'B' : 'A'; }
+static const int8_t ROW_ORD[6] = {0, 3, 1, 4, 2, 5}, SEQ_ORD[3] = {0, 3, 2};             /* the order on screen: A (the synth), B (FM), C (drums); inside the drums stay row 2, FM row 3, and row 1 is no longer used */
+static char row_letter(int r) { return r == 5 ? 'F' : r == 4 ? 'D' : r == 2 ? 'E' : r == 1 ? 'C' : r == 3 ? 'B' : 'A'; }
 static void note_name(int n, char *t);
 static void step_row(int d, int wrap)
 {
     int p = 0;
-    for (int i = 0; i < 5; i++) if (ROW_ORD[i] == arow) p = i;
+    for (int i = 0; i < 6; i++) if (ROW_ORD[i] == arow) p = i;
     p += d;
-    p = wrap ? (p + 5) % 5 : p < 0 ? 0 : p > 4 ? 4 : p;
+    p = wrap ? (p + 6) % 6 : p < 0 ? 0 : p > 5 ? 5 : p;
     set_arow(ROW_ORD[p]);
 }
-static void set_arow(int a) { arow = a < 0 ? 0 : a > 4 ? 4 : a; if (arow == 0) srow = 0; }
+static int sq_lane;
+static void set_arow(int a) { arow = a < 0 ? 0 : a > 5 ? 5 : a; if (arow == 0) srow = 0; if (arow == 5 && sq_lane >= NPERC) sq_lane = 0; }
 
 static void trim_name(const Preset *p, char *o)
 {
@@ -2767,23 +2837,24 @@ static void perf_toggle(int p)                          /* hold HOME and press t
     const int r = ROW_ORD[p];
     if (sq_run) pm_pend[r] ^= 1u; else perf_flip(r);
 }
-static uint32_t perf_led(void) { uint32_t m = 0; for (int p = 0; p < 5; p++) if (!perf_muted(ROW_ORD[p])) m |= 1u << HWK[p]; m |= 1u << HSK[SQCUR(0)]; if (sq_next >= 0 && (plat_ms() & 256u)) m |= 1u << HSK[sq_next]; return m; }   /* the pads of the lanes that are playing */
+static uint32_t perf_led(void) { uint32_t m = 0; for (int p = 0; p < 6; p++) if (!perf_muted(ROW_ORD[p])) m |= 1u << HWK[p]; m |= 1u << HSK[SQCUR(0)]; if (sq_next >= 0 && (plat_ms() & 256u)) m |= 1u << HSK[sq_next]; return m; }   /* the pads of the lanes that are playing */
 static void gfx_home_map(void)                          /* HOME held: the lanes in short, and under them what every key does, drawn on a keyboard; what is on is lit (the dials stay below) */
 {
     static const uint8_t WK[16] = {0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26};
-    static const char *const SECS[6] = {"IN", "M1", "M2", "BU", "CH", "BR"}, *const LN[5] = {"A", "B", "C", "D", "E"};
+    static const char *const SECS[6] = {"IN", "M1", "M2", "BU", "CH", "BR"}, *const LN[6] = {"A", "B", "C", "D", "E", "F"};
     cv_begin(240, 120, C_BLACK);
-    for (int p = 0; p < 5; p++) {                       /* the lanes, a line each */
-        const int r = ROW_ORD[p], mu = perf_muted(r), sel = r == arow, y = 12 * p;
+    for (int p = 0; p < 6; p++) {                       /* the lanes, a line each */
+        const int r = ROW_ORD[p], mu = perf_muted(r), sel = r == arow, y = 10 * p;
         char t[2] = {row_letter(r), 0}, nm[20];
-        if (sel) cv_rect(0, y, 240, 11, FILL);
+        if (sel) cv_rect(0, y, 240, 10, FILL);
         cv_text(6, y, &FONT_XS, t, mu ? C_DIM : sel ? C_HI : C_GRAY);
         if (r == 0) trim_name(&APRE(banks[0].cur), nm);
         else if (r == 2) { nm[0] = 0; cat(nm, KITN[drm.kit]); cat(nm, " KIT"); }
         else if (r == 4) { nm[0] = 0; cat(nm, "DRONE"); }
+        else if (r == 5) { nm[0] = 0; cat(nm, GENN[gr_genre()]); cat(nm, " GROOVE"); }
         else { nm[0] = 0; cat(nm, r == 1 ? fmi[1].p.name : bp_nm()); }
         cv_text(22, y, &FONT_XS, nm, mu ? C_DIM : C_WHITE);
-        const int lvl = r == 3 ? fmst.lvl : r == 1 ? fmi[1].lvl : r == 4 ? dn_p[DN_LVL] : drm.lvl[r];
+        const int lvl = r == 5 ? gr_p[GR_LVL] : r == 3 ? fmst.lvl : r == 1 ? fmi[1].lvl : r == 4 ? dn_p[DN_LVL] : drm.lvl[r];
         cv_rect(170, y + 3, 60, 4, C_LINE);
         cv_rect(170, y + 3, 60 * lvl / 100, 4, mu ? C_DIM : sel ? C_HI : ORG);
         if (mu) cv_text(130, y, &FONT_XS, "MUTED", RGB(230, 70, 60));
@@ -2792,7 +2863,7 @@ static void gfx_home_map(void)                          /* HOME held: the lanes 
     for (int w = 0; w < 16; w++) {
         const int k = WK[w], x = w * 15;
         const char *lab = 0; int on = 0;
-        for (int p = 0; p < 5; p++) if (k == HWK[p]) { lab = LN[p]; on = !perf_muted(ROW_ORD[p]); }
+        for (int p = 0; p < 6; p++) if (k == HWK[p]) { lab = LN[p]; on = !perf_muted(ROW_ORD[p]); }
         for (int s = 0; s < 6; s++) if (k == HSK[s]) { lab = SECS[s]; on = s == SQCUR(0) || (sq_next == s && blink); }
         cv_rect(x, 72, 14, 46, lab ? (on ? RGB(120, 72, 16) : RGB(40, 34, 30)) : RGB(24, 24, 24));
         if (lab) cv_text(x + (lab[1] ? 1 : 4), 106, &FONT_XS, lab, on ? C_WHITE : C_GRAY);
@@ -2807,44 +2878,46 @@ static void gfx_home_map(void)                          /* HOME held: the lanes 
     }
     cv_blit(0, 26);
 }
-static uint32_t perf_mask(void) { uint32_t m = 0; for (int p = 0; p < 5; p++) if (!perf_muted(ROW_ORD[p])) m |= 1u << p; return m; }
+static uint32_t perf_mask(void) { uint32_t m = 0; for (int p = 0; p < 6; p++) if (!perf_muted(ROW_ORD[p])) m |= 1u << p; return m; }
 static void gfx_rows(void)
 {
     cv_begin(240, 120, C_BLACK);
-    for (int p = 0; p < 5; p++) {
+    for (int p = 0; p < 6; p++) {
         const int r = ROW_ORD[p], mu = perf_muted(r), sel = r == arow;
-        const int y = 24 * p;
+        const int y = 20 * p;
         const uint16_t edge = sel ? C_HI : C_LINE;
-        cv_rect(2, y, 236, 23, sel ? FILL : C_BLACK);
-        cv_rect(2, y, 236, 1, edge); cv_rect(2, y + 22, 236, 1, edge); cv_rect(2, y, 1, 23, edge); cv_rect(237, y, 1, 23, edge);
+        cv_rect(2, y, 236, 19, sel ? FILL : C_BLACK);
+        cv_rect(2, y, 236, 1, edge); cv_rect(2, y + 18, 236, 1, edge); cv_rect(2, y, 1, 19, edge); cv_rect(237, y, 1, 19, edge);
         char t[24], nm[20];
         t[0] = row_letter(r); t[1] = 0;
-        cv_text(9, y + 4, &FONT_B, t, mu ? C_DIM : sel ? C_HI : C_GRAY);
+        cv_text(9, y + 1, &FONT_B, t, mu ? C_DIM : sel ? C_HI : C_GRAY);
         if (r == 0) trim_name(&APRE(banks[0].cur), nm);
         else if (r == 2) { nm[0] = 0; cat(nm, KITN[drm.kit]); cat(nm, " KIT"); }
         else if (r == 4) { nm[0] = 0; cat(nm, "DRONE"); }
+        else if (r == 5) { nm[0] = 0; cat(nm, GENN[gr_genre()]); cat(nm, " GROOVE"); }
         else { nm[0] = 0; cat(nm, r == 1 ? fmi[1].p.name : bp_nm()); }
         cv_text(30, y + 1, &FONT_B, nm, mu ? C_DIM : C_WHITE);
         if (r == 4) {
-            cv_text(112, y + 5, &FONT_XS, dn_on ? "SOUNDING" : "OFF", dn_on ? C_HI : C_DIM);
+            cv_text(112, y + 3, &FONT_XS, dn_on ? "SOUNDING" : "OFF", dn_on ? C_HI : C_DIM);
             if (!sq_empty(4, SQCUR(4))) for (int i = 0; i < 8; i++) {
                 const int on = sqe[SQCUR(4)].n[i % (sqe[SQCUR(4)].len ? sqe[SQCUR(4)].len : 1)] != 0, head = sq_run && i == sq_stp[4] % 8;
-                cv_rect(30 + i * 10, y + 16, 8, 4, head ? C_WHITE : on ? (mu ? C_DIM : ORG) : C_LINE);
+                cv_rect(30 + i * 10, y + 15, 8, 3, head ? C_WHITE : on ? (mu ? C_DIM : ORG) : C_LINE);
             }
         } else {
             for (int i = 0; i < 16; i++) {                                   /* the first bar of the pattern, and where it is now */
                 int on = 0;
                 if (r == 2) { const SqD *dd = sqdp(); const int s = i % dd->len; for (int j = 0; j < NDRUM; j++) if (DB(dd->d, j, s)) on = 1; }
+                else if (r == 5) { const SqG *gg = sqgp(); const int s = i % (gg->len ? gg->len : 1); for (int j = 0; j < NPERC; j++) if (DB(gg->d, j, s)) on = 1; }
                 else on = sq_cnt(r, i % sqm(r)->len) > 0;
                 const int head = sq_run && i == sq_stp[r] % 16;
-                cv_rect(30 + i * 5, y + 16, 4, 4, head ? C_WHITE : on ? (mu ? C_DIM : ORG) : C_LINE);
+                cv_rect(30 + i * 5, y + 15, 4, 3, head ? C_WHITE : on ? (mu ? C_DIM : ORG) : C_LINE);
             }
         }
-        const int lvl = r == 3 ? fmst.lvl : r == 1 ? fmi[1].lvl : r == 4 ? dn_p[DN_LVL] : drm.lvl[r];
-        cv_rect(168, y + 15, 62, 5, C_LINE);                                 /* the level */
-        cv_rect(168, y + 15, 62 * lvl / 100, 5, mu ? C_DIM : sel ? C_HI : ORG);
-        if (pm_pend[r]) cv_text(168, y + 3, &FONT_XS, mu ? "IN NEXT" : "MUTE NEXT", C_HI);
-        else if (mu && r != 4) cv_text(168, y + 3, &FONT_XS, "MUTED", RGB(230, 70, 60));
+        const int lvl = r == 5 ? gr_p[GR_LVL] : r == 3 ? fmst.lvl : r == 1 ? fmi[1].lvl : r == 4 ? dn_p[DN_LVL] : drm.lvl[r];
+        cv_rect(168, y + 13, 62, 4, C_LINE);                                 /* the level */
+        cv_rect(168, y + 13, 62 * lvl / 100, 4, mu ? C_DIM : sel ? C_HI : ORG);
+        if (pm_pend[r]) cv_text(168, y + 2, &FONT_XS, mu ? "IN NEXT" : "MUTE NEXT", C_HI);
+        else if (mu && r != 4) cv_text(168, y + 2, &FONT_XS, "MUTED", RGB(230, 70, 60));
     }
     cv_blit(0, 26);
 }
@@ -2966,7 +3039,7 @@ static void gfx_res(void)
 }
 
 /* ---- the sequencer ---- */
-static int sq_curs, sq_lane, sq_last = 60;            /* the step being edited, the drum sound being edited, the last note */
+static int sq_curs, sq_last = 60;            /* the step being edited, the drum sound being edited, the last note */
 static void note_name(int n, char *t)
 {
     int i = 0;
@@ -2977,7 +3050,7 @@ static void note_name(int n, char *t)
 }
 static void seq_cell_val(int s, int *on, int *acc)     /* what step s holds, for the row being edited */
 {
-    if (arow == 2) { *on = sq_don(sq_lane, s); *acc = sq_dac(sq_lane, s); }
+    if (IS_DRM) { *on = sq_don(sq_lane, s); *acc = sq_dac(sq_lane, s); }
     else { *on = sq_cnt(arow, s) != 0; *acc = sqm(arow)->f[s] & 1; }
 }
 static void knob(uint8_t *v, int d);
@@ -2991,7 +3064,7 @@ static void sq_paste(void)                              /* the section copied, o
     if (sq_clip == p) { message = "SAME SECTION"; return; }
     static const uint8_t lm[3] = {0, 1, 3};
     for (int i = 0; i < 3; i++) *sqm_at(lm[i], p) = *sqm_at(lm[i], sq_clip);
-    sqd.p[p] = sqd.p[sq_clip];
+    sqd.p[p] = sqd.p[sq_clip]; sqg[p] = sqg[sq_clip];
     sqw_flush(); sqe[p] = sqe[sq_clip]; sqw_p = -1;
     for (int m = 0; m < 4; m++) { for (int i = 0; i < aut_n[m][sq_clip]; i++) aut_e[m][p][i] = aut_e[m][sq_clip][i]; aut_n[m][p] = aut_n[m][sq_clip]; }
     message = "PASTED";
@@ -3001,7 +3074,7 @@ static void sq_clear_sec(void)                          /* every lane of the sec
 {
     const int p = SQCUR(arow);
     for (int i = 0; i < 3; i++) { SqM *m = sqm_at(i == 2 ? 3 : i, p); for (int st = 0; st < SQ_STEPS; st++) { m->f[st] = 0; for (int j = 0; j < SQ_POLY; j++) m->n[st][j] = 0; } }
-    sq_dclear(&sqd.p[p]);
+    sq_dclear(&sqd.p[p]); sq_gclear(&sqg[p]);
     for (int st = 0; st < SQ_STEPS; st++) sqe[p].n[st] = 0;
     if (sqw_p == p) sqw_p = -1;
     aut_wipe(p);
@@ -3011,6 +3084,7 @@ static int sq_lane_has(int r, int p, int a, int b)      /* does a lane of a sect
 {
     if (r == 2) { const SqD *d = &sqd.p[p]; for (int i = 0; i < NDRUM; i++) for (int st = a; st < b; st++) if (DB(d->d, i, st)) return 1; return 0; }
     if (r == 4) { for (int st = a; st < b; st++) if (sqe[p].n[st]) return 1; return 0; }
+    if (r == 5) { const SqG *g = &sqg[p]; for (int i = 0; i < NPERC; i++) for (int st = a; st < b; st++) if (DB(g->d, i, st)) return 1; return 0; }
     const SqM *m = sqm_at(r, p);
     for (int st = a; st < b; st++) if (m->n[st][0] || m->n[st][1] || m->n[st][2] || m->n[st][3]) return 1;
     return 0;
@@ -3026,12 +3100,12 @@ static void gfx_cards(void)                             /* the six sections as c
         cv_text(x + 6, y + 5, &FONT_XS, SQ_SEC[p], cur ? C_WHITE : emp ? RGB(110, 110, 110) : C_GRAY);
         if (sq_run && cur) cv_rect(x + 62, y + 6, 6, 6, C_WHITE);
         int longest = 1;
-        for (int i = 0; i < 5; i++) {
+        for (int i = 0; i < 6; i++) {
             const int r = ROW_ORD[i];
-            const int len = r == 2 ? sqd.p[p].len : r == 4 ? sqe[p].len : sqm_at(r, p)->len, w = (len + 1) / 2, yy = y + 16 + 5 * i;
+            const int len = r == 2 ? sqd.p[p].len : r == 4 ? sqe[p].len : r == 5 ? sqg[p].len : sqm_at(r, p)->len, w = (len + 1) / 2, yy = y + 14 + 4 * i;
             if (len > longest) longest = len;
-            cv_rect(x + 5, yy, w < 64 ? w : 64, 4, RGB(30, 30, 30));
-            for (int c = 0; c < w; c++) if (sq_lane_has(r, p, 2 * c, 2 * c + 2 < len ? 2 * c + 2 : len)) cv_rect(x + 5 + c, yy, 1, 4, cur ? C_HI : RGB(150, 100, 30));
+            cv_rect(x + 5, yy, w < 64 ? w : 64, 3, RGB(30, 30, 30));
+            for (int c = 0; c < w; c++) if (sq_lane_has(r, p, 2 * c, 2 * c + 2 < len ? 2 * c + 2 : len)) cv_rect(x + 5 + c, yy, 1, 3, cur ? C_HI : RGB(150, 100, 30));
         }
         if (p == sq_clip) cv_text(x + 47, y + 43, &FONT_XS, "COPY", RGB(215, 60, 60));
         if (emp) cv_text(x + 6, y + 43, &FONT_XS, "EMPTY", RGB(70, 70, 70));
@@ -3106,7 +3180,7 @@ static uint32_t sq_gv_t;                                 /* when the GATE knob w
 static int sq_view_base(void)                            /* the first step of the bar shown: the cursor's, or where the note being lengthened ends */
 {
     int at = sq_curs;
-    if (sq_gv_t && plat_ms() - sq_gv_t < 1500u && grp == 1 && arow != 2 && sq_cnt(arow, sq_curs)) {
+    if (sq_gv_t && plat_ms() - sq_gv_t < 1500u && grp == 1 && !IS_DRM && sq_cnt(arow, sq_curs)) {
         const int n = sq_len_idx(arow, sq_curs), L = SQLEN(arow);
         at = sq_curs + (n > 1 ? n - 1 : 0);
         if (at >= L) at = L - 1;
@@ -3120,14 +3194,14 @@ static void gfx_seq(void)
     sq_clamp();
     const int len = SQLEN(arow), base = sq_view_base();      /* sixteen steps are shown: the bar the cursor is in (while the GATE turns, the one where the note ends) */
     cv_begin(240, 120, C_BLACK);
-    if (arow == 2) {                                   /* eleven lanes of sixteen steps */
-        for (int l = 0; l < NDRUM; l++) {
-            cv_text(2, 1 + 10 * l, &FONT_XS, DRUMS[l], l == sq_lane ? C_HI : C_DIM);
+    if (IS_DRM) {                                      /* eleven lanes of sixteen steps (the groove: eight) */
+        for (int l = 0; l < NSND; l++) {
+            cv_text(2, 1 + 10 * l, &FONT_XS, IS_GR ? PERCS[l] : DRUMS[l], l == sq_lane ? C_HI : C_DIM);
             for (int i = 0; i < 16; i++) {
                 int s = base + i, on = sq_don(l, s), ac = sq_dac(l, s);
                 int x = 36 + 12 * i, y = 10 * l;
                 uint16_t c = s >= len ? RGB(25, 25, 25) : on ? (ac ? C_WHITE : C_HI) : (s % 4 == 0 ? RGB(55, 55, 55) : RGB(35, 35, 35));
-                if (sq_run && s == sq_stp[2]) c = on ? C_WHITE : RGB(110, 70, 20);
+                if (sq_run && s == sq_stp[arow]) c = on ? C_WHITE : RGB(110, 70, 20);
                 cv_rect(x, y + 1, 10, 8, c);
                 if (l == sq_lane && s == sq_curs) cv_rect(x - 1, y, 12, 1, C_HI), cv_rect(x - 1, y + 9, 12, 1, C_HI);
             }
@@ -3238,9 +3312,9 @@ static void seq_cells(void)
         cell(3, "MODE", ar_mode * 50, ar_mode == 0 ? "LIVE" : ar_mode == 1 ? "SONG" : "LOOP");
     } else if (grp == 1) {
         num(sq_curs + 1, t[0]);
-        if (arow == 2) {
+        if (IS_DRM) {
             cell(0, "STEP", sq_curs * 100 / (SQ_STEPS - 1), t[0]);
-            cell(1, "SOUND", sq_lane * 10, DRUMS[sq_lane]);
+            cell(1, "SOUND", sq_lane * 100 / (NSND - 1), IS_GR ? PERCS[sq_lane] : DRUMS[sq_lane]);
             button_cell(2, "CLR NOTE", 0);
             cell(3, "HIT", on ? acc ? 100 : 60 : 0, on ? acc ? "ACC" : "ON" : "OFF");
         } else {
@@ -3258,6 +3332,7 @@ static void seq_cells(void)
         cell(0, "SWING", SQSW, t[1]);
         cell(1, "LENGTH", (SQLEN(arow) - 1) * 100 / (SQ_STEPS - 1), t[2]);
         if (arow == 2) { button_cell(2, "RANDOM", 1); button_cell(3, "BREAK", 1); }      /* (the metronome: SEQ + PLAY) */
+        else if (arow == 5) { cell(2, "GENRE", gr_p[GR_GEN], GENN[gr_genre()]); button_cell(3, "GENERATE", 1); }
         else { switch_cell(2, "METRO", sq_metro, sq_metro ? "ON" : "OFF"); button_cell(3, "CLR AUTO", 0); }
     }
     cells_end();
@@ -3268,6 +3343,7 @@ static int sq_rand(int m) { sq_rng = sq_rng * 1664525u + 1013904223u; return (in
 static void seq_clear_row(void)
 {
     if (arow == 2) sq_dclear(sqdp());
+    else if (arow == 5) sq_gclear(sqgp());
     else for (int s = 0; s < SQ_STEPS; s++) { sq_clear_step(arow, s); sqm(arow)->f[s] = 0; }
 }
 /* drum patterns to start from: bars of 16 steps, one string a sound (x a hit, X an accent); two bars each */
@@ -3290,6 +3366,25 @@ static void seq_break(void)
     SQLEN(2) = q->len; sq_clamp();
     message = q->name; say(q->name);
     dpat_i = (dpat_i + 1) % NDPAT;
+}
+static void gr_genre_step(int d) { int g = gr_genre() + (d > 0 ? 1 : -1); g = g < 0 ? 0 : g >= NGEN ? NGEN - 1 : g; gr_p[GR_GEN] = (uint8_t)((g * 101 + 50) / NGEN); }
+static int gr_gen_last = -1, gr_next;                            /* the genre the last GENERATE used: a new genre starts at its first groove */
+static void gr_generate(void)                           /* GENERATE: the lane's section gets the next groove of the genre; each press is the next one */
+{
+    const int g = gr_genre();
+    if (g != gr_gen_last) { gr_next = 0; gr_gen_last = g; }
+    const int v = gr_next % GVAR;
+    const GrPat *q = &GPATS[g][v];
+    SqG *gg = sqgp();
+    sq_gclear(gg);
+    for (int l = 0; l < NPERC; l++) if (q->r[l])
+        for (int st = 0; st < 16 && q->r[l][st]; st++) if (q->r[l][st] != '.') {
+            gg->d[l][st >> 5] |= 1u << (st & 31);
+            if (q->r[l][st] == 'X') gg->da[l][st >> 5] |= 1u << (st & 31);
+        }
+    gg->len = 16; sq_clamp();
+    message = q->name; say(q->name);
+    gr_p[GR_VAR] = (uint8_t)v; gr_next = v + 1; gr_made = 1;
 }
 static void seq_random(void)
 {
@@ -3382,7 +3477,7 @@ static void seq_turn(int k, int d)
     } else if (grp == 1) {
         if (k == 0) sq_curs = sq_curs + d < 0 ? 0 : sq_curs + d >= L ? L - 1 : sq_curs + d;
         else if (k == 1) {
-            if (arow == 2) { int l = sq_lane + s; sq_lane = l < 0 ? 0 : l >= NDRUM ? NDRUM - 1 : l; push_row(2, 1, sq_lane); }
+            if (IS_DRM) { int l = sq_lane + s; sq_lane = l < 0 ? 0 : l >= NSND ? NSND - 1 : l; push_row(arow, 1, sq_lane); }
             else {
                 int c = sq_cnt(arow, sq_curs);
                 if (!c) { if (s > 0) { sq_add(arow, sq_curs, sq_last); audition(arow, sq_last); } }      /* the whole step moves, chord and all */
@@ -3396,22 +3491,25 @@ static void seq_turn(int k, int d)
             }
         } else if (k == 2) {                            /* CLEAR NOTE: only the note (or chord, or drum hit) on this step */
             pb_k = 2; pb_t = plat_ms();
-            if (arow == 2) sq_dput(sq_lane, sq_curs, 0, 0);
+            if (IS_DRM) sq_dput(sq_lane, sq_curs, 0, 0);
             else { sq_clear_step(arow, sq_curs); sqm(arow)->f[sq_curs] = 0; }
             message = "NOTE CLEARED";
         } else {
-            if (arow == 2) {
+            if (IS_DRM) {
                 int v = sq_don(sq_lane, sq_curs) + sq_dac(sq_lane, sq_curs) + s;     /* 0 off, 1 on, 2 accent */
                 v = v < 0 ? 0 : v > 2 ? 2 : v;
                 sq_dput(sq_lane, sq_curs, v > 0, v == 2);
-                if (v) push_row(2, 1, sq_lane);
+                if (v) push_row(arow, 1, sq_lane);
             } else if (sq_cnt(arow, sq_curs) == 0) message = "NO NOTE ON THIS STEP";
             else { sq_set_len(arow, sq_curs, sq_len_idx(arow, sq_curs) + s); sq_gv_t = plat_ms() | 1u; redraw = 1; }        /* GATE: how many steps the note sounds */
         }
     } else if (grp == 2) {
         if (k == 0) knob(&SQSW, d);
         else if (k == 1) { int l = SQLEN(arow) + d; SQLEN(arow) = (uint8_t)(l < 1 ? 1 : l > SQ_STEPS ? SQ_STEPS : l); sq_clamp(); }
-        else if (arow == 2) {
+        else if (arow == 5) {
+            if (k == 2) gr_genre_step(d);
+            else { pb_k = 3; pb_t = plat_ms(); gr_generate(); }
+        } else if (arow == 2) {
             if (k == 2) { pb_k = 2; pb_t = plat_ms(); seq_random(); message = "RANDOM"; }
             else { pb_k = 3; pb_t = plat_ms(); seq_break(); }
         } else if (k == 2) sq_metro = (uint8_t)(d > 0 ? 1 : 0);        /* the metronome: turn right for on, left for off */
@@ -3901,8 +3999,8 @@ static void draw_page(void)
         if (btn_held_home) { gfx_rows(); draw_dials(); break; }      /* HOME held: the key map in place of the lanes, and the four knobs are the selected lane's own (its HOME dials) */
         gfx_rows();
         cells_begin();
-        num(drm.lvl[0], t[0]); num(arow == 4 ? dn_p[DN_LVL] : drm.lvl[2], t[2]); num(fmst.lvl, t[3]); num(fmi[1].lvl, t[1]);
-        cell(0, "LEVEL A", drm.lvl[0], t[0]); cell(1, "LEVEL B", fmst.lvl, t[3]); cell(2, "LEVEL C", fmi[1].lvl, t[1]); cell(3, arow == 4 ? "LEVEL D" : "LEVEL E", arow == 4 ? dn_p[DN_LVL] : drm.lvl[2], t[2]);
+        num(drm.lvl[0], t[0]); num(arow == 5 ? gr_p[GR_LVL] : arow == 4 ? dn_p[DN_LVL] : drm.lvl[2], t[2]); num(fmst.lvl, t[3]); num(fmi[1].lvl, t[1]);
+        cell(0, "LEVEL A", drm.lvl[0], t[0]); cell(1, "LEVEL B", fmst.lvl, t[3]); cell(2, "LEVEL C", fmi[1].lvl, t[1]); cell(3, arow == 5 ? "LEVEL F" : arow == 4 ? "LEVEL D" : "LEVEL E", arow == 5 ? gr_p[GR_LVL] : arow == 4 ? dn_p[DN_LVL] : drm.lvl[2], t[2]);
         cells_end();
         break;
     }
@@ -4032,8 +4130,9 @@ static void turn(int k, int d)
     case PG_DUCK: if (k < 2) { knob(&duck_p[(arow == 4 ? 4 : arow == 1 ? 2 : 0) + k], d); eq_dirty = 1; } break;
     case PG_EQ: if (arow) { knob(&eq3_p[eq3_ix()][k], d); eq_dirty = 1; } else knob(&rowset[srow].eq[1 + 4 * grp + k], d); break;
     case PG_ROWS:
+        if (btn_held_home && IS_GR && k < 2) { home_pend = 2; if (k == 0) gr_genre_step(d); else gr_generate(); break; }
         if (btn_held_home) { home_pend = 2; knob(home_p(k), d); if (IS_FM && k == 0 && !UIF->ft) UIF->ft = 1; if (arow == 2) push_row(2, 1, hdrum); else aut_rec(arow, k, *home_p(k)); break; }      /* HOME held: the selected lane's HOME knobs (and a release no longer goes to its page) */
-        if (k == 0) knob(&drm.lvl[0], d); else if (k == 1) knob(&fmst.lvl, d); else if (k == 2) knob(&fmi[1].lvl, d); else if (k == 3) knob(arow == 4 ? &dn_p[DN_LVL] : &drm.lvl[2], d);
+        if (k == 0) knob(&drm.lvl[0], d); else if (k == 1) knob(&fmst.lvl, d); else if (k == 2) knob(&fmi[1].lvl, d); else if (k == 3) knob(arow == 5 ? &gr_p[GR_LVL] : arow == 4 ? &dn_p[DN_LVL] : &drm.lvl[2], d);
         break;
     case PG_DRM:
         knob(&drm.p[drm.kit][grp][k], d);
@@ -4087,7 +4186,8 @@ static void turn(int k, int d)
         else if (k == 2) { int n = (char_idx(sv_name[sv_pos]) + (d > 0 ? 1 : -1) + NCH) % NCH; sv_name[sv_pos] = CHARS[n]; }
         else { int n = sv_tag + (d > 0 ? 1 : -1); sv_tag = n < 0 ? 0 : n >= NTAG ? NTAG - 1 : n; }
         break;
-    case PG_HOME: knob(home_p(k), d); if (IS_FM && k == 0 && !UIF->ft) UIF->ft = 1; if (arow == 2) push_row(2, 1, hdrum); else aut_rec(arow, k, *home_p(k)); break;
+    case PG_HOME: if (IS_GR && k < 2) { if (k == 0) gr_genre_step(d); else gr_generate(); break; }
+        knob(home_p(k), d); if (IS_FM && k == 0 && !UIF->ft) UIF->ft = 1; if (arow == 2) push_row(2, 1, hdrum); else aut_rec(arow, k, *home_p(k)); break;
     case PG_FILT:
         if (k == 0) knob(&set.v[1][0], d);
         else if (k == 1) knob(&set.v[1][1], d);
@@ -4199,6 +4299,8 @@ static void seq_clear_lane(int r)                       /* the pattern being edi
 {
     if (r == 2) {
         sq_dclear(sqdp());
+    } else if (r == 5) {
+        sq_gclear(sqgp());
     } else {
         SqM *m = sqm(r);
         for (int st = 0; st < SQ_STEPS; st++) { m->f[st] = 0; for (int j = 0; j < SQ_POLY; j++) m->n[st][j] = 0; }
@@ -4273,31 +4375,31 @@ static void input(void)
         uint32_t bit = 1u << k;
         if ((keys & bit) && !(old_keys & bit)) {
             if (page == PG_ROWS && home_pend && (btn & (1u << B_HOME))) {        /* the lanes page: HOME held, the first four white keys mute the lanes */
-                for (int w = 0; w < 5; w++) if (k == HWK[w]) { perf_toggle(w); redraw = 1; }
+                for (int w = 0; w < 6; w++) if (k == HWK[w]) { perf_toggle(w); redraw = 1; }
                 for (int c = 0; c < SQ_NPAT; c++) if (k == HSK[c]) { sec_key(c); redraw = 1; }
                 { const int sl = hslot(k); if (sl >= 0 && hmap[sl] < NFX) { pf_on |= 1u << hmap[sl]; redraw = 1; } }
                 home_pend = 2;
                 continue;
             }
-            if (page == PG_SEQ && grp != 0 && step_rec && arow == 2 && !(sq_run && sq_rec) && !ci_on) {          /* the drum grid: keys 1..16 are the steps of the sound being edited */
+            if (page == PG_SEQ && grp != 0 && step_rec && IS_DRM && !(sq_run && sq_rec) && !ci_on) {          /* the drum grid: keys 1..16 are the steps of the sound being edited */
                 int st = wstep(k);                      /* white keys only: black keys do nothing here */
                 if (st >= 0 && st < 16) {
                     st += sq_curs / 16 * 16;                 /* the keys are the steps of the bar on the screen */
-                    if (st < SQLEN(2)) {
+                    if (st < SQLEN(arow)) {
                         int on = !sq_don(sq_lane, st);
                         sq_dput(sq_lane, st, on, on ? sq_dac(sq_lane, st) : 0);
                         sq_curs = st; redraw = 1;
-                        if (on) push_row(2, 1, sq_lane);
+                        if (on) push_row(arow, 1, sq_lane);
                     }
                 }
                 continue;
             }
-            if (arow == 2) {                            /* the drum row: a key a sound */
-                if (k < NDRUM) {
-                    if (sq_run && sq_rec) seq_rec_hit(2, k);
-                    push_row(2, 1, k);
-                    if (hdrum != k) { hdrum = k; if (page == PG_HOME) redraw = 1; }
-                    if (page == PG_DRM) { grp = k; focus = -1; redraw = 1; }
+            if (IS_DRM) {                               /* the drum row: a key a sound */
+                if (k < NSND) {
+                    if (sq_run && sq_rec) seq_rec_hit(arow, k);
+                    push_row(arow, 1, k);
+                    if (arow == 2 && hdrum != k) { hdrum = k; if (page == PG_HOME) redraw = 1; }
+                    if (page == PG_DRM && arow == 2) { grp = k; focus = -1; redraw = 1; }
                 }
                 continue;
             }
@@ -4354,8 +4456,8 @@ static void input(void)
     } else if ((down & (1u << B_LFO)) && IS_FM) {   /* LFO: the vibrato, on the global page */
         grp = 0; page = PG_FM; focus = -1; lcd_fill(0, 0, 240, 240, C_BLACK);
     }
-    else if (down & (1u << B_EDIT)) page = arow == 2 ? PG_DRM : IS_FM ? PG_FM : IS_DR ? (page == PG_DRN ? PG_DUCK : PG_DRN) : page == PG_OSC ? PG_FILT : page == PG_FILT ? PG_PW : page == PG_PW ? PG_UNI : page == PG_UNI ? PG_DUCK : PG_OSC;   /* EDIT: OSC, FILTER, PWM and round; the drum row edits drums */
-    if ((arow == 2 || IS_DR) && (down & ((1u << B_ENV) | (1u << B_LFO)))) { message = (down & (1u << B_ENV)) ? (arow == 2 ? "NO ENVELOPE ON DRUMS" : "NO ENVELOPE ON DRONE") : (arow == 2 ? "NO LFO ON DRUMS" : "NO LFO ON DRONE"); down &= ~((1u << B_ENV) | (1u << B_LFO)); }   /* those pages are the synth's, not the drums' */
+    else if (down & (1u << B_EDIT)) page = IS_GR ? PG_HOME : arow == 2 ? PG_DRM : IS_FM ? PG_FM : IS_DR ? (page == PG_DRN ? PG_DUCK : PG_DRN) : page == PG_OSC ? PG_FILT : page == PG_FILT ? PG_PW : page == PG_PW ? PG_UNI : page == PG_UNI ? PG_DUCK : PG_OSC;   /* EDIT: OSC, FILTER, PWM and round; the drum row edits drums */
+    if ((arow == 2 || IS_DR || IS_GR) && (down & ((1u << B_ENV) | (1u << B_LFO)))) { message = (down & (1u << B_ENV)) ? (arow == 5 ? "NO ENVELOPE ON GROOVE" : arow == 2 ? "NO ENVELOPE ON DRUMS" : "NO ENVELOPE ON DRONE") : (arow == 5 ? "NO LFO ON GROOVE" : arow == 2 ? "NO LFO ON DRUMS" : "NO LFO ON DRONE"); down &= ~((1u << B_ENV) | (1u << B_LFO)); }   /* those pages are the synth's, not the drums' */
     if (IS_DR && (down & ((1u << B_ENV) | (1u << B_LFO) | (1u << B_ARP)))) set_arow(0);      /* these belong to the synth */
     if ((down & (1u << B_ENV)) && !IS_FM && !IS_BASS) page = PG_ENV;
     if ((down & (1u << B_LFO)) && !IS_FM && !IS_BASS) {          /* LFO: LFO 1, and each press after the next LFO */
@@ -4442,6 +4544,8 @@ static void input(void)
             message = ""; redraw = 1; changed_pre = 1;
         } else if (d && IS_DR) {                            /* the drone has no sounds to browse */
             changed_pre = 1;
+        } else if (d && IS_GR) {                            /* on the groove lane it chooses the genre */
+            gr_genre_step(d); redraw = 1; changed_pre = 1;
         } else if (d && arow == 2) {                            /* on the drum row it chooses the kit */
             int k = (int)drm.kit + (d > 0 ? 1 : -1);
             drm.kit = (uint8_t)(k < 0 ? 0 : k >= NKIT ? NKIT - 1 : k);
@@ -4469,6 +4573,7 @@ static void input(void)
             if (arow == 1) { acfg.dr[DN_X_SLOT] = fmi[1].slot; acfg.dr[DN_X_LVL] = fmi[1].lvl; acfg.dr[DN_X_MODE] = (uint8_t)(fmi[1].poly | fmi[1].legato << 2); acfg.dr[DN_X_GLIDE] = fmi[1].glide; acfg.pad3[0] = (uint8_t)(fmi[1].br + 1); acfg.dr[37] = fmi[1].ft; acfg.dr[38] = fmi[1].fcut; acfg.dr[39] = fmi[1].fres; acfg.dr[31] = fmi[1].fdrv; cfg_save(); }
             message = plat_store_save(OBJ_FM, &fmst, sizeof fmst) == 0 ? "FM SAVED" : "SAVE FAILED";
         }
+        else if (IS_GR) { cfg_save(); message = "GROOVE SAVED"; }
         else if (arow == 2) save_drums();
         else save_begin();
         redraw = 1;
@@ -4532,21 +4637,21 @@ static void input(void)
     if (changed) { apply(); fm_apply(&fmi[0]); fm_apply(&fmi[1]); redraw = 1; }
     if (!(keys & ((1u << NKEYS) - 1u)) && !sq_fresh) {   /* every key up: the chord is written, on to the next step */
         sq_fresh = 1;
-        if (page == PG_SEQ && arow != 2) { sq_curs = (sq_curs + 1) % SQLEN(arow); redraw = 1; }
+        if (page == PG_SEQ && !IS_DRM) { sq_curs = (sq_curs + 1) % SQLEN(arow); redraw = 1; }
     }
     old_keys = keys; old_btn = btn;
     plat_glow(1);
     /* OCT- / OCT+ glow a little when the range is below / above 8': no light in the middle */
     const int oc = set.octave;
     const uint32_t oct_led = oc < 0 ? (1u << B_OCTDN) : oc > 0 ? (1u << B_OCTUP) : 0u;
-    if (page == PG_SEQ && arow == 2) {                  /* the drum grid on the pad: lit steps are hits, a dim light marks every 4th */
+    if (page == PG_SEQ && IS_DRM) {                     /* the drum grid on the pad: lit steps are hits, a dim light marks every 4th */
         uint32_t on = 0, beat = 0, head = 0;
         for (int s = 0; s < 16; s++) {                  /* the bar on the screen */
             int kk = step_key(s), st = sq_curs / 16 * 16 + s;
             if (kk < 0) continue;
-            if (st < SQLEN(2) && sq_don(sq_lane, st)) on |= 1u << kk;
-            if (s % 4 == 0 && st < SQLEN(2)) beat |= 1u << kk;
-            if (sq_run && st == sq_stp[2]) head |= 1u << kk;
+            if (st < SQLEN(arow) && sq_don(sq_lane, st)) on |= 1u << kk;
+            if (s % 4 == 0 && st < SQLEN(arow)) beat |= 1u << kk;
+            if (sq_run && st == sq_stp[arow]) head |= 1u << kk;
         }
         plat_lights(btn, on | keys, ~btn, beat, 2);
         plat_lights_mid(oct_led, head & ~on);           /* the step playing, a little brighter than the beat marks */
@@ -4632,7 +4737,11 @@ static void frame_inner(void)
     if (page == PG_ROWS) {                               /* the playheads and the mutes move */
         static uint32_t lsig;
         const uint32_t sg = (uint32_t)(sq_stp[0] & 15) | (uint32_t)(sq_stp[1] & 15) << 4 | (uint32_t)(sq_stp[2] & 15) << 8 | (uint32_t)(sq_stp[3] & 15) << 12
-                          | (uint32_t)perf_mask() << 16 | (uint32_t)(sq_run ? 1 : 0) << 21 | (sq_pos / 4u & 0x1ffu) << 22 | (uint32_t)(sq_stp[4] & 3) << 30;
+                          | (uint32_t)perf_mask() << 16 | (uint32_t)(sq_run ? 1 : 0) << 22 | (sq_pos / 4u & 0x1ffu) << 23;
+        const uint32_t sg2 = (uint32_t)(sq_stp[4] & 15) | (uint32_t)(sq_stp[5] & 15) << 4;
+        static uint32_t lsig2;
+        if (sg2 != lsig2) redraw = 1;
+        lsig2 = sg2;
         if (sg != lsig) redraw = 1;
         lsig = sg;
     }
@@ -4650,7 +4759,7 @@ static void frame_inner(void)
             {
                 char nm[17], info[24];
                 int n = 0;
-                for (int i = 0; i < 16; i++) nm[n++] = IS_DR ? "DRONE           "[i] : arow == 2 ? (i < 8 ? name_at(KITN[drm.kit], i) : ' ') : IS_BASS ? (i < 8 ? name_at(bp.name, i) : ' ') : IS_FM ? (i < 8 ? name_at(fmp.name, i) : ' ') : APRE(ACUR).name[i];
+                for (int i = 0; i < 16; i++) nm[n++] = IS_DR ? "DRONE           "[i] : IS_GR ? name_at(GENN[gr_genre()], i) : arow == 2 ? (i < 8 ? name_at(KITN[drm.kit], i) : ' ') : IS_BASS ? (i < 8 ? name_at(bp.name, i) : ' ') : IS_FM ? (i < 8 ? name_at(fmp.name, i) : ' ') : APRE(ACUR).name[i];
                 while (n && nm[n - 1] == ' ') n--;
                 nm[n] = 0;
                 cv_text(10, 2, &FONT_B, nm, C_WHITE);               /* the preset's name */
@@ -4659,6 +4768,7 @@ static void frame_inner(void)
                 info[5] = ' '; info[6] = 0;
                 cat(info, TAGS[APRE(ACUR).tag]);
                 if (arow == 2) { info[0] = 'E'; info[1] = ' '; info[2] = 0; cat(info, "DRUMS "); cat(info, DRUMN[hdrum]); }
+                if (IS_GR) { info[0] = 'F'; info[1] = ' '; info[2] = 0; cat(info, "GROOVE"); }
                 if (IS_DR) { char nn[8]; info[0] = 'D'; info[1] = ' '; info[2] = 0; cat(info, "DRONE "); note_name(dn_p[DN_ROOT], nn); cat(info, nn); cat(info, dn_on ? " ON" : " OFF"); }
                 if (IS_BASS) {
                     info[0] = 'B'; info[1] = ' '; info[2] = (char)('0' + (bp_slot + 1) / 10); info[3] = (char)('0' + (bp_slot + 1) % 10); info[4] = ' '; info[5] = 0;
@@ -4671,7 +4781,7 @@ static void frame_inner(void)
                 cv_text(10, 22, &FONT_XS, info, C_HI);
                 cv_text(96, 22, &FONT_XS, message, C_GRAY);
             }
-            if (arow != 2) for (int r = 0; r < 6; r++)   /* the range, set by OCT- and OCT+ (the drums have none) */
+            if (!IS_DRM) for (int r = 0; r < 6; r++)   /* the range, set by OCT- and OCT+ (the drums have none) */
                 cv_text(128 + 26 * (r % 3), 2 + 16 * (r / 3), &FONT_XS, RANGEN[r], r == set.octave + 3 ? C_HI : C_DIM);
             cv_blit(0, 0);
             draw_dials();

@@ -1,0 +1,49 @@
+wait 4500
+tap HOME
+wait 300
+tap HOME
+wait 400
+spin SELECT 1
+wait 100
+spin SELECT 1
+wait 100
+spin SELECT 1
+wait 100
+spin SELECT 1
+wait 100
+spin SELECT 1
+wait 100
+tap HOME
+wait 400
+spin K2 1
+wait 300
+tap PLAY
+wav a.wav
+wait 4000
+wavstop
+tap HOME
+wait 300
+press HOME
+wait 600
+key 9 down
+wait 100
+key 9 up
+wait 100
+release HOME
+wait 2200
+wav b.wav
+wait 3000
+wavstop
+shot m.png
+shot m.png
+tap PLAY
+press HOME
+wait 600
+key 9 down
+wait 100
+key 9 up
+wait 100
+release HOME
+wait 300
+shot m2.png
+shot m2.png
