@@ -841,6 +841,7 @@ static void song_init(void);
 void app_init(void)
 {
     for (int i = 0; i < NPERC; i++) gvv[i].on = 0;       /* (the pool starts as it was left) */
+    for (int i = 0; i < NDRUM; i++) drvv[i].on = 0;
     cfg_load(); hm_cand = hmap[0];
     for (int b = 0; b < NBANK; b++)
     {
@@ -1056,7 +1057,7 @@ static int sg_enc(void)                                 /* the length written, o
         int cnt = 0;
         for (int p = 0; p < SQ_NPAT; p++) if (!sq_empty(5, p)) cnt++;
         if (cnt || sq_mute[5] || gr_p[GR_LVL] != 70 || gr_p[GR_TONE] != 50 || gr_p[GR_DEC] != 50 || gr_p[GR_RV] != 20 || gr_p[GR_DL] != 10) {
-            NEED(9); b[n++] = 0x47;
+            NEED(9); b[n++] = 0x48;
             b[n++] = gr_p[GR_LVL]; b[n++] = gr_p[GR_RV]; b[n++] = gr_p[GR_DL]; b[n++] = gr_p[GR_TONE]; b[n++] = gr_p[GR_DEC]; b[n++] = gr_p[GR_GEN]; b[n++] = sq_mute[5] ? 1 : 0;
             b[n++] = (uint8_t)cnt;
             for (int p = 0; p < SQ_NPAT; p++) if (!sq_empty(5, p)) {
@@ -1156,7 +1157,8 @@ static int sg_dec(int total, int apply)                 /* the packed patterns b
         if (apply) sqw_p = -1;
     }
     if (apply) { for (int p = 0; p < SQ_NPAT; p++) { sqg[p].len = 16; sq_gclear(&sqg[p]); } sq_mute[5] = 0; gr_made = 0; }      /* songs saved before the groove have none */
-    if (n + 9 <= total && b[n] == 0x47) {               /* the groove (lane F) */
+    if (n + 9 <= total && (b[n] == 0x47 || b[n] == 0x48)) {      /* the groove (lane F; the first version, 0x47, had eight sounds) */
+        const int ns = b[n] == 0x47 ? 8 : NPERC;
         const uint8_t *c = b + n + 1; const int gc = c[7]; n += 9;
         for (int i = 0; i < 6; i++) if (c[i] > 100) return 0;
         if (c[6] > 1 || gc > SQ_NPAT) return 0;
@@ -1164,15 +1166,15 @@ static int sg_dec(int total, int apply)                 /* the packed patterns b
         for (int t = 0; t < gc; t++) {
             NEED(3); const int p = b[n], len = b[n + 1], nb = b[n + 2]; n += 3;
             if (p >= SQ_NPAT || len < 1 || len > SQ_STEPS || nb > SQ_STEPS / 8 || nb * 8 < len) return 0;
-            NEED(2 * NPERC * nb);
+            NEED(2 * ns * nb);
             if (apply) {
                 SqG *q = &sqg[p]; q->len = (uint8_t)len;
-                for (int i = 0; i < NPERC; i++) for (int w = 0; w < 2; w++) {
+                for (int i = 0; i < ns; i++) for (int w = 0; w < 2; w++) {
                     uint32_t *d = w ? q->da[i] : q->d[i]; for (int x = 0; x < SQ_DW; x++) d[x] = 0;
                     for (int k = 0; k < nb; k++) d[k >> 2] |= (uint32_t)b[n + k] << ((k & 3) * 8);
                     n += nb;
                 }
-            } else n += 2 * NPERC * nb;
+            } else n += 2 * ns * nb;
         }
     }
     if (apply) aut_all_clear();                         /* songs saved before the automation have none */
@@ -2253,8 +2255,8 @@ static void groove_icon(int hit)                        /* the groove lane's pic
     if (gr_made) { char b[8]; b[0] = (char)('1' + gr_p[GR_VAR] % GVAR); b[1] = ' '; b[2] = 'O'; b[3] = 'F'; b[4] = ' '; b[5] = (char)('0' + GVAR); b[6] = 0; cv_text(10, 30, &FONT_XS, b, C_HI); }
     for (int i = 0; i < NPERC; i++) {
         const int on = gvv[i].on && gvv[i].tc < (int)(0.12f * SR);
-        cv_rect(10 + 28 * i, 56, 24, 24, on ? RGB(255, 225, 150) : RGB(60, 36, 10));
-        cv_text(12 + 28 * i, 86, &FONT_XS, PERCS[i], on ? C_WHITE : C_GRAY);
+        cv_rect(6 + 19 * i, 56, 17, 24, on ? RGB(255, 225, 150) : RGB(60, 36, 10));
+        cv_text(6 + 19 * i + (i & 1 ? 0 : 0), 86 + 10 * (i & 1), &FONT_XS, PERCS[i], on ? C_WHITE : C_GRAY);
     }
     (void)hit;
     cv_blit(0, 38);
@@ -3197,15 +3199,16 @@ static void gfx_seq(void)
     const int len = SQLEN(arow), base = sq_view_base();      /* sixteen steps are shown: the bar the cursor is in (while the GATE turns, the one where the note ends) */
     cv_begin(240, 120, C_BLACK);
     if (IS_DRM) {                                      /* eleven lanes of sixteen steps (the groove: eight) */
+        const int ph = IS_GR ? 9 : 10;                 /* (twelve rows for the groove: a little closer) */
         for (int l = 0; l < NSND; l++) {
-            cv_text(2, 1 + 10 * l, &FONT_XS, IS_GR ? PERCS[l] : DRUMS[l], l == sq_lane ? C_HI : C_DIM);
+            cv_text(2, IS_GR ? 9 * l - 1 : 1 + 10 * l, &FONT_XS, IS_GR ? PERCS[l] : DRUMS[l], l == sq_lane ? C_HI : C_DIM);
             for (int i = 0; i < 16; i++) {
                 int s = base + i, on = sq_don(l, s), ac = sq_dac(l, s);
-                int x = 36 + 12 * i, y = 10 * l;
+                int x = 36 + 12 * i, y = ph * l;
                 uint16_t c = s >= len ? RGB(25, 25, 25) : on ? (ac ? C_WHITE : C_HI) : (s % 4 == 0 ? RGB(55, 55, 55) : RGB(35, 35, 35));
                 if (sq_run && s == sq_stp[arow]) c = on ? C_WHITE : RGB(110, 70, 20);
-                cv_rect(x, y + 1, 10, 8, c);
-                if (l == sq_lane && s == sq_curs) cv_rect(x - 1, y, 12, 1, C_HI), cv_rect(x - 1, y + 9, 12, 1, C_HI);
+                cv_rect(x, y + 1, 10, ph - 2, c);
+                if (l == sq_lane && s == sq_curs) cv_rect(x - 1, y, 12, 1, C_HI), cv_rect(x - 1, y + ph - 1, 12, 1, C_HI);
             }
         }
     } else {                                           /* a piano roll: the keys on the left, a row for every note, a block for every note played */

@@ -16,6 +16,7 @@ typedef struct {
     uint8_t nm, kind;                  /* filter 0 LP 1 HP 2 BP; kind 0 plain, 1 clap, 2 hat, 3 cowbell, 4 cymbal */
     float mt, md, mf;                  /* metal: level, decay s, filter Hz */
     float dr;                          /* drive */
+    float at, rnd, sw, ms, am;         /* (the groove's sounds) attack s; how much each hit varies; the noise filter's fall, octaves a second; the metal's pitch scale (0: 1); the metal's shimmer */
 } DrumP;
 
 static const DrumP DP[NKIT][NDRUM] = {
@@ -158,8 +159,10 @@ typedef struct {
     uint32_t rng;
     uint8_t sound;
     float vel;                         /* strength of the hit (an accent is louder) */
+    float ak, ag, ngm, aph, aph2;      /* attack step and gain; the noise filter's fall; the shimmer's two phases */
 } DV;
-static DV drvv[NDRUM];
+static DV drvv[NDRUM] PLAT_POOL;        /* (the pool: it is main RAM that is short) */
+static uint32_t dv_seed = 12345u;
 
 static float dvel = 1.0f;                              /* the next hit's strength (the sequencer's accents) */
 static float dec_k(float sec) { return fm_expf(-6.9078f / (fm_maxf(sec, 0.002f) * SR)); }     /* sec: the time to -60 dB */
@@ -170,22 +173,34 @@ static volatile int drum_last = -1;                     /* the sound struck last
 static void dv_trigger(DV *d, const DrumP *p, const uint8_t *u, int s)       /* start a sound: its tables, its settings, its voice */
 {
     float dmul = fm_exp2f(((float)u[0] - 50.0f) * 0.04f);       /* decay: x0.25 .. x4 */
+    float vmul = 1.0f;
+    if (p->rnd > 0.0f) {                                          /* no two hits alike: a little off in length and strength */
+        dv_seed = dv_seed * 1664525u + 1013904223u + (uint32_t)s; const float r1 = (float)(int32_t)dv_seed * (1.0f / 2147483648.0f);
+        dv_seed = dv_seed * 1664525u + 1013904223u; const float r2 = (float)(int32_t)dv_seed * (1.0f / 2147483648.0f);
+        dmul *= 1.0f + p->rnd * 0.5f * r1; vmul = 1.0f + p->rnd * 0.35f * r2;
+    }
     float tmul = fm_exp2f(((float)u[1] - 50.0f) * 0.01f);       /* tone: pitch +-half an octave */
     float tf = fm_exp2f(((float)u[1] - 50.0f) * 0.025f);        /* tone: filters +-1.25 octaves */
-    d->vel = dvel;
+    d->vel = dvel * vmul;
+    d->ak = p->at > 0.0f ? 1.0f / (p->at * SR) : 1.0f; d->ag = p->at > 0.0f ? 0.0f : 1.0f;
+    d->ngm = p->sw > 0.0f ? fm_exp2f(-p->sw / SR) : 1.0f;
+    d->aph = d->aph2 = p->am > 0.0f ? (float)(dv_seed & 255u) * (1.0f / 256.0f) : 0.0f;
     d->on = 1; d->tc = 0; d->ph = 0.0f; d->pe = 1.0f; d->e1 = d->en = d->em = 1.0f;
     if (p->a1 <= 0.0f) d->e1 = 0.0f;                              /* an envelope a sound does not use is already done */
     if (p->nz <= 0.0f) d->en = 0.0f;
-    if (p->kind < 2) d->em = 0.0f;
+    if (p->kind < 2 || p->kind == 6) d->em = 0.0f;
     d->k_pe = dec_k(p->tp); d->k1 = dec_k(p->d1 * dmul); d->kn = dec_k(p->nd * dmul); d->km = dec_k(p->md * dmul);
     d->f0 = p->f0 * tmul;
     d->ng = fm_tanf(3.14159265f * fm_minf(p->nf * tf, 18000.0f) / SR);
     d->mg = fm_tanf(3.14159265f * fm_minf(p->mf * tf, 18000.0f) / SR);
     d->s1 = d->s2 = d->m1 = d->m2 = 0.0f;
     d->rng = 0x9E3779B9u + (uint32_t)s * 7919u; d->sound = (uint8_t)s;
+    if (p->rnd > 0.0f) d->rng ^= dv_seed | 1u;
     static const float M6[6] = {205.3f, 304.4f, 369.6f, 522.7f, 540.0f, 800.0f};
-    for (int i = 0; i < 6; i++) { d->mph[i] = 0.0f; d->mf[i] = M6[i] * (p->kind == 4 ? 1.7f : 1.0f) * tmul / SR; }
-    if (p->kind == 3) { d->mf[0] = 540.0f * tmul / SR; d->mf[1] = 800.0f * tmul / SR; }
+    const float ms = p->ms > 0.0f ? p->ms : 1.0f;
+    for (int i = 0; i < 6; i++) { d->mph[i] = 0.0f; d->mf[i] = M6[i] * (p->kind == 4 ? 1.7f : 1.0f) * ms * tmul / SR; }
+    if (p->kind == 3) { d->mf[0] = 540.0f * ms * tmul / SR; d->mf[1] = 800.0f * ms * tmul / SR; }
+    if (p->kind == 5) { d->mf[0] = p->f0 * tmul / SR; d->mf[1] = 2.76f * p->f0 * tmul / SR; d->mf[2] = 5.40f * p->f0 * tmul / SR; }          /* a triangle's partials */
 }
 static void drum_trigger(int s)
 {
@@ -227,6 +242,7 @@ static void dv_render(DV *vv, const DrumP *P, const uint8_t (*U)[4], int nv, flo
         const float lev = (float)u[2] / 70.0f * rl * d->vel, send = (float)u[3] / 100.0f;
         for (int i = 0; i < n; i++) {
             float x = 0.0f;
+            if (d->ag < 1.0f) { d->ag += d->ak; if (d->ag > 1.0f) d->ag = 1.0f; }       /* a soft start (the groove's shakers) */
             if (p->a1 > 0.0f) {                                  /* the sine */
                 d->ph += d->f0 * (1.0f + p->pe * d->pe) / SR;
                 if (d->ph >= 1.0f) d->ph -= 1.0f;
@@ -239,14 +255,22 @@ static void dv_render(DV *vv, const DrumP *P, const uint8_t (*U)[4], int nv, flo
                 if (p->kind == 1) {                              /* clap: three quick bursts, then the tail */
                     if (d->tc < 1389) { float ph = 1.0f - (float)(d->tc % 463) / 463.0f; env = ph * ph; }
                     else { env = d->en; d->en *= d->kn; }
+                } else if (p->kind == 6) {                       /* a guiro: a run of short scrapes that fade */
+                    env = d->tc < 8400 ? (1.0f - (float)(d->tc % 1050) * (1.0f / 1050.0f)) * (1.0f - (float)d->tc * (1.0f / 9000.0f)) : 0.0f; env *= d->en; d->en *= d->kn;
                 } else { env = d->en; d->en *= d->kn; }
+                if (p->sw > 0.0f) d->ng *= d->ngm;
                 float k = 1.2f, a1 = 1.0f / (1.0f + d->ng * (d->ng + k)), a2 = d->ng * a1, a3 = d->ng * a2;
                 float v3 = nz - d->s2, v1 = a1 * d->s1 + a2 * v3, v2 = d->s2 + a2 * d->s1 + a3 * v3;
                 d->s1 = 2.0f * v1 - d->s1; d->s2 = 2.0f * v2 - d->s2;
                 float y = p->nm == 0 ? v2 : p->nm == 1 ? nz - k * v1 - v2 : v1;
-                x += y * env * p->nz;
+                x += y * env * p->nz * d->ag;
             }
-            if (p->kind >= 2) {                                  /* the metal: six squares (two for the cowbell) */
+            if (p->kind == 5) {                                  /* a triangle: three partials that ring */
+                float m = 0.0f;
+                for (int o = 0; o < 3; o++) { d->mph[o] += d->mf[o]; if (d->mph[o] >= 1.0f) d->mph[o] -= 1.0f; m += fm_sinf(6.2831853f * d->mph[o]) * (o == 0 ? 1.0f : o == 1 ? 0.5f : 0.28f); }
+                x += m * d->em * p->mt * 0.4f; d->em *= d->km;
+            }
+            if (p->kind >= 2 && p->kind <= 4) {                                  /* the metal: six squares (two for the cowbell) */
                 float m = 0.0f;
                 int no = p->kind == 3 ? 2 : 6;
                 for (int o = 0; o < no; o++) {
@@ -272,7 +296,14 @@ static void dv_render(DV *vv, const DrumP *P, const uint8_t (*U)[4], int nv, flo
                 float v3 = m - d->m2, v1 = a1 * d->m1 + a2 * v3, v2 = d->m2 + a2 * d->m1 + a3 * v3;
                 d->m1 = 2.0f * v1 - d->m1; d->m2 = 2.0f * v2 - d->m2;
                 float y = p->kind == 3 ? v1 : m - k * v1 - v2;
-                x += y * d->em * p->mt * 0.5f;
+                float shim = 1.0f;
+                if (p->am > 0.0f) {                              /* the jingles rattle: a shimmer from two slow waves */
+                    d->aph += 23.3f / SR; if (d->aph >= 1.0f) d->aph -= 1.0f;
+                    d->aph2 += 31.7f / SR; if (d->aph2 >= 1.0f) d->aph2 -= 1.0f;
+                    const float t1 = d->aph < 0.5f ? 2.0f * d->aph : 2.0f - 2.0f * d->aph, t2 = d->aph2 < 0.5f ? 2.0f * d->aph2 : 2.0f - 2.0f * d->aph2;
+                    shim = 1.0f - p->am * 0.5f * (t1 + t2);
+                }
+                x += y * d->em * p->mt * 0.5f * shim * d->ag;
                 d->em *= d->km;
             }
             if (p->dr > 0.0f) x = fm_tanhf(x * (1.0f + p->dr * 3.0f)) * (0.8f / (1.0f + p->dr * 0.5f));
