@@ -243,6 +243,13 @@ static void dv_render(DV *vv, const DrumP *P, const uint8_t (*U)[4], int nv, flo
         for (int i = 0; i < n; i++) {
             float x = 0.0f;
             if (d->ag < 1.0f) { d->ag += d->ak; if (d->ag > 1.0f) d->ag = 1.0f; }       /* a soft start (the groove's shakers) */
+            float shim = 1.0f;
+            if (p->am > 0.0f) {                                  /* the jingles rattle: a shimmer from two slow waves, on the noise and the metal */
+                d->aph += 23.3f / SR; if (d->aph >= 1.0f) d->aph -= 1.0f;
+                d->aph2 += 31.7f / SR; if (d->aph2 >= 1.0f) d->aph2 -= 1.0f;
+                const float t1 = d->aph < 0.5f ? 2.0f * d->aph : 2.0f - 2.0f * d->aph, t2 = d->aph2 < 0.5f ? 2.0f * d->aph2 : 2.0f - 2.0f * d->aph2;
+                shim = 1.0f - p->am * 0.5f * (t1 + t2);
+            }
             if (p->a1 > 0.0f) {                                  /* the sine */
                 d->ph += d->f0 * (1.0f + p->pe * d->pe) / SR;
                 if (d->ph >= 1.0f) d->ph -= 1.0f;
@@ -263,7 +270,7 @@ static void dv_render(DV *vv, const DrumP *P, const uint8_t (*U)[4], int nv, flo
                 float v3 = nz - d->s2, v1 = a1 * d->s1 + a2 * v3, v2 = d->s2 + a2 * d->s1 + a3 * v3;
                 d->s1 = 2.0f * v1 - d->s1; d->s2 = 2.0f * v2 - d->s2;
                 float y = p->nm == 0 ? v2 : p->nm == 1 ? nz - k * v1 - v2 : v1;
-                x += y * env * p->nz * d->ag;
+                x += y * env * p->nz * d->ag * shim;
             }
             if (p->kind == 5) {                                  /* a triangle: three partials that ring */
                 float m = 0.0f;
@@ -296,13 +303,6 @@ static void dv_render(DV *vv, const DrumP *P, const uint8_t (*U)[4], int nv, flo
                 float v3 = m - d->m2, v1 = a1 * d->m1 + a2 * v3, v2 = d->m2 + a2 * d->m1 + a3 * v3;
                 d->m1 = 2.0f * v1 - d->m1; d->m2 = 2.0f * v2 - d->m2;
                 float y = p->kind == 3 ? v1 : m - k * v1 - v2;
-                float shim = 1.0f;
-                if (p->am > 0.0f) {                              /* the jingles rattle: a shimmer from two slow waves */
-                    d->aph += 23.3f / SR; if (d->aph >= 1.0f) d->aph -= 1.0f;
-                    d->aph2 += 31.7f / SR; if (d->aph2 >= 1.0f) d->aph2 -= 1.0f;
-                    const float t1 = d->aph < 0.5f ? 2.0f * d->aph : 2.0f - 2.0f * d->aph, t2 = d->aph2 < 0.5f ? 2.0f * d->aph2 : 2.0f - 2.0f * d->aph2;
-                    shim = 1.0f - p->am * 0.5f * (t1 + t2);
-                }
                 x += y * d->em * p->mt * 0.5f * shim * d->ag;
                 d->em *= d->km;
             }

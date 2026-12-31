@@ -12,7 +12,7 @@ static const char *const GENN[NGEN] = {"HOUSE", "TECHNO", "DISCO", "FUNK", "HIP-
 /* (the fields after the drive: attack, variation, noise filter fall, metal pitch scale, shimmer) */
 static const DrumP GP[NPERC] = {
     {0, 0, 0, 0, 0, 2.0f, 0.10f, 7200, 2, 0, 0, 0, 0, 0,                0.012f, 0.30f, 1.2f, 0, 0},         /* shaker: beads swelling in and falling away, a little different each time */
-    {330, 0.5f, 0.020f, 0.05f, 0.40f, 0.28f, 0.06f, 6000, 1, 2, 3.2f, 0.50f, 5200, 0,   0.002f, 0.20f, 0, 3.4f, 0.55f},   /* tambourine: the skin's thump, then jingles that rattle and ring */
+    {330, 0.5f, 0.020f, 0.05f, 0.30f, 1.5f, 0.40f, 7800, 2, 4, 0.8f, 0.50f, 7500, 0,   0.002f, 0.20f, 0, 3.4f, 0.45f},   /* tambourine: the skin's thump, then jingles that rattle and ring */
     {0, 0, 0, 0, 0, 2.4f, 0.050f, 6200, 2, 0, 0, 0, 0, 0.05f,          0.004f, 0.30f, 2.0f, 0, 0},         /* cabasa: a short bright rasp */
     {2350, 0, 0.010f, 0.055f, 0.9f, 0.12f, 0.008f, 4000, 2, 0, 0, 0, 0, 0.10f, 0, 0, 0, 0, 0},         /* clave: a short, high wooden tone */
     {345, 0.35f, 0.022f, 0.20f, 1.0f, 0.25f, 0.012f, 2500, 2, 0, 0, 0, 0, 0.15f, 0, 0.10f, 0, 0, 0},   /* conga, high */
@@ -24,7 +24,7 @@ static const DrumP GP[NPERC] = {
     {2900, 0, 0, 0, 0, 0.15f, 0.004f, 7000, 1, 5, 1.0f, 1.1f, 0, 0,    0, 0, 0, 0, 0},                  /* triangle: three partials that ring */
     {0, 0, 0, 0, 0, 1.6f, 0.30f, 3600, 2, 6, 0, 0, 0, 0,                0, 0.20f, 0, 0, 0},                 /* guiro: a run of scrapes */
 };
-static const uint8_t GLEV[NPERC] = {70, 62, 62, 70, 75, 75, 55, 70, 72, 74, 50, 60};     /* each sound's own level */
+static const uint8_t GLEV[NPERC] = {70, 48, 62, 70, 75, 75, 55, 70, 72, 74, 50, 60};     /* each sound's own level */
 static uint8_t gr_p[8] = {70, 20, 10, 50, 50, 0, 0, 0};                  /* LEVEL, REV SEND, DLY SEND, TONE, DECAY, GENRE (0..100), the groove last made, spare */
 #define GR_LVL 0
 #define GR_RV 1
