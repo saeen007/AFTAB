@@ -805,7 +805,7 @@ static void cfg_load(void)
     if (cn >= (int)(offsetof(Cfg, hm) + NPFX)) { unsigned seen = 0; int ok = 1; for (int i = 0; i < NPFX; i++) { const int e = acfg.hm[i] == 255 ? NFX : (int)acfg.hm[i] - 1; if (e < 0 || e > NFX || (e < NFX && (seen >> e & 1u))) ok = 0; else if (e < NFX) seen |= 1u << e; } if (ok) for (int i = 0; i < NPFX; i++) hmap[i] = acfg.hm[i] == 255 ? (uint8_t)HNONE : (uint8_t)(acfg.hm[i] - 1); }
     for (int i = 0; i < 6; i++) duck_p[i] = 0;          /* the ducks of lanes A, C and E (a config from before them has none) */
     if (cn >= (int)(offsetof(Cfg, dk2) + 2) && acfg.dk2[0] <= 100 && acfg.dk2[1] <= 100) { duck_p[4] = acfg.dk2[0]; duck_p[5] = acfg.dk2[1]; }
-    if (cn >= (int)(offsetof(Cfg, gp) + 8)) { int ok = 1; for (int i = 0; i < 6; i++) if (acfg.gp[i] > 100) ok = 0; if (ok) for (int i = 0; i < 6; i++) gr_p[i] = acfg.gp[i]; }      /* the groove lane's settings */
+    if (cn >= (int)(offsetof(Cfg, gp) + 8)) { int ok = 1; for (int i = 0; i < 6; i++) if (acfg.gp[i] > 100) ok = 0; if (ok) for (int i = 0; i < 6; i++) gr_p[i] = acfg.gp[i]; gr_p[GR_RV] = gr_p[GR_DL] = 0; }      /* the groove lane's settings; its sends always start at nothing */
     if (cn >= (int)(offsetof(Cfg, e4) + 4) && acfg.e4[0] <= 100 && acfg.e4[1] <= 100 && acfg.e4[2] <= 100 && acfg.e4[3] <= 100) for (int i = 0; i < 4; i++) eq3_p[3][i] = acfg.e4[i];
     if (cn >= (int)(offsetof(Cfg, dk) + 4) && acfg.dk[0] <= 100 && acfg.dk[1] <= 100 && acfg.dk[2] <= 100 && acfg.dk[3] <= 100) for (int i = 0; i < 4; i++) duck_p[i] = acfg.dk[i];
     for (int i = 0; i < DN_N; i++) if (acfg.dr[i] > 100) acfg.dr[i] = DN_DEF[i];
