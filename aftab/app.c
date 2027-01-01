@@ -431,7 +431,8 @@ static volatile uint32_t wrw, wrr;
 static int jp_pn;
 static uint8_t sq_solo;                                  /* lanes played alone (bit per lane): the others are silent while any is set; not saved */
 static int solo_off(int r) { return sq_solo && !((sq_solo >> r) & 1u); }
-static struct { uint8_t rv[8], dl[5]; float sl, sr; int n, bon; float mg0[6], mg1[6]; } jp;     /* what the job works from, taken before it starts */
+static uint8_t lane_pan[6] = {50, 50, 50, 50, 50, 50};    /* each lane's place in the stereo field, by row (0 synth, 1 FM, 2 drums, 3 bass, 4 drone, 5 groove): 0 left, 50 centre, 100 right; saved in songs */
+static struct { uint8_t rv[8], dl[5]; float sl, sr; int n, bon; float mg0[6], mg1[6], pl[6], pr[6]; } jp;     /* what the job works from, taken before it starts */
 static int two_cores;
 static void core2_job(uint32_t arg)
 {
@@ -447,7 +448,7 @@ static void core2_job(uint32_t arg)
         fx_eq3(&eq3_s[k], eq3_p[k], c2s, n);
         for (int i = 0; i < n; i++) {
             const float x = c2s[i] * lv * (jp.mg0[mr] + (jp.mg1[mr] - jp.mg0[mr]) * (float)i / (float)n);
-            jb.dl[i] += x; jb.dr[i] += x; jb.sd[i] += x * sd; jb.sr[i] += x * sr;
+            jb.dl[i] += x * jp.pl[mr]; jb.dr[i] += x * jp.pr[mr]; jb.sd[i] += x * sd; jb.sr[i] += x * sr;
         }
     }
     if (jp_pn > 0) fx_space(pdbus, prbus, wetl, wetr, jp_pn, jp.rv, jp.dl, jp.sl, jp.sr);     /* the delay and reverb: the last block's sends */
@@ -498,6 +499,10 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     {   static float mg_prev[6] = {1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};
         for (int r = 0; r < 6; r++) { jp.mg0[r] = mg_prev[r]; jp.mg1[r] = (sq_mute[r] || solo_off(r)) ? 0.0f : 1.0f; mg_prev[r] = jp.mg1[r]; }   /* a muted lane is silent, whatever plays it */
     }
+    for (int r = 0; r < 6; r++) {                       /* the pans: the side away from the pan is turned down (a centred lane is untouched) */
+        const float pv = (float)lane_pan[r] / 100.0f;
+        jp.pl[r] = pv <= 0.5f ? 1.0f : 2.0f * (1.0f - pv); jp.pr[r] = pv >= 0.5f ? 1.0f : 2.0f * pv;
+    }
     for (int i = 0; i < 8; i++) jp.rv[i] = rowset[0].rv[i];
     for (int i = 0; i < 5; i++) jp.dl[i] = rowset[0].dl[i];
     pf_block((int)n, bpm_now());                                         /* the live FX: a throw turns the room or the echoes on even if they were off, and the echoes repeat more */
@@ -514,7 +519,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         const float sd = rowset[0].dl[4] / 100.0f, sr = rowset[0].rv[4] / 100.0f;      /* its sends to the shared delay and reverb */
         for (uint32_t i = 0; i < n; i++) {
             float m = 0.5f * (fxl[i] + fxr[i]);
-            dryl[i] += fxl[i]; dryr[i] += fxr[i];
+            dryl[i] += fxl[i] * jp.pl[0]; dryr[i] += fxr[i] * jp.pr[0];
             dbus[i] += m * sd; rbus[i] += m * sr;
         }
     }
@@ -523,14 +528,14 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     fx_eq3(&eq3_s[2], eq3_p[2], tmp, (int)n); fx_eq3(&eq3_s[3], eq3_p[2], byp, (int)n);        /* their EQ, on both */
     for (uint32_t i = 0; i < n; i++) { const float g = jp.mg0[2] + (jp.mg1[2] - jp.mg0[2]) * (float)i / (float)n; tmp[i] *= g; byp[i] *= g; }
     {   const float dsd = (float)drm.ds / 100.0f, dsr = (float)drm.lvl[1] / 100.0f;             /* the drums' sends: to the delay, to the reverb */
-        for (uint32_t i = 0; i < n; i++) { dryl[i] += byp[i]; dryr[i] += byp[i]; dbus[i] += tmp[i] * dsd; rbus[i] += tmp[i] * dsr; } }
+        for (uint32_t i = 0; i < n; i++) { dryl[i] += byp[i] * jp.pl[2]; dryr[i] += byp[i] * jp.pr[2]; dbus[i] += tmp[i] * dsd; rbus[i] += tmp[i] * dsr; } }
     if (gr_active()) {                                  /* the groove (lane F): its level, and its sends to the delay and the reverb */
         for (uint32_t i = 0; i < n; i++) tmp[i] = byp[i] = 0.0f;
         gr_render(tmp, byp, (int)n);
         const float gsd = (float)gr_p[GR_DL] / 100.0f, gsr = (float)gr_p[GR_RV] / 100.0f;
         for (uint32_t i = 0; i < n; i++) {
             const float g = jp.mg0[5] + (jp.mg1[5] - jp.mg0[5]) * (float)i / (float)n;
-            dryl[i] += byp[i] * g; dryr[i] += byp[i] * g; dbus[i] += tmp[i] * g * gsd; rbus[i] += tmp[i] * g * gsr;
+            dryl[i] += byp[i] * g * jp.pl[5]; dryr[i] += byp[i] * g * jp.pr[5]; dbus[i] += tmp[i] * g * gsd; rbus[i] += tmp[i] * g * gsr;
         }
     }
     if (dn_active()) {                                  /* the drone (lane E): its level and sends */
@@ -541,7 +546,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         fx_eq3(&eq3_s[5], eq3_p[3], rowb, (int)n); fx_eq3(&eq3_s[4], eq3_p[3], rowr, (int)n);
         for (uint32_t i = 0; i < n; i++) {
             const float sl = jp.mg0[4] + (jp.mg1[4] - jp.mg0[4]) * (float)i / (float)n, l = rowb[i] * lv * sl, r = rowr[i] * lv * sl, m = 0.5f * (l + r);
-            buf[i] += m; dryl[i] += l; dryr[i] += r; dbus[i] += m * sd; rbus[i] += m * sr;
+            buf[i] += m; dryl[i] += l * jp.pl[4]; dryr[i] += r * jp.pr[4]; dbus[i] += m * sd; rbus[i] += m * sr;
         }
     }
     if (!on2 || plat_cpu2_wait() != 0) core2_job(0);    /* one core: the same work here, in the same order */
@@ -1074,6 +1079,10 @@ static int sg_enc(void)                                 /* the length written, o
             }
         }
     }
+    {                                                   /* the pans (0x4A): only when a lane is off centre */
+        int any = 0; for (int r = 0; r < 6; r++) if (lane_pan[r] != 50) any = 1;
+        if (any) { NEED(7); b[n++] = 0x4A; for (int r = 0; r < 6; r++) b[n++] = lane_pan[r]; }
+    }
     {                                                   /* the automation: a mark, how many lists, then for each its lane and section (lane * 8 + section), its length and its moves */
         int tracks = 0; for (int m = 0; m < 4; m++) for (int p = 0; p < SQ_NPAT; p++) if (aut_n[m][p]) tracks++;
         if (tracks) {
@@ -1186,6 +1195,12 @@ static int sg_dec(int total, int apply)                 /* the packed patterns b
             } else n += 2 * ns * nb;
         }
     }
+    if (apply) for (int r = 0; r < 6; r++) lane_pan[r] = 50;      /* songs saved before the pans have them all in the centre */
+    if (n + 7 <= total && b[n] == 0x4A) {
+        for (int r = 0; r < 6; r++) if (b[n + 1 + r] > 100) return 0;
+        if (apply) for (int r = 0; r < 6; r++) lane_pan[r] = b[n + 1 + r];
+        n += 7;
+    }
     if (apply) aut_all_clear();                         /* songs saved before the automation have none */
     if (n + 2 <= total && b[n] == 0x44) {
         const int tracks = b[n + 1]; n += 2;
@@ -1286,6 +1301,7 @@ static void song_new(void)                              /* a blank groove: every
     seq_clean();
     for (int r = 0; r < 4; r++) { sq_mute[r] = 0; pm_pend[r] = 0; }
     sq_mute[5] = 0; pm_pend[5] = 0; sq_solo = 0;
+    for (int r = 0; r < 6; r++) lane_pan[r] = 50;
     aut_all_clear();
     sq_goto(0);
     for (int r = 0; r < NROW; r++) rowset[r].rv[4] = rowset[r].dl[4] = 0;      /* every lane's sends to the reverb and the delay start at nothing */
@@ -2889,6 +2905,8 @@ static void gfx_home_map(void)                          /* HOME held: the lanes 
     cv_blit(0, 26);
 }
 static uint32_t perf_mask(void) { uint32_t m = 0; for (int p = 0; p < 6; p++) if (!perf_muted(ROW_ORD[p])) m |= 1u << p; return m; }
+static uint8_t rows_pan;                                 /* the lanes page shows the pans (ALGO) instead of the levels */
+static void pan_txt(int v, char *o) { if (v == 50) { o[0] = 'C'; o[1] = 0; return; } char d[6]; num(v < 50 ? (50 - v) * 2 : (v - 50) * 2, d); o[0] = v < 50 ? 'L' : 'R'; o[1] = 0; cat(o, d); }
 static void gfx_rows(void)
 {
     cv_begin(240, 120, C_BLACK);
@@ -4019,6 +4037,13 @@ static void draw_page(void)
         if (btn_held_home) { gfx_rows(); draw_dials(); break; }      /* HOME held: the key map in place of the lanes, and the four knobs are the selected lane's own (its HOME dials) */
         gfx_rows();
         cells_begin();
+        if (rows_pan) {                                 /* ALGO: the second lanes page, each lane's place in the stereo field (the last knob is E, D or F, as on the levels page) */
+            const int R4 = arow == 5 ? 5 : arow == 4 ? 4 : 2, R[4] = {0, 3, 1, R4};
+            const char *const PN[4] = {"PAN A", "PAN B", "PAN C", arow == 5 ? "PAN F" : arow == 4 ? "PAN D" : "PAN E"};
+            for (int i = 0; i < 4; i++) { pan_txt(lane_pan[R[i]], t[i]); cell(i, PN[i], lane_pan[R[i]], t[i]); }
+            cells_end();
+            break;
+        }
         num(drm.lvl[0], t[0]); num(arow == 5 ? gr_p[GR_LVL] : arow == 4 ? dn_p[DN_LVL] : drm.lvl[2], t[2]); num(fmst.lvl, t[3]); num(fmi[1].lvl, t[1]);
         cell(0, "LEVEL A", drm.lvl[0], t[0]); cell(1, "LEVEL B", fmst.lvl, t[3]); cell(2, "LEVEL C", fmi[1].lvl, t[1]); cell(3, arow == 5 ? "LEVEL F" : arow == 4 ? "LEVEL D" : "LEVEL E", arow == 5 ? gr_p[GR_LVL] : arow == 4 ? dn_p[DN_LVL] : drm.lvl[2], t[2]);
         cells_end();
@@ -4152,6 +4177,7 @@ static void turn(int k, int d)
     case PG_ROWS:
         if (btn_held_home && IS_GR && k < 2) { home_pend = 2; if (k == 0) gr_genre_step(d); else gr_generate(); break; }
         if (btn_held_home) { home_pend = 2; knob(home_p(k), d); if (IS_FM && k == 0 && !UIF->ft) UIF->ft = 1; if (arow == 2) push_row(2, 1, hdrum); else aut_rec(arow, k, *home_p(k)); break; }      /* HOME held: the selected lane's HOME knobs (and a release no longer goes to its page) */
+        if (rows_pan) { const int R[4] = {0, 3, 1, arow == 5 ? 5 : arow == 4 ? 4 : 2}; knob(&lane_pan[R[k]], d); break; }
         if (k == 0) knob(&drm.lvl[0], d); else if (k == 1) knob(&fmst.lvl, d); else if (k == 2) knob(&fmi[1].lvl, d); else if (k == 3) knob(arow == 5 ? &gr_p[GR_LVL] : arow == 4 ? &dn_p[DN_LVL] : &drm.lvl[2], d);
         break;
     case PG_DRM:
@@ -4616,6 +4642,7 @@ static void input(void)
     }
     {                                                   /* SELECT: next group of four; ALGO: the type (pages with more to set) */
         int ds = plat_enc(EN_SELECT), da = plat_enc(EN_ALGO);
+        if (da && page == PG_ROWS && !btn_held_home) { rows_pan = da > 0; changed_pre = 1; redraw = 1; da = 0; }      /* the lanes page: ALGO turns between the levels and the pans */
         if (da && IS_BASS && (page == PG_BASS || page == PG_HOME)) {            /* ALGO on the bass lane: its model */
             int m = BSMOD + (da > 0 ? 1 : -1); m = m < 0 ? 0 : m >= BS_NMOD ? BS_NMOD - 1 : m;
             bp.wob = (uint8_t)((bp.wob & 7) | (m << 3)); message = BS_MODN[m]; changed_pre = 1; redraw = 1; da = 0;
