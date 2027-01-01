@@ -883,7 +883,7 @@ void app_init(void)
     for (int k = NKIT_B; k < NKIT; k++) {                /* the other kits: from the config, or the plain start */
         int ok = 0;
         for (int d = 0; d < NDRUM; d++) for (int i = 0; i < 4; i++) { if (KCF(k, d, i)) ok = 1; if (KCF(k, d, i) > 100) ok = -1; }
-        for (int d = 0; d < NDRUM; d++) for (int i = 0; i < 4; i++) KCF(k, d, i) = drm.p[k][d][i] = ok > 0 ? KCF(k, d, i) : (uint8_t)(i == 2 ? 70 : i == 3 ? 25 : 50);
+        for (int d = 0; d < NDRUM; d++) for (int i = 0; i < 4; i++) KCF(k, d, i) = drm.p[k][d][i] = ok > 0 ? KCF(k, d, i) : (uint8_t)(i == 2 ? 70 : i == 3 ? 0 : 50);
     }
     fm_init();
     bass_init();

@@ -146,7 +146,7 @@ static void drum_defaults(void)
 {
     drm.kit = 0; drm.lvl[0] = 100; drm.lvl[1] = 0; drm.lvl[2] = 80; drm.ds = 0;
     for (int k = 0; k < NKIT; k++)
-        for (int s = 0; s < NDRUM; s++) { drm.p[k][s][0] = 50; drm.p[k][s][1] = 50; drm.p[k][s][2] = 70; drm.p[k][s][3] = 25; }
+        for (int s = 0; s < NDRUM; s++) { drm.p[k][s][0] = 50; drm.p[k][s][1] = 50; drm.p[k][s][2] = 70; drm.p[k][s][3] = 0; }
 }
 
 typedef struct {
