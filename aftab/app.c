@@ -430,7 +430,6 @@ static float wetl[APP_BLOCK], wetr[APP_BLOCK], pdbus[APP_BLOCK], prbus[APP_BLOCK
 static volatile uint32_t wrw, wrr;
 static int jp_pn;
 static uint8_t sq_solo;                                  /* lanes played alone (bit per lane): the others are silent while any is set; not saved */
-static int solo_off(int r) { return sq_solo && !((sq_solo >> r) & 1u); }
 static uint8_t lane_pan[6] = {50, 50, 50, 50, 50, 50};    /* each lane's place in the stereo field, by row (0 synth, 1 FM, 2 drums, 3 bass, 4 drone, 5 groove): 0 left, 50 centre, 100 right; saved in songs */
 static struct { uint8_t rv[8], dl[5]; float sl, sr; int n, bon; float mg0[6], mg1[6], pl[6], pr[6]; } jp;     /* what the job works from, taken before it starts */
 static int two_cores;
@@ -497,7 +496,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
      * reverb (working on the block before this one: the echoes and the room are one block, 6 ms, late, which nobody hears) */
     jp.n = (int)n; jp.bon = 0;
     {   static float mg_prev[6] = {1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};
-        for (int r = 0; r < 6; r++) { jp.mg0[r] = mg_prev[r]; jp.mg1[r] = (sq_mute[r] || solo_off(r)) ? 0.0f : 1.0f; mg_prev[r] = jp.mg1[r]; }   /* a muted lane is silent, whatever plays it */
+        for (int r = 0; r < 6; r++) { jp.mg0[r] = mg_prev[r]; jp.mg1[r] = sq_solo ? (float)((sq_solo >> r) & 1u) : sq_mute[r] ? 0.0f : 1.0f;      /* solo wins over mute: a soloed lane plays, the rest are silent */ mg_prev[r] = jp.mg1[r]; }   /* a muted lane is silent, whatever plays it */
     }
     for (int r = 0; r < 6; r++) {                       /* the pans: the side away from the pan is turned down (a centred lane is untouched) */
         const float pv = (float)lane_pan[r] / 100.0f;
@@ -2856,7 +2855,7 @@ static void trim_name(const Preset *p, char *o)
 }
 
 /* ---- the lanes page is the perform screen: the four lanes, their steps and mutes, and a level knob for each ---- */
-static int perf_muted(int r) { return (r == 4 ? !dn_on : sq_mute[r]) || solo_off(r); }
+static int perf_muted(int r) { return sq_solo ? !((sq_solo >> r) & 1u) : (r == 4 ? !dn_on : sq_mute[r]); }
 static void perf_toggle(int p)                          /* hold HOME and press the white keys F G A B: lane A..D in or out, on the next bar while playing */
 {
     const int r = ROW_ORD[p];
@@ -4423,11 +4422,16 @@ static void input(void)
         if ((keys & bit) && !(old_keys & bit)) {
             if (page == PG_ROWS && home_pend && (btn & (1u << B_HOME))) {        /* the lanes page: HOME held, the first four white keys mute the lanes */
                 for (int w = 0; w < 6; w++) if (k == HWK[w]) {
-                    static int sl_w = -1; static uint32_t sl_t;
-                    const uint32_t nowm = plat_ms();
-                    perf_toggle(w); redraw = 1;
-                    if (sl_w == w && nowm - sl_t < 400u) { sq_solo ^= (uint8_t)(1u << ROW_ORD[w]); sl_w = -1; }      /* the same key twice quickly: the two toggles cancel out, and the lane plays alone (again to clear) */
-                    else { sl_w = w; sl_t = nowm; }
+                    static int sl_w = -1, sl_m, sl_p, sl_d; static uint32_t sl_t;
+                    const uint32_t nowm = plat_ms(); const int r = ROW_ORD[w];
+                    if (sl_w == w && nowm - sl_t < 400u) {      /* the same key twice quickly: the lane's mute is put back exactly as it was before the first tap, and it plays alone (again to clear) */
+                        pm_pend[r] = (uint8_t)sl_p; if (r == 4) dn_on = (uint8_t)sl_d; else sq_mute[r] = (uint8_t)sl_m;
+                        sq_solo ^= (uint8_t)(1u << r); sl_w = -1;
+                    } else {
+                        sl_w = w; sl_t = nowm; sl_m = sq_mute[r]; sl_p = pm_pend[r]; sl_d = dn_on;
+                        perf_toggle(w);
+                    }
+                    redraw = 1;
                 }
                 for (int c = 0; c < SQ_NPAT; c++) if (k == HSK[c]) { sec_key(c); redraw = 1; }
                 { const int sl = hslot(k); if (sl >= 0 && hmap[sl] < NFX) { pf_on |= 1u << hmap[sl]; redraw = 1; } }
