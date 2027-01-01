@@ -4,6 +4,8 @@ Versions follow `MAJOR.MINOR.PATCH`. Each release is a git tag and a GitHub Rele
 Work in progress is listed under **Unreleased** until a version is cut.
 
 ## Unreleased
+
+## 1.9.0 - 2027-01-01
 - Fixed live recording of long held notes played legato: pressing the next key a moment before letting go of the previous one left an end mark that cut the next note down to one step.
 - The drums' reverb and delay sends also always start at 0 at power-on. SAVE on the drum and groove lanes no longer stores anything by itself (it says KEPT IN THE SONG): a song holds their settings.
 - The groove lane's reverb and delay sends start at 0 (were 20 and 10). The saved groove settings no longer bring them back: the sends always start at 0 at power-on (songs still keep their own).
