@@ -1056,7 +1056,7 @@ static int sg_enc(void)                                 /* the length written, o
     {                                                   /* the groove (lane F): a mark, its settings and mute, how many sections, then each: its place, its length, how many bytes a row, and the hits and accents of each sound */
         int cnt = 0;
         for (int p = 0; p < SQ_NPAT; p++) if (!sq_empty(5, p)) cnt++;
-        if (cnt || sq_mute[5] || gr_p[GR_LVL] != 70 || gr_p[GR_TONE] != 50 || gr_p[GR_DEC] != 50 || gr_p[GR_RV] != 20 || gr_p[GR_DL] != 10) {
+        if (cnt || sq_mute[5] || gr_p[GR_LVL] != 70 || gr_p[GR_TONE] != 50 || gr_p[GR_DEC] != 50 || gr_p[GR_RV] != 0 || gr_p[GR_DL] != 0) {
             NEED(9); b[n++] = 0x49;
             b[n++] = gr_p[GR_LVL]; b[n++] = gr_p[GR_RV]; b[n++] = gr_p[GR_DL]; b[n++] = gr_p[GR_TONE]; b[n++] = gr_p[GR_DEC]; b[n++] = gr_p[GR_GEN]; b[n++] = sq_mute[5] ? 1 : 0;
             b[n++] = (uint8_t)cnt;

@@ -4,6 +4,7 @@ Versions follow `MAJOR.MINOR.PATCH`. Each release is a git tag and a GitHub Rele
 Work in progress is listed under **Unreleased** until a version is cut.
 
 ## Unreleased
+- The groove lane's reverb and delay sends start at 0 (were 20 and 10). If you already saved the groove settings, set SEND F to 0 once and press SAVE on lane F.
 - The drum sounds' FX (their share to the reverb and delay) start at 0 on a fresh kit, not 25. Kits you already saved keep their values.
 - NEW SONG now sets every lane's reverb and delay sends to 0 (lanes A to F).
 - Drum and groove grid: on the SEQ step pages the black keys now play and pick the sound (low to high), and the white keys are the steps, with no need for step recording to be on. The picked sound's black key is lit.

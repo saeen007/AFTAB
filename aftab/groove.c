@@ -19,7 +19,7 @@ static const DrumP GP[NPERC] = {
     {2900, 0, 0, 0, 0, 0.15f, 0.004f, 7000, 1, 5, 1.0f, 1.1f, 0, 0,    0, 0, 0, 0, 0},                  /* triangle: three partials that ring */
 };
 static const uint8_t GLEV[NPERC] = {70, 70, 75, 75, 55, 50};     /* each sound's own level */
-static uint8_t gr_p[8] = {70, 20, 10, 50, 50, 0, 0, 0};                  /* LEVEL, REV SEND, DLY SEND, TONE, DECAY, GENRE (0..100), the groove last made, spare */
+static uint8_t gr_p[8] = {70, 0, 0, 50, 50, 0, 0, 0};                  /* LEVEL, REV SEND, DLY SEND, TONE, DECAY, GENRE (0..100), the groove last made, spare */
 #define GR_LVL 0
 #define GR_RV 1
 #define GR_DL 2
