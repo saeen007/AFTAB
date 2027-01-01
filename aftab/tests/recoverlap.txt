@@ -1,0 +1,81 @@
+wait 4500
+tap HOME
+wait 300
+tap HOME
+wait 400
+tap SEQ
+wait 300
+tap SEQ
+wait 300
+spin SELECT 1
+wait 300
+spin K2 112
+wait 300
+tap HOME
+wait 300
+tap HOME
+wait 300
+tap REC
+wait 2000
+key 3 down
+wait 2000
+key 8 down
+wait 250
+key 3 up
+wait 1750
+key 10 down
+wait 250
+key 8 up
+wait 3750
+key 3 down
+wait 250
+key 10 up
+wait 1750
+key 8 down
+wait 250
+key 3 up
+wait 1750
+key 5 down
+wait 250
+key 8 up
+wait 4000
+key 5 up
+wait 200
+tap PLAY
+wait 300
+tap SEQ
+wait 300
+spin SELECT -1
+wait 300
+shot o250_0.png
+shot o250_0.png
+spin K1 16
+wait 300
+shot o250_1.png
+shot o250_1.png
+spin K1 16
+wait 300
+shot o250_2.png
+shot o250_2.png
+spin K1 16
+wait 300
+shot o250_3.png
+shot o250_3.png
+spin K1 16
+wait 300
+shot o250_4.png
+shot o250_4.png
+spin K1 16
+wait 300
+shot o250_5.png
+shot o250_5.png
+spin K1 16
+wait 300
+shot o250_6.png
+shot o250_6.png
+spin K1 16
+wait 300
+shot o250_7.png
+shot o250_7.png
+spin K1 16
+wait 300

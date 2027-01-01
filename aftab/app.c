@@ -3560,7 +3560,13 @@ static void seq_rec_end(int k)                         /* the key came up: how l
         if (!rec_fresh[k] && had >= g) return;           /* a chord keeps its longest note */
         if (had) { const int e0 = (s + had) % L; if (e0 != s && !sq_cnt(r, e0) && (sqm(r)->f[e0] & 2)) sqm(r)->f[e0] &= (uint8_t)~2u; }
         sqm(r)->f[s] = (uint8_t)((sqm(r)->f[s] & 1) | 2 | (63 << 2));
-        if (g < L) { const int e = (s + g) % L; if (!sq_cnt(r, e)) sqm(r)->f[e] = 2; }
+        int nxt = 0;                                     /* another note starts inside it (the next key went down before this one was let go): the tie ends there, no mark is needed */
+        for (int i = 1; i < g && i < L; i++) {
+            const int x = (s + i) % L;
+            if (sq_cnt(r, x)) { nxt = 1; break; }
+            if (sqm(r)->f[x] & 2) sqm(r)->f[x] &= (uint8_t)~2u;      /* an old end mark inside it (left by the note before) would cut it short */
+        }
+        if (!nxt && g < L) { const int e = (s + g) % L; if (!sq_cnt(r, e)) sqm(r)->f[e] = 2; }
         return;
     }
     g = g < 1 ? 0 : 4 * g - 1;
