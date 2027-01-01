@@ -429,6 +429,8 @@ static struct { float dl[APP_BLOCK], dr[APP_BLOCK], sd[APP_BLOCK], sr[APP_BLOCK]
 static float wetl[APP_BLOCK], wetr[APP_BLOCK], pdbus[APP_BLOCK], prbus[APP_BLOCK], wring_l[512], wring_r[512];
 static volatile uint32_t wrw, wrr;
 static int jp_pn;
+static uint8_t sq_solo;                                  /* lanes played alone (bit per lane): the others are silent while any is set; not saved */
+static int solo_off(int r) { return sq_solo && !((sq_solo >> r) & 1u); }
 static struct { uint8_t rv[8], dl[5]; float sl, sr; int n, bon; float mg0[6], mg1[6]; } jp;     /* what the job works from, taken before it starts */
 static int two_cores;
 static void core2_job(uint32_t arg)
@@ -494,7 +496,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
      * reverb (working on the block before this one: the echoes and the room are one block, 6 ms, late, which nobody hears) */
     jp.n = (int)n; jp.bon = 0;
     {   static float mg_prev[6] = {1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};
-        for (int r = 0; r < 6; r++) { jp.mg0[r] = mg_prev[r]; jp.mg1[r] = sq_mute[r] ? 0.0f : 1.0f; mg_prev[r] = jp.mg1[r]; }   /* a muted lane is silent, whatever plays it */
+        for (int r = 0; r < 6; r++) { jp.mg0[r] = mg_prev[r]; jp.mg1[r] = (sq_mute[r] || solo_off(r)) ? 0.0f : 1.0f; mg_prev[r] = jp.mg1[r]; }   /* a muted lane is silent, whatever plays it */
     }
     for (int i = 0; i < 8; i++) jp.rv[i] = rowset[0].rv[i];
     for (int i = 0; i < 5; i++) jp.dl[i] = rowset[0].dl[i];
@@ -538,7 +540,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         duck_run(2, rowb, rowr, (int)n);
         fx_eq3(&eq3_s[5], eq3_p[3], rowb, (int)n); fx_eq3(&eq3_s[4], eq3_p[3], rowr, (int)n);
         for (uint32_t i = 0; i < n; i++) {
-            const float l = rowb[i] * lv, r = rowr[i] * lv, m = 0.5f * (l + r);
+            const float sl = jp.mg0[4] + (jp.mg1[4] - jp.mg0[4]) * (float)i / (float)n, l = rowb[i] * lv * sl, r = rowr[i] * lv * sl, m = 0.5f * (l + r);
             buf[i] += m; dryl[i] += l; dryr[i] += r; dbus[i] += m * sd; rbus[i] += m * sr;
         }
     }
@@ -1283,7 +1285,7 @@ static void song_new(void)                              /* a blank groove: every
     seq_stop();
     seq_clean();
     for (int r = 0; r < 4; r++) { sq_mute[r] = 0; pm_pend[r] = 0; }
-    sq_mute[5] = 0; pm_pend[5] = 0;
+    sq_mute[5] = 0; pm_pend[5] = 0; sq_solo = 0;
     aut_all_clear();
     sq_goto(0);
     for (int r = 0; r < NROW; r++) rowset[r].rv[4] = rowset[r].dl[4] = 0;      /* every lane's sends to the reverb and the delay start at nothing */
@@ -2838,7 +2840,7 @@ static void trim_name(const Preset *p, char *o)
 }
 
 /* ---- the lanes page is the perform screen: the four lanes, their steps and mutes, and a level knob for each ---- */
-static int perf_muted(int r) { return r == 4 ? !dn_on : sq_mute[r]; }
+static int perf_muted(int r) { return (r == 4 ? !dn_on : sq_mute[r]) || solo_off(r); }
 static void perf_toggle(int p)                          /* hold HOME and press the white keys F G A B: lane A..D in or out, on the next bar while playing */
 {
     const int r = ROW_ORD[p];
@@ -2864,7 +2866,8 @@ static void gfx_home_map(void)                          /* HOME held: the lanes 
         const int lvl = r == 5 ? gr_p[GR_LVL] : r == 3 ? fmst.lvl : r == 1 ? fmi[1].lvl : r == 4 ? dn_p[DN_LVL] : drm.lvl[r];
         cv_rect(170, y + 3, 60, 4, C_LINE);
         cv_rect(170, y + 3, 60 * lvl / 100, 4, mu ? C_DIM : sel ? C_HI : ORG);
-        if (mu) cv_text(130, y, &FONT_XS, "MUTED", RGB(230, 70, 60));
+        if ((sq_solo >> r) & 1u) cv_text(130, y, &FONT_XS, "SOLO", C_HI);
+        else if (mu) cv_text(130, y, &FONT_XS, "MUTED", RGB(230, 70, 60));
     }
     const uint32_t blink = (plat_ms() / 250u) & 1u;
     for (int w = 0; w < 16; w++) {
@@ -2924,6 +2927,7 @@ static void gfx_rows(void)
         cv_rect(168, y + 13, 62, 4, C_LINE);                                 /* the level */
         cv_rect(168, y + 13, 62 * lvl / 100, 4, mu ? C_DIM : sel ? C_HI : ORG);
         if (pm_pend[r]) cv_text(168, y + 2, &FONT_XS, mu ? "IN NEXT" : "MUTE NEXT", C_HI);
+        else if ((sq_solo >> r) & 1u) cv_text(168, y + 2, &FONT_XS, "SOLO", C_HI);
         else if (mu && r != 4) cv_text(168, y + 2, &FONT_XS, "MUTED", RGB(230, 70, 60));
     }
     cv_blit(0, 26);
@@ -4392,7 +4396,13 @@ static void input(void)
         uint32_t bit = 1u << k;
         if ((keys & bit) && !(old_keys & bit)) {
             if (page == PG_ROWS && home_pend && (btn & (1u << B_HOME))) {        /* the lanes page: HOME held, the first four white keys mute the lanes */
-                for (int w = 0; w < 6; w++) if (k == HWK[w]) { perf_toggle(w); redraw = 1; }
+                for (int w = 0; w < 6; w++) if (k == HWK[w]) {
+                    static int sl_w = -1; static uint32_t sl_t;
+                    const uint32_t nowm = plat_ms();
+                    perf_toggle(w); redraw = 1;
+                    if (sl_w == w && nowm - sl_t < 400u) { sq_solo ^= (uint8_t)(1u << ROW_ORD[w]); sl_w = -1; }      /* the same key twice quickly: the two toggles cancel out, and the lane plays alone (again to clear) */
+                    else { sl_w = w; sl_t = nowm; }
+                }
                 for (int c = 0; c < SQ_NPAT; c++) if (k == HSK[c]) { sec_key(c); redraw = 1; }
                 { const int sl = hslot(k); if (sl >= 0 && hmap[sl] < NFX) { pf_on |= 1u << hmap[sl]; redraw = 1; } }
                 home_pend = 2;
