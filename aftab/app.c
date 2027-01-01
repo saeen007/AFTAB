@@ -875,6 +875,7 @@ void app_init(void)
     drm.kit = banks[0].kit;                              /* the drums' settings live in bank 0 */
     for (int i = 0; i < 3; i++) drm.lvl[i] = banks[0].lvl[i];
     drm.ds = banks[0].pad > 100 ? 0 : (uint8_t)(100 - banks[0].pad);
+    drm.lvl[1] = drm.ds = 0;                             /* the drums' sends to the reverb and delay always start at nothing */
     for (int k = 0; k < NKIT_B; k++)
         for (int d = 0; d < NDRUM; d++)
             for (int i = 0; i < 4; i++) drm.p[k][d][i] = banks[0].dp[k][d][i];
@@ -2694,13 +2695,6 @@ static int bank_keep(int b, int h)
         return ok;
     }
     return h ? plat_store_save(BANK_OBJ2[b], raw + BANK_P0, BANK_P1) == 0 : plat_store_save(BANK_OBJ[b], raw, BANK_P0) == 0;
-}
-
-static void save_drums(void)                            /* SAVE on the drum row: the kit and its sounds */
-{
-    drm_to_bank0();
-    message = bank_keep(0, 0) ? "DRUMS SAVED" : "SAVE FAILED";
-    redraw = 1;
 }
 
 static void save_commit(void)
@@ -4595,8 +4589,7 @@ static void input(void)
             if (arow == 1) { acfg.dr[DN_X_SLOT] = fmi[1].slot; acfg.dr[DN_X_LVL] = fmi[1].lvl; acfg.dr[DN_X_MODE] = (uint8_t)(fmi[1].poly | fmi[1].legato << 2); acfg.dr[DN_X_GLIDE] = fmi[1].glide; acfg.pad3[0] = (uint8_t)(fmi[1].br + 1); acfg.dr[37] = fmi[1].ft; acfg.dr[38] = fmi[1].fcut; acfg.dr[39] = fmi[1].fres; acfg.dr[31] = fmi[1].fdrv; cfg_save(); }
             message = plat_store_save(OBJ_FM, &fmst, sizeof fmst) == 0 ? "FM SAVED" : "SAVE FAILED";
         }
-        else if (IS_GR) { cfg_save(); message = "GROOVE SAVED"; }
-        else if (arow == 2) save_drums();
+        else if (IS_GR || arow == 2) message = "KEPT IN THE SONG";      /* the drums and the groove are not saved on their own: a song holds them */
         else save_begin();
         redraw = 1;
     }

@@ -4,6 +4,7 @@ Versions follow `MAJOR.MINOR.PATCH`. Each release is a git tag and a GitHub Rele
 Work in progress is listed under **Unreleased** until a version is cut.
 
 ## Unreleased
+- The drums' reverb and delay sends also always start at 0 at power-on. SAVE on the drum and groove lanes no longer stores anything by itself (it says KEPT IN THE SONG): a song holds their settings.
 - The groove lane's reverb and delay sends start at 0 (were 20 and 10). The saved groove settings no longer bring them back: the sends always start at 0 at power-on (songs still keep their own).
 - The drum sounds' FX (their share to the reverb and delay) start at 0 on a fresh kit, not 25. Kits you already saved keep their values.
 - NEW SONG now sets every lane's reverb and delay sends to 0 (lanes A to F).
