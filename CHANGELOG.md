@@ -4,7 +4,6 @@ Versions follow `MAJOR.MINOR.PATCH`. Each release is a git tag and a GitHub Rele
 Work in progress is listed under **Unreleased** until a version is cut.
 
 ## Unreleased
-- PAN: turn ALGO on the ROWS page for each lane's pan (PAN A, PAN B, PAN C, PAN E/D/F; L100 to R100, 0 is the centre). Saved in songs; NEW SONG centres them.
 - SOLO: hold HOME and tap a lane's mute key twice quickly: that lane plays alone and the others go silent (shown as SOLO). Do it again to clear; several lanes can be soloed. Not saved, and NEW SONG clears it.
 - GLUE: a soft compressor over the whole mix, ahead of the limiter. GLO, SETTINGS 2, second knob (0 is off). Saved with the settings.
 
