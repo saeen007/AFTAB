@@ -1,13 +1,13 @@
 /* AFTAB groove: lane F, the percussion. Six small sounds (shaker, clave, two congas, agogo, triangle) played by the drum
- * engine's voices, and a library of grooves, a few for each of thirteen genres, that GENERATE writes into the lane's section. */
+ * engine's voices, and a library of grooves, four for each of eight families, that GENERATE writes into the lane's section. */
 
 #define NPERC 6
-#define NGEN 13
-#define GVAR 4                                          /* grooves a genre holds */
+#define NGEN 8
+#define GVAR 4                                          /* grooves a family holds */
 enum { G_SHK, G_CLV, G_CGH, G_CGL, G_AGO, G_TRI };
 static const char *const PERCN[NPERC] = {"SHAKER", "CLAVE", "CONGA HI", "CONGA LO", "AGOGO", "TRIANGLE"};
 static const char *const PERCS[NPERC] = {"SHK", "CLV", "CGH", "CGL", "AGO", "TRI"};
-static const char *const GENN[NGEN] = {"HOUSE", "TECHNO", "DISCO", "FUNK", "HIP-HOP", "TRAP", "REGGAE", "DANCEHALL", "AFROBEAT", "SALSA", "BOSSA", "GARAGE", "DNB"};
+static const char *const GENN[NGEN] = {"HOUSE", "FUNK", "HIP-HOP", "REGGAE", "AFRO", "LATIN", "BRAZIL", "MODERN"};
 
 /* (the fields after the drive: attack, variation, noise filter fall, metal pitch scale, shimmer) */
 static const DrumP GP[NPERC] = {
@@ -47,82 +47,52 @@ static void gr_render(float *fxb, float *byp, int n)
 /* the grooves: sixteen steps, a string for each sound (x a hit, X an accent, . nothing), 0 when the sound is not used */
 typedef struct { const char *name; const char *r[NPERC]; } GrPat;
 static const GrPat GPATS[NGEN][GVAR] = {
-    {   /* HOUSE */
+    {   /* HOUSE (with disco) */
         {"OFFBEAT",      {"xxXxxxXxxxXxxxXx", 0, ".....x.....x..x.", 0, 0, 0}},
-        {"8THS SHAKE",   {"x.X.x.X.x.X.x.X.", 0, ".....x.....x..x.", 0, 0, 0}},
-        {"LATIN HOUSE",  {"x.x.x.x.x.x.x.x.", 0, "..x.x...x.x.x...", "x.....x...x.....", "x.......x.......", 0}},
-        {"DISCO HOUSE",  {"XxxxXxxxXxxxXxxx", 0, 0, "....x.......x...", 0, 0}},
-    },
-    {   /* TECHNO */
-        {"DRIVING",      {"x.xxx.xxx.xxx.xx", 0, "...x..x....x..x.", 0, 0, 0}},
-        {"TRIBAL",       {"x.x.x.x.x.x.x.x.", 0, "x..x..x...x.x...", "..x....x..x....x", "....x.......x...", 0}},
-        {"METAL",        {"x.......x.......", "..x...x...x...x.", 0, "....x.......x...", "......x.......x.", 0}},
-        {"ACID",         {"xXxxxXxxxXxxxXxx", 0, 0, "....x.......x...", 0, 0}},
-    },
-    {   /* DISCO */
-        {"FOUR FLOOR",   {"XxxxXxxxXxxxXxxx", 0, "..x.x...x.x.x...", 0, "x.....x.x.......", 0}},
-        {"EIGHTHS",      {"..x...x...x...x.", 0, 0, "x..x..x.x..x..x.", 0, 0}},
-        {"CONGA DISCO",  {"xxxxxxxxxxxxxxxx", 0, 0, "x..x..x.........", 0, 0}},
-        {"SALSOUL",      {".x.x.x.x.x.x.x.x", 0, ".x..x.x..x..x.x.", 0, "x...............", "x...x...x...x..."}},
+        {"DISCO",        {"XxxxXxxxXxxxXxxx", 0, "..x.x...x.x.x...", 0, "x.....x.x.......", 0}},
+        {"TRIBAL",       {"x.x.x.x.x.x.x.x.", 0, "..x.x...x.x.x...", "x.....x...x.....", "x.......x.......", 0}},
+        {"SALSOUL",      {".x.x.x.x.x.x.x.x", 0, ".x..x.x..x..x.x.", 0, 0, "x.......x......."}},
     },
     {   /* FUNK */
         {"SIXTEENTHS",   {"x.xxx.xxx.xxx.xx", 0, "..x.x...x.x...x.", 0, 0, 0}},
         {"SYNCOPATED",   {"xx.xxx.xxx.xxx.x", "x..x..x...x.x...", 0, 0, "..x.....x.......", 0}},
         {"TIGHT",        {"x.x.x.x.x.x.x.x.", 0, 0, "..x.....x.x.....", 0, 0}},
-        {"BOOGALOO",     {"xxXxxxXxxxXxxxXx", 0, "x.x...x.x.x...x.", "..x.x.....x.x...", 0, 0}},
+        {"BOOGALOO",     {"x.xxx.x.x.xxx.x.", 0, "x.x...x.x.x...x.", "..x.x.....x.x...", 0, 0}},
     },
-    {   /* HIP-HOP */
+    {   /* HIP-HOP (with trap) */
         {"BOOM BAP",     {"x.x.x.x.x.x.x.x.", 0, 0, "......x.......x.", 0, 0}},
         {"DUSTY",        {"x.xx.x.xx.xx.x.x", 0, 0, "..x.......x.....", 0, 0}},
-        {"CLAVE",        {"x.x.x.x.x.x.x.x.", "x..x..x...x.x...", 0, 0, "...x.......x....", 0}},
-        {"LAID BACK",    {"x...x...x...x...", 0, 0, "x.......x.x.....", 0, 0}},
+        {"TRAP ROLLS",   {"x.x.x.x.x.x.xxxx", 0, 0, "....x.......x...", 0, 0}},
+        {"TRAP TICKS",   {"x.xxxx.xx.xxxx.x", "......x.......x.", 0, "....x.......x...", 0, 0}},
     },
-    {   /* TRAP */
-        {"ROLLS",        {"x.x.x.x.x.x.xxxx", 0, 0, "....x.......x...", 0, 0}},
-        {"TICKS",        {"x.xxxx.xx.xxxx.x", "......x.......x.", 0, "....x.......x...", 0, 0}},
-        {"LATIN TRAP",   {"x.x.x.x.x.x.x.x.", 0, "..x.x...x.x.x...", "x.....x..x.....x", "..x.......x.....", 0}},
-        {"SHAKE TRAP",   {"x.x.x.x.x.x.x.xx", 0, 0, "........x.......", 0, 0}},
-    },
-    {   /* REGGAE */
+    {   /* REGGAE (with dancehall) */
         {"ONE DROP",     {"x.x.x.x.x.x.x.x.", 0, "....x.......x...", 0, 0, 0}},
         {"STEPPERS",     {"x.x.x.x.x.x.x.x.", ".x..x..x.x..x..x", 0, "x...x...x...x.x.", "x...x...x...x...", 0}},
         {"ROCKERS",      {"x.x.x.x.x.x.x.x.", 0, 0, "..x...x...x...x.", 0, 0}},
-        {"LOVERS",       {"x.x.x.x.x.x.x.x.", 0, "..x.....x.x.....", "....x.......x...", 0, 0}},
-    },
-    {   /* DANCEHALL */
-        {"DEMBOW",       {"x.x.x.x.x.x.x.x.", 0, 0, "...x..x....x..x.", 0, 0}},
-        {"RIDDIM",       {0, 0, "...x..x....x..x.", "x..x..x.x..x..x.", "....x.......x...", 0}},
         {"REGGAETON",    {"x.xxx.xxx.xxx.xx", "x..x..x.x..x..x.", 0, "...x..x....x..x.", 0, 0}},
-        {"BOUNCE",       {"xxxxxxxxxxxxxxxx", 0, 0, "...x..x....x..x.", 0, 0}},
     },
-    {   /* AFROBEAT */
+    {   /* AFRO */
         {"ALLEN",        {"x.x.x.x.x.x.x.x.", 0, "..x...x...x..x..", "x.....x.x.......", "x..x..x...x.x...", 0}},
         {"LAGOS",        {"xx.xxx.xxx.xxx.x", 0, 0, "..x.x.....x.x...", "x.x.x.xx.x.x.x..", 0}},
         {"HIGHLIFE",     {"x.x.x.x.x.x.x.x.", "x..x..x...x.x...", "..x..x..x..x..x.", "x...x...x...x...", 0, 0}},
-        {"AMAPIANO",     {"xxXxxxXxxxXxxxXx", 0, 0, "..x....x..x....x", "......x.......x.", 0}},
+        {"AMAPIANO",     {"x.xx.xx.x.xx.xx.", 0, 0, "..x....x..x....x", "......x.......x.", 0}},
     },
-    {   /* SALSA */
+    {   /* LATIN */
         {"SON 3-2",      {"x.x.x.x.x.x.x.x.", "x..x..x...x.x...", "...xx..x...xx..x", "x.....x.x.....x.", "x...x...x...x...", 0}},
         {"RUMBA 3-2",    {"x.x.x.x.x.x.x.x.", "x..x...x..x.x...", "...xx..x...xx..x", "x.......x.......", 0, 0}},
         {"CASCARA",      {0, 0, 0, "..x...x...x...x.", "x.xx.x.xx.x.xx.x", 0}},
         {"MAMBO",        {"x.x.x.x.x.x.x.x.", 0, ".x.xx.x..x.xx.x.", "x...x...x...x...", "x...x...x...x...", 0}},
     },
-    {   /* BOSSA */
+    {   /* BRAZIL */
         {"BOSSA CLAVE",  {"x.x.x.x.x.x.x.x.", "x..x..x...x..x..", "..x.....x...x...", 0, 0, 0}},
         {"SAMBA",        {"XxxxXxxxXxxxXxxx", 0, 0, "x..x..x.x..x..x.", 0, "x...x...x...x..."}},
         {"BAIAO",        {"x.x.x.x.x.x.x.x.", 0, 0, "x..x..x...x.x...", "x..x..x.x..x..x.", "x...x...x...x..."}},
         {"BEACH",        {"x.x.x.x.x.x.x.x.", "x..x..x...x..x..", 0, "..x.....x.......", 0, 0}},
     },
-    {   /* GARAGE */
-        {"TWO STEP",     {"x.x.x.x.x.x.x.x.", 0, 0, "......x.......x.", 0, 0}},
-        {"SKIP",         {"x.xx.x.xx.xx.x.x", 0, "..x...x....x...x", 0, 0, 0}},
+    {   /* MODERN (techno, garage, drum and bass) */
+        {"DRIVING",      {"x.xxx.xxx.xxx.xx", 0, "...x..x....x..x.", 0, 0, 0}},
+        {"TRIBAL",       {"x.x.x.x.x.x.x.x.", 0, "x..x..x...x.x...", "..x....x..x....x", "....x.......x...", 0}},
         {"SHUFFLE",      {"xxxxxxxxxxxxxxxx", 0, 0, "....x.......x...", 0, 0}},
-        {"SPEED GARAGE", {".x.x.x.x.x.x.x.x", "x..x..x...x..x..", 0, 0, 0, 0}},
-    },
-    {   /* DNB */
         {"ROLLING",      {"x.x.x.x.x.x.x.x.", "......x.......x.", "..x.....x.x.....", 0, 0, 0}},
-        {"ROLLER",       {"x.xxx.xxx.xxx.xx", 0, "..x.....x.x.....", 0, 0, 0}},
-        {"TRIBAL",       {"x.x.x.x.x.x.x.x.", 0, "x..x..x...x.x...", "...x..x.x.......", "......x.......x.", 0}},
-        {"JUNGLE",       {0, 0, "x.....x...x.....", "..x...x.....x...", 0, 0}},
     },
 };
