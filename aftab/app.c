@@ -571,6 +571,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         for (uint32_t i = 0; i < n; i++) { const float m = 0.5f * (dryl[i] + dryr[i]); dbus[i] += m * pf_dl * 0.8f; rbus[i] += m * pf_rv * 0.8f; }
     for (uint32_t i = 0; i < n; i++) { pdbus[i] = dbus[i]; prbus[i] = rbus[i]; }
     jp_pn = (int)n;                                     /* the next block's job takes these to the delay and reverb */
+    master_glue(fxl, fxr, (int)n);
     master_limit(fxl, fxr, (int)n);
     {
         float pk = 0.0f;
@@ -806,6 +807,7 @@ static void cfg_load(void)
     for (int i = 0; i < 6; i++) duck_p[i] = 0;          /* the ducks of lanes A, C and E (a config from before them has none) */
     if (cn >= (int)(offsetof(Cfg, dk2) + 2) && acfg.dk2[0] <= 100 && acfg.dk2[1] <= 100) { duck_p[4] = acfg.dk2[0]; duck_p[5] = acfg.dk2[1]; }
     if (cn >= (int)(offsetof(Cfg, gp) + 8)) { int ok = 1; for (int i = 0; i < 6; i++) if (acfg.gp[i] > 100) ok = 0; if (ok) for (int i = 0; i < 6; i++) gr_p[i] = acfg.gp[i]; gr_p[GR_RV] = gr_p[GR_DL] = 0; }      /* the groove lane's settings; its sends always start at nothing */
+    glue_amt = acfg.pad[1] > 100 ? 0 : acfg.pad[1];       /* the master GLUE compressor */
     if (cn >= (int)(offsetof(Cfg, e4) + 4) && acfg.e4[0] <= 100 && acfg.e4[1] <= 100 && acfg.e4[2] <= 100 && acfg.e4[3] <= 100) for (int i = 0; i < 4; i++) eq3_p[3][i] = acfg.e4[i];
     if (cn >= (int)(offsetof(Cfg, dk) + 4) && acfg.dk[0] <= 100 && acfg.dk[1] <= 100 && acfg.dk[2] <= 100 && acfg.dk[3] <= 100) for (int i = 0; i < 4; i++) duck_p[i] = acfg.dk[i];
     for (int i = 0; i < DN_N; i++) if (acfg.dr[i] > 100) acfg.dr[i] = DN_DEF[i];
@@ -3796,8 +3798,10 @@ static void draw_page(void)
             strip("SETTINGS"); cv_begin(240, 120, C_BLACK);
             cv_text(10, 10, &FONT_XS, "THE SUN PLAYS AFTER 30 SECONDS UNTOUCHED", C_GRAY);
             cv_text(10, 26, &FONT_XS, "TURN IT OFF TO KEEP THE SCREEN AS IT IS", C_GRAY);
+            cv_text(10, 42, &FONT_XS, "GLUE: A SOFT COMPRESSOR ON THE MIX", C_GRAY);
             cv_blit(0, 26); cells_begin();
             switch_cell(0, "SUN", !acfg.pad[0], acfg.pad[0] ? "OFF" : "ON");
+            { char g[6]; num(glue_amt, g); cat(g, "%"); if (glue_amt == 0) { g[0] = 'O'; g[1] = 'F'; g[2] = 'F'; g[3] = 0; } cell(1, "GLUE", glue_amt, g); }
             cells_end();
             break;
         }
@@ -4260,6 +4264,7 @@ static void turn(int k, int d)
         }
         if (GG == 5) {                                 /* settings 2: the sun that plays when nothing has been touched for 30 seconds */
             if (k == 0) { const uint8_t off = d > 0 ? 0 : 1; if (acfg.pad[0] != off) { acfg.pad[0] = off; cfg_dirty = 1; idle_t = plat_ms(); } }
+            else if (k == 1) { int v = (int)glue_amt + d; v = v < 0 ? 0 : v > 100 ? 100 : v; if (glue_amt != (uint8_t)v) { glue_amt = (uint8_t)v; acfg.pad[1] = (uint8_t)v; cfg_dirty = 1; } }
             break;
         }
         if (GG == 4) {                                 /* live FX: the key, its effect, the factory places back (four turns right) */

@@ -660,6 +660,21 @@ static inline float soft_ceiling(float x)
 /* a limiter ahead of it: when the mix goes over 0.9 the gain comes down at once (a little over half a millisecond) and climbs back over about a tenth of a second,
  * so a loud pad is turned down as a whole and not squashed peak by peak */
 static float lim_g = 1.0f;
+/* GLUE: a gentle 2:1 compressor over the whole mix, ahead of the limiter. amt 0 is off; more lowers the threshold (and the makeup rises a little). */
+static uint8_t glue_amt;
+static float glue_env;
+static void master_glue(float *l, float *r, int n)
+{
+    if (glue_amt == 0) { glue_env = 0.0f; return; }
+    const float thr = 0.7f - 0.0055f * (float)glue_amt, mk = 0.5f * (0.7f - thr);
+    const float att = 1.0f - fm_expf(-1.0f / (0.005f * SR)), rel = 1.0f - fm_expf(-1.0f / (0.15f * SR));
+    for (int i = 0; i < n; i++) {
+        const float pl = l[i] < 0.0f ? -l[i] : l[i], pr = r[i] < 0.0f ? -r[i] : r[i], pk = pl > pr ? pl : pr;
+        glue_env += (pk - glue_env) * (pk > glue_env ? att : rel);
+        const float over = glue_env / thr, g = (over > 1.0f ? 1.0f / fm_sqrtf(over) * (1.0f + mk) : 1.0f + mk * over);      /* the makeup fades in as the mix nears the threshold: a quiet mix is not lifted */
+        l[i] *= g; r[i] *= g;
+    }
+}
 static void master_limit(float *l, float *r, int n)
 {
     for (int i = 0; i < n; i++) {

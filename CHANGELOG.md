@@ -4,6 +4,7 @@ Versions follow `MAJOR.MINOR.PATCH`. Each release is a git tag and a GitHub Rele
 Work in progress is listed under **Unreleased** until a version is cut.
 
 ## Unreleased
+- GLUE: a soft compressor over the whole mix, ahead of the limiter. GLO, SETTINGS 2, second knob (0 is off). Saved with the settings.
 
 ## 1.9.0 - 2027-01-01
 - Fixed live recording of long held notes played legato: pressing the next key a moment before letting go of the previous one left an end mark that cut the next note down to one step.

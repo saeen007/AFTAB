@@ -1,0 +1,29 @@
+wait 4500
+tap GLO
+wait 300
+spin SELECT 1
+wait 150
+spin SELECT 1
+wait 150
+spin SELECT 1
+wait 150
+spin K2 80
+wait 200
+shot gl1.png
+shot gl1.png
+tap HOME
+wait 300
+tap HOME
+wait 300
+wav 1.wav
+key 3 down
+key 7 down
+key 10 down
+key 12 down
+wait 3000
+key 3 up
+key 7 up
+key 10 up
+key 12 up
+wait 1500
+wavstop
